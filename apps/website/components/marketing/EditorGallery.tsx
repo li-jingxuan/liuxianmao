@@ -16,7 +16,6 @@ export function EditorGallery({ tablature, print, title }: { tablature: string; 
   const gallery = useRef<HTMLElement>(null);
   const hydrated = useHydrated();
   const [current, setCurrent] = useState(0);
-  const [paused, setPaused] = useState(false);
   const [hasSwitched, setHasSwitched] = useState(false);
   const [announcement, setAnnouncement] = useState("");
   const count = slides.length;
@@ -28,10 +27,10 @@ export function EditorGallery({ tablature, print, title }: { tablature: string; 
     const controller = new AbortController();
     const options = { signal: controller.signal };
     let timer: number | undefined;
-    // 每次恢复给满 7 秒。悬停、聚焦、手动暂停、系统动效偏好、后台与模态阅读都会阻止自动切换。
+    // 每次恢复给满 7 秒。悬停、聚焦、系统动效偏好、后台与模态阅读期间暂停自动切换。
     const schedule = () => {
       window.clearTimeout(timer);
-      if (controller.signal.aborted || paused || reduced.matches || document.hidden || document.querySelector("dialog[open]") || element.matches(":hover, :focus-within")) return;
+      if (controller.signal.aborted || reduced.matches || document.hidden || document.querySelector("dialog[open]") || element.matches(":hover, :focus-within")) return;
       timer = window.setTimeout(() => {
         setHasSwitched(true);
         setAnnouncement("");
@@ -55,7 +54,7 @@ export function EditorGallery({ tablature, print, title }: { tablature: string; 
       controller.abort();
       dialogs.disconnect();
     };
-  }, [count, current, hydrated, paused]);
+  }, [count, current, hydrated]);
 
   function move(direction: number) {
     const next = (current + direction + count) % count;
@@ -77,7 +76,6 @@ export function EditorGallery({ tablature, print, title }: { tablature: string; 
         <div className={styles.galleryControls}>
           <span className={styles.galleryCount} aria-label="当前画面">{current + 1} / {count}</span>
           <div className={styles.paging}>
-            <button type="button" className={styles.autoplay} aria-label={paused ? "继续自动轮播" : "暂停自动轮播"} onClick={() => setPaused((value) => !value)}>{paused ? "继续轮播" : "暂停轮播"}</button>
             <button type="button" className={styles.previous} aria-label="上一张" onClick={() => move(-1)}><MarketingIcon name="back" size={16} /></button>
             <button type="button" className={styles.next} aria-label="下一张" onClick={() => move(1)}><MarketingIcon name="back" size={16} /></button>
           </div>

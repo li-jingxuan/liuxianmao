@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>六线猫首页 · 开发者接入设计稿</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --paper: #fbfcff;
+      --ink: #18263f;
+      --muted: #556174;
+      --blue: #244edb;
+      --line: #d6deeb;
+      --skill-surface: #edf2ff;
+      font: 16px/1.55 "Helvetica Neue", "PingFang SC", "Microsoft YaHei", sans-serif;
+    }
+    *, *::before, *::after { box-sizing: border-box; }
+    body { min-width: 1440px; margin: 0; background: var(--paper); color: var(--ink); }
+    h2, h3, p { margin: 0; }
+    a { color: inherit; }
+    a:focus-visible { outline: 3px solid #064bcf; outline-offset: 4px; }
+    a:hover { color: var(--blue); }
+    code { font-family: "SFMono-Regular", Consolas, "Liberation Mono", monospace; }
+    .wrap { width: calc(100% - 128px); max-width: 1440px; margin-inline: auto; }
+    main { padding-block: 36px 48px; }
+
+    .open-source {
+      display: flex;
+      width: fit-content;
+      align-items: center;
+      gap: 10px;
+      margin-inline: auto;
+      padding: 5px 14px;
+      border-radius: 6px;
+      background: #f1f4f9;
+    }
+    .open-source svg { display: block; width: 20px; height: 20px; }
+    .open-source h2 { color: #39465b; font-size: 16px; font-weight: 600; }
+    .open-source a {
+      display: inline-flex;
+      align-items: center;
+      min-height: 32px;
+      margin-left: 4px;
+      padding-inline: 4px;
+      color: #324d88;
+      font-size: 14px;
+      text-underline-offset: 3px;
+    }
+    .open-source a:hover { color: var(--blue); }
+
+    .developers { width: calc(100% - 72px); margin: 50px auto 0; }
+    .developers > h2 { margin-bottom: 24px; font-size: 34px; line-height: 1.3; letter-spacing: -.045em; }
+    .packages { border-block: 1px solid var(--line); }
+    .package-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .package { display: flex; flex-direction: column; align-items: flex-start; padding: 24px 36px 17px 0; }
+    .package + .package { border-left: 1px solid var(--line); padding-inline: 36px 0; }
+    .technology { color: var(--blue); font-size: 14px; font-weight: 700; }
+    .package h3, .skill h3 { margin-top: 5px; font-size: 23px; line-height: 1.36; letter-spacing: -.02em; }
+    .package-id {
+      display: block;
+      margin-top: 9px;
+      padding: 3px 8px;
+      border-radius: 4px;
+      background: #eff3f9;
+      color: #35455f;
+      font-size: 13px;
+      line-height: 1.5;
+    }
+    .package-description { max-width: 29em; margin: 12px 0 6px; color: var(--muted); line-height: 1.7; }
+    .package-description code { font-size: .94em; }
+    .guide {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      min-height: 44px;
+      margin-top: auto;
+      color: var(--blue);
+      font-size: 15px;
+      font-weight: 650;
+      text-decoration: none;
+      text-underline-offset: 4px;
+    }
+    .guide:hover { color: #193bb5; text-decoration: underline; }
+    .guide svg { width: 14px; height: 14px; }
+    .release-note { padding: 12px 0 13px; border-top: 1px solid var(--line); color: var(--muted); font-size: 14px; }
+
+    .skill {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 390px;
+      align-items: center;
+      gap: 40px;
+      margin-top: 24px;
+      padding: 22px 28px;
+      border: 1px solid #dce5f9;
+      border-radius: 8px;
+      background: var(--skill-surface);
+    }
+    .skill-description { max-width: 31em; margin-top: 8px; color: var(--muted); }
+    .skill-description code { color: var(--ink); font-size: .94em; }
+    .skill-example { padding-left: 24px; border-left: 1px solid #cbd7ee; }
+    .example-label { display: block; color: var(--muted); font-size: 13px; }
+    .example-prompt { display: block; margin-top: 3px; font-size: 14px; }
+    .example-prompt strong { color: var(--blue); }
+
+    footer { border-top: 1px solid var(--line); background: #fff; }
+    .footer-inner { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; min-height: 41px; color: var(--muted); font-size: 14px; }
+    .footer-inner a { text-decoration: none; }
+    .footer-inner a:hover { text-decoration: underline; }
+    .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+    .symbols { position: absolute; width: 0; height: 0; overflow: hidden; }
+  </style>
+</head>
+<body>
+  <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="github" viewBox="64 64 896 896">
+      <path fill="#1a2940" d="M511.6 76.3C264.3 76.2 64 276.4 64 523.5 64 718.9 189.3 885 363.8 946c23.5 5.9 19.9-10.8 19.9-22.2v-77.5c-135.7 15.9-141.2-73.9-150.3-88.9C215 726 171.5 718 184.5 703c30.9-15.9 62.4 4 98.9 57.9 26.4 39.1 77.9 32.5 104 26 5.7-23.5 17.9-44.5 34.7-60.8-140.6-25.2-199.2-111-199.2-213 0-49.5 16.3-95 48.3-131.7-20.4-60.5 1.9-112.3 4.9-120 58.1-5.2 118.5 41.6 123.2 45.3 33-8.9 70.7-13.6 112.9-13.6 42.4 0 80.2 4.9 113.5 13.9 11.3-8.6 67.3-48.8 121.3-43.9 2.9 7.7 24.7 58.3 5.5 118 32.4 36.8 48.9 82.7 48.9 132.3 0 102.2-59 188.1-200 212.9a127.5 127.5 0 0138.1 91v112.5c.8 9 0 17.9 15 17.9 177.1-59.7 304.6-227 304.6-424.1 0-247.2-200.4-447.3-447.5-447.3z"/>
+    </symbol>
+    <symbol id="external" viewBox="0 0 16 16">
+      <path d="M9.5 2.75h3.75V6.5m0-3.75L7 9m4.25-.75v4.5h-8v-8h4.5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+    </symbol>
+  </svg>
+  <!-- 首页末段预览，使用现有开源条与备案页脚提供位置参照。 -->
+  <main class="wrap">
+    <section class="open-source" aria-labelledby="source-title">
+      <svg aria-hidden="true"><use href="#github"/></svg>
+      <h2 id="source-title">开源六线谱编辑器</h2>
+      <a href="https://github.com/li-jingxuan/liuxianmao" target="_blank" rel="noopener noreferrer">查看 GitHub 源码<span class="sr-only">（在新标签页打开）</span></a>
+    </section>
+
+    <section class="developers" id="developers" aria-labelledby="developers-title">
+      <h2 id="developers-title">在自己的应用里接入六线猫</h2>
+      <div class="packages">
+        <div class="package-grid">
+          <article class="package">
+            <p class="technology">React Components</p>
+            <h3>嵌入现成的编辑器</h3>
+            <code class="package-id">@liuxianmao/lxm-editor-react</code>
+            <p class="package-description">在 React 19 应用中嵌入写谱工作区。<br>自带工具栏、属性侧栏、试听和 <code>.lxm</code> 导入导出。</p>
+            <a class="guide" href="https://github.com/li-jingxuan/liuxianmao/blob/v1.0/packages/lxm-editor-react/README.md" target="_blank" rel="noopener noreferrer">
+              查看 React 接入指南<svg aria-hidden="true"><use href="#external"/></svg><span class="sr-only">（在新标签页打开）</span>
+            </a>
+          </article>
+
+          <article class="package">
+            <p class="technology">JavaScript Core</p>
+            <h3>处理曲谱或自建界面</h3>
+            <code class="package-id">@liuxianmao/lxm-editor</code>
+            <p class="package-description">在 Node.js 中读写和校验 <code>.lxm</code> 曲谱。<br>也可用编辑命令、谱面布局和播放计划搭建自己的界面。</p>
+            <a class="guide" href="https://github.com/li-jingxuan/liuxianmao/blob/v1.0/packages/lxm-editor/README.md" target="_blank" rel="noopener noreferrer">
+              查看 Core 使用指南<svg aria-hidden="true"><use href="#external"/></svg><span class="sr-only">（在新标签页打开）</span>
+            </a>
+          </article>
+        </div>
+        <p class="release-note">两个包的 1.0 正式版尚未发布到公共 npm。候选包安装步骤见上方指南。</p>
+      </div>
+
+      <article class="skill">
+        <div>
+          <p class="technology">Agent Skill</p>
+          <h3>让编码助手协助接入</h3>
+          <p class="skill-description">将 <code>lxm-editor</code> 加入编码助手的 Skill 目录，让它参考 Core 和 React 的 API 与示例，协助你接入。</p>
+        </div>
+        <div class="skill-example">
+          <p class="example-label">调用示例</p>
+          <p class="example-prompt"><code><strong>$lxm-editor</strong></code> 在这个页面里嵌入曲谱编辑器</p>
+          <a class="guide" href="https://github.com/li-jingxuan/liuxianmao/blob/v1.0/skills/README.md" target="_blank" rel="noopener noreferrer">
+            查看 Skill 安装与调用<svg aria-hidden="true"><use href="#external"/></svg><span class="sr-only">（在新标签页打开）</span>
+          </a>
+        </div>
+      </article>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap footer-inner">
+      <span>六线猫吉他谱编辑器</span>
+      <a href="https://beian.miit.gov.cn/" target="_blank" rel="noopener noreferrer">湘ICP备2026058082号-1<span class="sr-only">（在新标签页打开）</span></a>
+    </div>
+  </footer>
+</body>
+</html>

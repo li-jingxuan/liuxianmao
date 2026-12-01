@@ -63,8 +63,6 @@
 .galleryControls { display: flex; align-items: center; justify-content: space-between; gap: 20px; margin: 14px 26px 16px; }
 .galleryCount { color: var(--muted); font-variant-numeric: tabular-nums; font-size: 14px; }
 .paging { display: flex; align-items: center; gap: 8px; }
-.autoplay { display: none; min-height: 40px; margin-right: 8px; padding: 0 4px; color: var(--muted); font-size: 14px; }
-.autoplay:hover { color: var(--blue); }
 .previous, .next {
   display: grid;
   place-items: center;
@@ -82,7 +80,6 @@
 
 // 减少动态效果时保留上一张、下一张和页数，只省去自动播放与进场过渡。
 @media (prefers-reduced-motion: no-preference) {
-  .autoplay { display: block; }
   .slide[data-switching="true"]:not([hidden]) .slidePhoto img { animation: slideIn 500ms ease-out; }
 }
 @keyframes slideIn {

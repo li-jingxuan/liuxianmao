@@ -4,6 +4,10 @@ import { BrandIcon } from "../BrandIcon";
 import { marketingAsset } from "./marketing-assets";
 import styles from "./site.module.scss";
 
+// 临时隐藏首页的吉他进阶入口，仅影响主导航渲染，直接访问和其他页面入口仍遵循原有发布配置。
+// 恢复展示时改为 true，首页仍只会在进阶页面已开放时显示入口。
+const showHomeGuitarAdvancedLink = false;
+
 export function SiteNav({ active, guitarAdvancedOpen = false }: { active: "home" | "download"; guitarAdvancedOpen?: boolean }) {
   return (
     <header className={styles.mast}>
@@ -12,8 +16,7 @@ export function SiteNav({ active, guitarAdvancedOpen = false }: { active: "home"
         <nav aria-label="主导航">
           <Link href="/" aria-current={active === "home" ? "page" : undefined}>产品首页</Link>
           <Link href="/download" aria-current={active === "download" ? "page" : undefined}>编辑器下载</Link>
-          {/* 入口仅放在产品首页，跟随进阶页面的发布开关，避免链接到关闭的页面。 */}
-          {active === "home" && guitarAdvancedOpen && <Link href="/guitar-advanced">吉他进阶</Link>}
+          {showHomeGuitarAdvancedLink && active === "home" && guitarAdvancedOpen && <Link href="/guitar-advanced">吉他进阶</Link>}
         </nav>
       </div>
     </header>

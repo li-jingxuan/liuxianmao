@@ -43,10 +43,8 @@ async function imagesDecode(page) {
 try {
   if (!production) {
     const learningPage = await browser.newPage({ viewport });
-    assert.equal((await learningPage.goto(origin)).status(), 200);
-    const homeNav = learningPage.getByRole("navigation", { name: "主导航" });
-    await homeNav.getByRole("link", { name: "吉他进阶", exact: true }).click();
-    await learningPage.waitForURL(`${origin}/guitar-advanced`);
+    // 首页临时隐藏进阶入口，开发环境仍应允许直接打开学习总览。
+    assert.equal((await learningPage.goto(`${origin}/guitar-advanced`)).status(), 200);
     await learningPage.getByRole("heading", { name: "吉他进阶", exact: true }).waitFor();
 
     assert.equal((await learningPage.goto(`${origin}/editor`)).status(), 200);
@@ -54,7 +52,7 @@ try {
     await editorMenu.waitFor();
     assert.equal(await editorMenu.getByRole("link", { name: "吉他进阶", exact: true }).count(), 0);
     await learningPage.close();
-    console.log("REQ-015 home learning link passed · navigation and editor placement");
+    console.log("REQ-015 direct learning route passed · editor placement checked");
   }
 
   const page = await browser.newPage({ viewport });
@@ -68,7 +66,7 @@ try {
   assert.equal((await page.goto(origin)).status(), 200);
   const homeNav = page.getByRole("navigation", { name: "主导航" });
   assert.equal(await homeNav.getByRole("link", { name: "产品首页" }).getAttribute("aria-current"), "page");
-  if (production) assert.equal(await homeNav.getByRole("link", { name: "吉他进阶", exact: true }).count(), 0);
+  assert.equal(await page.getByRole("link", { name: "吉他进阶", exact: true }).count(), 0);
   assert.equal(await page.getByRole("heading", { level: 1 }).innerText(), "吉他谱，\n一弦一弦写");
   await imagesDecode(page);
   const home = await page.evaluate(() => {
@@ -93,15 +91,8 @@ try {
   const cue = page.locator("[data-example]");
   await page.waitForFunction(() => document.querySelector("[data-example]").getAnimations()[0]?.playState === "running");
   assert.deepEqual(await cue.evaluate((element) => [getComputedStyle(element).animationDuration, getComputedStyle(element).animationDelay]), ["4s", "1.04s"]);
-  await page.getByRole("button", { name: "暂停选框" }).focus();
-  await page.keyboard.press("Enter");
-  await page.waitForFunction(() => document.querySelector("[data-example]").getAnimations()[0]?.playState === "paused");
+  assert.equal(await page.locator("[data-cue-active] figure button").count(), 0);
   const site = page.locator("main").locator("..");
-  await site.evaluate((element) => { element.scrollTop = element.scrollHeight; });
-  await site.evaluate((element) => { element.scrollTop = 0; });
-  assert.equal(await cue.evaluate((element) => element.getAnimations()[0].playState), "paused");
-  await page.getByRole("button", { name: "继续选框" }).click();
-  await page.waitForFunction(() => document.querySelector("[data-example]").getAnimations()[0]?.playState === "running");
   await site.evaluate((element) => { element.scrollTop = element.scrollHeight; });
   await page.waitForFunction(() => document.querySelector("[data-example]").getAnimations()[0]?.playState === "paused");
   await site.evaluate((element) => { element.scrollTop = 0; });
@@ -131,6 +122,7 @@ try {
   await page.reload();
   await current.waitFor();
   assert.equal(await current.innerText(), "1 / 3");
+  assert.equal(await gallery.getByRole("button").count(), 2);
   await page.clock.fastForward(7100);
   await page.waitForFunction(() => document.querySelector('[aria-label="当前画面"]').textContent === "2 / 3");
   await gallery.hover();
@@ -149,12 +141,6 @@ try {
   assert.equal(await current.innerText(), "1 / 3");
   await gallery.getByRole("button", { name: "上一张" }).click();
   assert.equal(await current.innerText(), "3 / 3");
-  await gallery.getByRole("button", { name: "暂停自动轮播" }).click();
-  await page.mouse.move(20, 100);
-  await page.getByRole("link", { name: "返回首页" }).focus();
-  await page.clock.fastForward(7100);
-  assert.equal(await current.innerText(), "3 / 3");
-  await gallery.getByRole("button", { name: "继续自动轮播" }).click();
   await page.mouse.move(20, 100);
   await page.getByRole("link", { name: "返回首页" }).focus();
   await page.clock.fastForward(7100);
@@ -166,14 +152,12 @@ try {
   const reduced = await browser.newPage({ viewport, reducedMotion: "reduce" });
   await reduced.goto(origin);
   assert.equal(await reduced.locator("[data-cue-active]").evaluate((element) => element.getAnimations({ subtree: true }).length), 0);
-  assert.equal(await reduced.getByRole("button", { name: "暂停选框" }).isVisible(), false);
   await reduced.getByRole("link", { name: "下载桌面编辑器" }).click();
   await reduced.clock.install();
   const reducedGallery = reduced.getByRole("region", { name: "编辑器画面" });
   await reducedGallery.getByRole("button", { name: "下一张" }).waitFor();
   await reduced.clock.fastForward(7100);
   assert.equal(await reducedGallery.getByLabel("当前画面").innerText(), "1 / 3");
-  assert.equal(await reducedGallery.getByRole("button", { name: "暂停自动轮播" }).isVisible(), false);
   await reducedGallery.getByRole("button", { name: "下一张" }).click();
   assert.equal(await reducedGallery.getByLabel("当前画面").innerText(), "2 / 3");
   assert.equal(await reducedGallery.locator("figure:visible img").evaluate((element) => element.getAnimations().length), 0);
@@ -188,7 +172,7 @@ try {
   await checkDialog(noScript, noScript.getByRole("button", { name: "下载 macOS 版" }), "macOS 安装包");
   await imagesDecode(noScript);
 
-  // 生产关闭全部内部深链。本地默认只关闭技巧验收页，首页进阶入口已实际点击验证。
+  // 生产默认关闭全部内部深链。本地默认只关闭技巧验收页，进阶总览已通过直接访问验证。
   for (const path of production ? deepLinks : ["/technique-test"]) {
     assert.equal((await noScript.goto(`${origin}${path}`)).status(), 404, path);
     assert.equal((await noScript.reload()).status(), 404, `${path} 刷新`);

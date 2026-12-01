@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-import { downloadScoreJson } from "./score-file-actions.browser.cjs";
+import { confirmScoreImport, downloadScoreJson, openScoreImport } from "./score-file-actions.browser.cjs";
 
 assert.ok(process.env.REQ_NEXT_ORIGIN, "请通过 REQ_NEXT_ORIGIN 指定网站生产构建端口");
 const origin = process.env.REQ_NEXT_ORIGIN.replace(/\/$/, "");
@@ -27,16 +27,13 @@ const fixture = {
 };
 
 const importScore = async (page, buffer, name = "practice.lxm") => {
-  await page.goto(origin, { waitUntil: "domcontentloaded", timeout: 60000 });
-  const trigger = page.getByRole("button", { name: "导入曲谱", exact: true });
-  const element = await trigger.elementHandle();
-  await page.waitForFunction((node) => Object.keys(node).some((key) => key.startsWith("__reactProps$")), element);
-  await element.dispose();
-  await trigger.click();
-  const dialog = page.getByRole("dialog", { name: "导入曲谱" });
-  await dialog.getByLabel("选择六线猫曲谱文件").setInputFiles({ name, mimeType: "application/json", buffer });
-  await dialog.getByRole("button", { name: "打开曲谱", exact: true }).click();
-  await page.waitForURL(`${origin}/editor`);
+  await page.goto(`${origin}/editor`, { waitUntil: "domcontentloaded", timeout: 60000 });
+  // 静态工具栏可能先于 React 水合出现，等文件菜单可交互后再导入测试曲谱。
+  const trigger = await page.getByRole("button", { name: "文件", exact: true }).elementHandle();
+  await page.waitForFunction((node) => Object.keys(node).some((key) => key.startsWith("__reactProps$")), trigger);
+  await trigger.dispose();
+  await openScoreImport(page, { name, mimeType: "application/json", buffer });
+  await confirmScoreImport(page);
 };
 const viewport = { width: 1440, height: 900 };
 const labels = new Map([

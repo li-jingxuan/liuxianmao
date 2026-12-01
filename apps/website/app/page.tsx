@@ -8,9 +8,6 @@ import { scoreMedia } from "../components/marketing/marketing-assets";
 import styles from "../components/marketing/home.module.scss";
 import site from "../components/marketing/site.module.scss";
 import { readWebsiteRelease, webReleaseNotice } from "../lib/website-release";
-import { HomeScoreActions } from "./HomeScoreActions";
-import { HomeScorePreview } from "./HomeScorePreview";
-import legacy from "./page.module.scss";
 
 export const metadata: Metadata = {
   title: "六线猫 · 吉他谱编辑器",
@@ -79,22 +76,12 @@ export default function HomePage() {
           <a href={release.github} target="_blank" rel="noopener noreferrer">查看 GitHub 源码</a>
         </section>
 
-        {/* 产品首屏沿用验收稿。原有互动谱例、文件快捷操作和接入说明在页末继续提供。 */}
-        <details className={`${styles.developerDetails} ${legacy.legacyPanel}`} id="developers">
-          <summary>曲谱示例与开发者接入</summary>
-          <section aria-labelledby="demo-title" id="demo">
-            <h2 id="demo-title">一份谱，几种写法</h2>
-            <p>在浏览器里编辑六线谱（TAB）、简谱、歌词与和弦指法。《风吹过山谷》的两小节从 C 和弦转到 G 和弦，可以切换谱层查看同一拍。</p>
-            <HomeScorePreview />
-            {release.webEditor && <HomeScoreActions />}
-            <p>六线猫专用谱（.lxm）使用 UTF-8 JSON。导出时可生成 A4 PNG，也可选「打印」并在打印窗口另存为 PDF。</p>
-          </section>
-          <section aria-labelledby="developers-title">
-            <h2 id="developers-title">怎样在自己的应用里接入六线猫？</h2>
-            <p>在 React 19 和 React DOM 19 项目中，用 <code>@liuxianmao/lxm-editor-react</code> 的 <code>LxmEditor</code> 嵌入带工具栏和试听的写谱工作区。</p>
-            <p>自建界面可用 JavaScript Core <code>@liuxianmao/lxm-editor</code> 加载和编辑曲谱、生成谱面布局和播放计划。1.0 候选包的安装步骤见各包 README，Core 包内的 <code>docs/api-v1.md</code> 列出公共 API。</p>
-          </section>
-        </details>
+        {/* 移除互动谱例后，在页末直接呈现开发者接入说明，并保留原页内锚点。 */}
+        <section className={styles.developerDetails} id="developers" aria-labelledby="developers-title">
+          <h2 id="developers-title">怎样在自己的应用里接入六线猫？</h2>
+          <p>在 React 19 和 React DOM 19 项目中，用 <code>@liuxianmao/lxm-editor-react</code> 的 <code>LxmEditor</code> 嵌入带工具栏和试听的写谱工作区。</p>
+          <p>自建界面可用 JavaScript Core <code>@liuxianmao/lxm-editor</code> 加载和编辑曲谱、生成谱面布局和播放计划。1.0 候选包的安装步骤见各包 README，Core 包内的 <code>docs/api-v1.md</code> 列出公共 API。</p>
+        </section>
       </main>
       <SiteFooter icpNumber={release.icpNumber} />
     </div>

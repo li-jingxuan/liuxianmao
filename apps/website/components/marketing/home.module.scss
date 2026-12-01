@@ -68,18 +68,6 @@
 }
 .scoreFrame { position: relative; }
 .editor { display: block; width: 100%; height: auto; }
-.cueToggle {
-  display: none;
-  position: absolute;
-  right: 12%;
-  min-height: 25px;
-  padding: 1px 7px;
-  color: #4d5c76;
-  font-size: 12px;
-
-  &:hover { color: var(--blue); text-decoration: underline; }
-  .hero &:focus-visible { outline-color: var(--blue); outline-offset: -2px; }
-}
 .measureCue {
   position: absolute;
   left: 9.1%;
@@ -96,11 +84,10 @@
   &[data-example="valley"] { left: 9%; top: 42.7%; width: 14%; height: 9.5%; }
 }
 
-// 入场始终由 CSS 播放一次，文案与入口首帧可用。循环只在暂停按钮已可操作时启用。
+// 入场由 CSS 播放一次，文案与入口首帧可用。选框循环在页面接管可见性监听后启用。
 // 4 秒循环的前 35% 用于描边和渐出，其余时间保持谱面静止。
 @media (prefers-reduced-motion: no-preference) {
   .window { animation: deskSettles 1320ms cubic-bezier(.22, .68, .22, 1) 1; }
-  .cueToggle { display: block; }
   .hero[data-cue-active="true"] .measureCue { animation: traceMeasure 4s 1040ms ease-in-out infinite paused; }
   .hero[data-cue-running="true"] .measureCue { animation-play-state: running; }
 }
@@ -193,12 +180,10 @@
 }
 .developerDetails {
   margin: 12px auto 0;
+  padding: 18px 35px;
   color: var(--muted);
   font-size: 14px;
 
-  summary { width: fit-content; margin-inline: auto; cursor: pointer; }
-  summary:hover { color: var(--blue); }
-  section { padding: 18px 35px; }
   h2 { font-size: 22px; }
   p { margin-top: 8px; }
 }

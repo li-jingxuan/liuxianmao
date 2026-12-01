@@ -14,7 +14,6 @@ export function HeroPreview({ children, workbench, title, ideal }: {
   const hero = useRef<HTMLElement>(null);
   const enhanced = useHydrated();
   const [visible, setVisible] = useState(false);
-  const [paused, setPaused] = useState(false);
 
   useEffect(() => {
     const element = hero.current;
@@ -35,7 +34,7 @@ export function HeroPreview({ children, workbench, title, ideal }: {
   }, []);
 
   return (
-    <section className={styles.hero} ref={hero} aria-labelledby="hero-title" data-cue-active={enhanced} data-cue-running={visible && !paused}>
+    <section className={styles.hero} ref={hero} aria-labelledby="hero-title" data-cue-active={enhanced} data-cue-running={visible}>
       {children}
       <div className={styles.heroArt}>
         <div className={styles.strings} aria-hidden="true"><i /><i /><i /><i /><i /><i /></div>
@@ -43,7 +42,6 @@ export function HeroPreview({ children, workbench, title, ideal }: {
           <figcaption>
             <span className={styles.windowLights} aria-hidden="true"><i /><i /><i /></span>
             编辑工作台预览
-            {enhanced && <button className={styles.cueToggle} type="button" onClick={() => setPaused((value) => !value)}>{paused ? "继续选框" : "暂停选框"}</button>}
           </figcaption>
           <div className={styles.scoreFrame}>
             <Image className={styles.editor} src={workbench} width={1440} height={775} alt={`六线猫编辑器中的${title}，谱面、工具栏和属性面板同屏显示`} loading="eager" unoptimized />
