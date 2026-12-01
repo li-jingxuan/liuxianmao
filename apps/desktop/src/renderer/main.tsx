@@ -58,6 +58,7 @@ function DesktopApp({ bridge }: { bridge: DesktopBridge }) {
       observeOutcome(result.value);
       return { status: "ok", value: result.value.file };
     },
+    exportScore: (request) => bridge.exportScore(request),
     writeOutput: (request) => bridge.writeOutput(request),
     print: () => bridge.print(),
     onAction: listen,

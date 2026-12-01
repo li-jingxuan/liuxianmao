@@ -28,7 +28,13 @@ export function SiteFooter({ icpNumber }: { icpNumber?: string }) {
     <footer className={styles.footer}>
       <div className={`${styles.wrap} ${styles.footerInner}`}>
         <span>六线猫吉他谱编辑器</span>
-        {icpNumber && <a href="https://beian.miit.gov.cn/" rel="noopener noreferrer" target="_blank">{icpNumber}</a>}
+        {/* 备案号为空时仅显示品牌文字。中点用于视觉分隔，读屏仍可直接读取备案链接。 */}
+        {icpNumber && (
+          <>
+            <span aria-hidden="true">·</span>
+            <a href="https://beian.miit.gov.cn/" rel="noopener noreferrer" target="_blank">{icpNumber}</a>
+          </>
+        )}
       </div>
     </footer>
   );

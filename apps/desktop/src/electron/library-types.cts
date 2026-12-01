@@ -11,13 +11,14 @@ export type ScoreSummary = {
 export type LibraryEntry = ScoreSummary & {
   id: string;
   displayName: string;
-  path: string;
+  path?: string;
+  stored?: true;
   name: string;
   savedAt: number;
   openedAt: number;
 };
 
-export type ScoreCandidate = EditorHostFile & { path: string; bytes: ArrayBuffer; registered: boolean };
+export type ScoreCandidate = EditorHostFile & { path?: string; bytes: ArrayBuffer; registered: boolean };
 export type IndexWarning = { id: string; message: string };
 export type LibraryOutcome<T> = { file: T; warning?: IndexWarning; resolvedWarning?: string };
 
@@ -30,6 +31,7 @@ export interface DesktopBridge extends Omit<EditorHost, "openScore" | "saveScore
   acceptScore(fileId: string, summary: ScoreSummary): Promise<EditorHostResult<LibraryOutcome<EditorHostFile>>>;
   discardScore(fileId: string): Promise<EditorHostResult>;
   saveScore(request: Parameters<EditorHost["saveScore"]>[0], summary: ScoreSummary): Promise<EditorHostResult<LibraryOutcome<EditorHostFile>>>;
+  exportScore(request: Parameters<NonNullable<EditorHost["exportScore"]>>[0]): Promise<EditorHostResult<EditorHostFile>>;
   listLibrary(): Promise<EditorHostResult<LibraryEntry[]>>;
   renameLibraryScore(id: string, name: string): Promise<EditorHostResult>;
   removeLibraryScore(id: string): Promise<EditorHostResult>;

@@ -6,6 +6,11 @@ const origin = (process.env.REQ_NEXT_ORIGIN ?? "http://127.0.0.1:3031").replace(
 const production = process.env.REQ015_PRODUCTION_DEFAULT === "1";
 const viewport = { width: 1440, height: 900 };
 const github = "https://github.com/li-jingxuan/liuxianmao";
+const developerGuides = [
+  ["查看 React 接入指南", "packages/lxm-editor-react/README.md"],
+  ["查看 Core 使用指南", "packages/lxm-editor/README.md"],
+  ["查看 Skill 安装与调用", "skills/README.md"],
+];
 const deepLinks = [
   "/guitar-advanced",
   "/guitar-advanced/modules/rhythm-and-beat",
@@ -101,12 +106,59 @@ try {
   const homeGitHub = page.getByRole("link", { name: "查看 GitHub 源码" });
   assert.equal(await homeGitHub.getAttribute("href"), github);
   assert.equal(await homeGitHub.getAttribute("target"), "_blank");
+  const developers = page.getByRole("region", { name: "在自己的应用里接入六线猫" });
+  assert.equal(await developers.getAttribute("id"), "developers");
+  const articles = await developers.getByRole("article").all();
+  assert.equal(articles.length, 3);
+  const [react, core, skill] = await Promise.all(articles.map((article) => article.boundingBox()));
+  // 1440px 下两种 npm 包等宽并排，Skill 与两栏的外边缘对齐并排在下方。
+  assert.equal(react.width, 620);
+  assert.equal(core.width, react.width);
+  assert.equal(core.y, react.y);
+  assert.equal(core.x, react.x + react.width);
+  assert.equal(skill.x, react.x);
+  assert.equal(skill.width, react.width + core.width);
+  assert.ok(skill.y > react.y + react.height);
+
+  // 由上方仓库入口开始按 Tab。拦截弹出页的请求，离线验证 Enter 实际导航的地址。
+  await page.context().route(`${github}/blob/v1.0/**`, (route) => route.fulfill({ body: "README" }));
+  await homeGitHub.focus();
+  for (const [label, path] of developerGuides) {
+    const link = developers.getByRole("link", { name: `${label} （在新标签页打开）`, exact: true });
+    const href = `${github}/blob/v1.0/${path}`;
+    assert.equal(await link.getAttribute("href"), href);
+    assert.equal(await link.getAttribute("target"), "_blank");
+    assert.deepEqual(await link.evaluate((element) => [getComputedStyle(element).color, element.getBoundingClientRect().height]), ["rgb(36, 78, 219)", 44]);
+    await page.keyboard.press("Tab");
+    assert.equal(await link.evaluate((element) => element.matches(":focus-visible") && getComputedStyle(element).outlineWidth === "3px"), true);
+    const [guidePage] = await Promise.all([page.waitForEvent("popup"), page.keyboard.press("Enter")]);
+    await guidePage.waitForURL(href);
+    await guidePage.close();
+  }
+  const footer = page.getByRole("contentinfo");
+  const icp = footer.getByRole("link", { name: "湘ICP备2026058082号-1", exact: true });
+  assert.equal(await footer.innerText(), "六线猫吉他谱编辑器\n·\n湘ICP备2026058082号-1");
+  assert.deepEqual(await footer.locator("span").last().evaluate((node) => [node.textContent, node.getAttribute("aria-hidden")]), ["·", "true"]);
+  assert.equal(await icp.getAttribute("href"), "https://beian.miit.gov.cn/");
+  assert.equal(await icp.getAttribute("target"), "_blank");
+  const [footerBox, brandBox, icpBox] = await Promise.all([
+    footer.boundingBox(), footer.getByText("六线猫吉他谱编辑器", { exact: true }).boundingBox(), icp.boundingBox(),
+  ]);
+  assert.equal(brandBox.y, icpBox.y);
+  assert.ok(Math.abs((brandBox.x + icpBox.x + icpBox.width) / 2 - (footerBox.x + footerBox.width / 2)) < 1);
+  await page.keyboard.press("Tab");
+  assert.equal(await icp.evaluate((element) => element.matches(":focus-visible")), true);
+  await page.context().route("https://beian.miit.gov.cn/", (route) => route.fulfill({ body: "ICP备案" }));
+  const [icpPage] = await Promise.all([page.waitForEvent("popup"), page.keyboard.press("Enter")]);
+  await icpPage.waitForURL("https://beian.miit.gov.cn/");
+  await icpPage.close();
   if (production) await checkDialog(page, page.getByRole("button", { name: "打开 Web 编辑器" }), "打开 Web 编辑器");
   else assert.equal(new URL(await page.getByRole("link", { name: "打开 Web 编辑器" }).getAttribute("href"), origin).href, `${origin}/editor`);
 
   await page.getByRole("link", { name: "下载桌面编辑器" }).focus();
   await page.keyboard.press("Enter");
   await page.waitForURL(`${origin}/download`);
+  assert.equal(await page.getByRole("contentinfo").count(), 0);
   assert.equal(await page.getByRole("navigation", { name: "主导航" }).getByRole("link", { name: "编辑器下载" }).getAttribute("aria-current"), "page");
   assert.equal(await page.getByRole("link", { name: "查看源码" }).getAttribute("href"), github);
   await checkDialog(page, page.getByRole("button", { name: "下载 macOS 版" }), "macOS 安装包");

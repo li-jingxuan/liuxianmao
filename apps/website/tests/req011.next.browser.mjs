@@ -30,8 +30,8 @@ try {
   }
   assert.equal(await reader.locator("#demo").count(), 0);
   assert.equal(await reader.getByText("曲谱示例与开发者接入", { exact: true }).count(), 0);
-  await reader.getByRole("heading", { name: "怎样在自己的应用里接入六线猫？" }).waitFor();
-  for (const name of ["@liuxianmao/lxm-editor-react", "@liuxianmao/lxm-editor"]) {
+  await reader.getByRole("heading", { name: "在自己的应用里接入六线猫" }).waitFor();
+  for (const name of ["@liuxianmao/lxm-editor-react", "@liuxianmao/lxm-editor", "$lxm-editor"]) {
     await reader.locator("#developers").getByText(name, { exact: true }).waitFor();
   }
   assert.equal(new URL(await editorLink(reader).getAttribute("href"), reader.url()).href, editor);

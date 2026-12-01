@@ -58,7 +58,7 @@ export function LibraryView({ entries, unavailable, busy, loading, loadError, no
   loading: boolean;
   loadError: string;
   notice: string;
-  onNew(): void;
+  onNew(trigger: HTMLButtonElement): void;
   onImport(): void;
   onOpen(entry: LibraryEntry): void;
   onManage(action: EntryAction, entry: LibraryEntry): void;
@@ -75,7 +75,7 @@ export function LibraryView({ entries, unavailable, busy, loading, loadError, no
       : compareTitles(displayName(a), displayName(b))) || compareTitles(a.name, b.name));
   const controls = <div className="library-actions">
     <button className="library-button" disabled={busy} onClick={onImport}><span aria-hidden="true">↓</span>导入曲谱</button>
-    <button className="library-button is-primary" disabled={busy} onClick={onNew}><span aria-hidden="true">＋</span>新建曲谱</button>
+    <button className="library-button is-primary" disabled={busy} onClick={(event) => onNew(event.currentTarget)}><span aria-hidden="true">＋</span>新建曲谱</button>
   </div>;
 
   return <div className="library-screen" onClick={() => setMenu(undefined)}>

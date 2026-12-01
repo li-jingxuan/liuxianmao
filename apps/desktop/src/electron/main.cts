@@ -3,6 +3,7 @@ import { app, BrowserWindow, dialog, ipcMain, Menu, session, type IpcMainEvent, 
 import type { EditorHostAction } from "@liuxianmao/lxm-editor-react" with { "resolution-mode": "import" };
 import { WindowEditorHost } from "./editor-host.cjs";
 import { LibraryIndex } from "./library-index.cjs";
+import { LibraryStorage } from "./library-storage.cjs";
 import { APP_URL, DEV_URL, protectNavigation, protectRenderer, registerEditorScheme } from "./renderer-protocol.cjs";
 
 type MenuAction = Exclude<EditorHostAction, "close">;
@@ -10,6 +11,7 @@ type ClosePurpose = "close" | "quit";
 type EditorWindow = {
   window: BrowserWindow;
   host: WindowEditorHost;
+  storage: LibraryStorage;
   ready: boolean;
   pendingAction: MenuAction | null;
   pendingClose: { id: number; purpose: ClosePurpose } | null;
@@ -42,6 +44,7 @@ function registerIpc() {
   const operations: Record<string, [number, Handler]> = {
     "desktop:open": [0, (host) => host.openScore()],
     "desktop:save": [2, (host, request, summary) => host.saveScore(request, summary)],
+    "desktop:score-export": [1, (host, request) => host.exportScore(request)],
     "desktop:score-accept": [2, (host, id, summary) => host.acceptScore(id, summary)],
     "desktop:score-discard": [1, (host, id) => host.discardScore(id)],
     "desktop:library-list": [0, (host) => host.listLibrary()],
@@ -64,6 +67,10 @@ function registerIpc() {
       return handle(state.host, ...args);
     });
   }
+
+  ipcMain.on("desktop:library-storage-result", (event, id: unknown, success: unknown, data: unknown) => {
+    fromEditor(event)?.storage.reply(id, success, data);
+  });
 
   ipcMain.on("desktop:ready", (event, ready: unknown) => {
     const state = fromEditor(event);
@@ -123,15 +130,20 @@ function createEditorWindow() {
       devTools: !app.isPackaged,
     },
   });
+  const storage = new LibraryStorage(window.webContents);
   const state: EditorWindow = {
-    window, host: new WindowEditorHost(window, new LibraryIndex(join(app.getPath("userData"), "score-library.json"))), ready: false,
+    window, storage, host: new WindowEditorHost(window, new LibraryIndex(join(app.getPath("userData"), "score-library.json"), storage)), ready: false,
     pendingAction: null, pendingClose: null, allowClose: false,
   };
   current = state;
   protectNavigation(window.webContents, development);
   window.webContents.on("did-start-navigation", (details) => {
-    if (details.isMainFrame && !details.isSameDocument) state.ready = false;
+    if (details.isMainFrame && !details.isSameDocument) {
+      state.ready = false;
+      storage.reset();
+    }
   });
+  window.webContents.on("render-process-gone", () => storage.reset());
   window.once("ready-to-show", () => window.show());
   window.on("close", (event) => {
     if (state.allowClose) return;
@@ -139,6 +151,7 @@ function createEditorWindow() {
     requestClose(state, "close");
   });
   window.on("closed", () => {
+    storage.reset();
     state.host.dispose();
     if (current === state) current = null;
   });

@@ -1,4 +1,4 @@
-.home { padding-block: 32px 18px; }
+.home { padding-block: 32px 48px; }
 .hero {
   position: relative;
   isolation: isolate;
@@ -179,11 +179,85 @@
   a:hover { color: var(--blue); }
 }
 .developerDetails {
-  margin: 12px auto 0;
-  padding: 18px 35px;
+  // 沿用首页内容宽度，向内收 36px。两种包横向比较，Skill 横跨两栏。
+  width: calc(100% - 72px);
+  margin: 50px auto 0;
+
+  > h2 { margin-bottom: 24px; font-size: 34px; line-height: 1.3; letter-spacing: -.045em; }
+  h3 { margin-top: 5px; font-size: 23px; line-height: 1.36; letter-spacing: -.02em; }
+  code { font-family: "SFMono-Regular", Consolas, "Liberation Mono", monospace; }
+}
+.integrationPackages { border-block: 1px solid var(--line); }
+.integrationPackageGrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.integrationPackage {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  padding: 24px 36px 17px 0;
+
+  + .integrationPackage { border-left: 1px solid var(--line); padding-inline: 36px 0; }
+}
+.integrationTechnology { color: var(--blue); font-size: 14px; font-weight: 700; }
+.integrationPackageName {
+  margin-top: 9px;
+  padding: 3px 8px;
+  border-radius: 4px;
+  background: #eff3f9;
+  color: #35455f;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.developerDetails .integrationDescription {
+  max-width: 29em;
+  margin: 12px 0 6px;
+  color: var(--muted);
+  line-height: 1.7;
+
+  code { font-size: .94em; }
+}
+.developerDetails .integrationGuide {
+  // 锚点保留原生键盘行为。描述长度不同时，两栏链接仍沿底部对齐。
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 44px;
+  margin-top: auto;
+  color: var(--blue);
+  font-size: 15px;
+  font-weight: 650;
+  text-underline-offset: 4px;
+
+  &:hover { color: #193bb5; text-decoration: underline; }
+}
+.integrationReleaseNote {
+  padding: 12px 0 13px;
+  border-top: 1px solid var(--line);
   color: var(--muted);
   font-size: 14px;
+}
+.integrationSkill {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 390px;
+  align-items: center;
+  gap: 40px;
+  margin-top: 24px;
+  padding: 22px 28px;
+  border: 1px solid #dce5f9;
+  border-radius: 8px;
+  background: #edf2ff;
+}
+.developerDetails .integrationSkillDescription {
+  max-width: 31em;
+  margin-top: 8px;
+  color: var(--muted);
 
-  h2 { font-size: 22px; }
-  p { margin-top: 8px; }
+  code { color: var(--ink); font-size: .94em; }
+}
+.integrationSkillExample { padding-left: 24px; border-left: 1px solid #cbd7ee; }
+.integrationExampleLabel { color: var(--muted); font-size: 13px; }
+.developerDetails .integrationExamplePrompt {
+  margin-top: 3px;
+  font-size: 14px;
+
+  strong { color: var(--blue); }
 }

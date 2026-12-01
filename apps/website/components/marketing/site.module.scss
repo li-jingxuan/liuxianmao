@@ -67,10 +67,11 @@
 }
 .footer { background: #fff; border-top: 1px solid var(--line); }
 .footerInner {
-  display: grid;
-  // 左右等宽，让备案链接居中，同时保留左侧的品牌文字。
-  grid-template-columns: 1fr auto 1fr;
+  // 将品牌文字、分隔符和备案链接作为一组，始终在页脚同一行居中。
+  display: flex;
   align-items: center;
+  justify-content: center;
+  gap: 8px;
   min-height: 41px;
   color: var(--muted);
   font-size: 14px;

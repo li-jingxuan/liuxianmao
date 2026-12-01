@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
-  createBlankScore, createEditorSession, decodeScoreFile,
-  type EditorHostAction, type EditorSession,
+  createEditorSession, decodeScoreFile, LxmEditorFileActions,
+  type EditorHostAction, type EditorSession, type LxmEditorFileActionControls,
 } from "@liuxianmao/lxm-editor-react";
 import type { DesktopBridge, LibraryEntry, LibraryOutcome, ScoreCandidate } from "../electron/library-types.cjs";
 import { LibraryDialogs, type LibraryDialogState, type Preview, type ScoreSelection } from "./LibraryDialogs";
@@ -18,13 +18,25 @@ function inspect(file: ScoreCandidate, selection: ScoreSelection) {
   return { preview };
 }
 
-export function LibraryScreen({ bridge, onOpen, observeOutcome, listen, revision }: {
+type LibraryScreenProps = {
   bridge: DesktopBridge;
   onOpen(session: EditorSession): void;
   observeOutcome(result: LibraryOutcome<unknown>): void;
   listen(listener: (action: EditorHostAction) => void): () => void;
   revision: number;
-}) {
+};
+
+export function LibraryScreen(props: LibraryScreenProps) {
+  const [newSession] = useState(() => createEditorSession());
+  // 谱库复用 Web 的新建弹窗、字段校验和文档写入。仅在写入成功后将同一会话交给编辑器，
+  // 让调性、拍号和调弦随曲谱进入工作区，并沿用新谱尚未关联磁盘文件的保存流程。
+  return <LxmEditorFileActions session={newSession} onReplacement={() => props.onOpen(newSession)}>
+    {({ newScore, fileDialogOpen }) => <LibraryContents {...props} newScore={newScore} fileDialogOpen={fileDialogOpen} />}
+  </LxmEditorFileActions>;
+}
+
+function LibraryContents({ bridge, onOpen, observeOutcome, listen, revision, newScore, fileDialogOpen }:
+  LibraryScreenProps & Pick<LxmEditorFileActionControls, "newScore" | "fileDialogOpen">) {
   const [entries, setEntries] = useState<LibraryEntry[]>([]);
   const [unavailable, setUnavailable] = useState(new Set<string>());
   const [dialog, setDialog] = useState<LibraryDialogState>();
@@ -126,11 +138,11 @@ export function LibraryScreen({ bridge, onOpen, observeOutcome, listen, revision
     if (selection.mode === "import") {
       setDialog(undefined);
       await reload();
-      message(`已将「${summary.title.trim() || file.name}」加入谱库。`);
+      message(file.registered ? "已确认登记。" : `已将「${summary.title.trim() || file.name}」加入谱库。`);
       return;
     }
     const session = createEditorSession();
-    // 用已确认的窗口授权创建文件保存基线，随后挂载同一个编辑器会话，直接保存即可写回原件。
+    // 用已确认的窗口令牌建立编辑会话。普通保存沿用令牌关联的库内条目，即使外部原件后来不可用。
     const loaded = session.replaceDocument(document, { kind: "file", file: result.value.file, sourceVersion });
     if (!loaded.ok) return loaded.errors.join("；");
     onOpen(session);
@@ -138,7 +150,7 @@ export function LibraryScreen({ bridge, onOpen, observeOutcome, listen, revision
 
   const open = (entry: LibraryEntry) => void run(async () => {
     const fail = (message: string) => {
-      setUnavailable((previous) => new Set(previous).add(entry.id));
+      if (entry.path) setUnavailable((previous) => new Set(previous).add(entry.id));
       setDialog({ kind: "openError", entry });
       setError(message);
     };
@@ -164,31 +176,26 @@ export function LibraryScreen({ bridge, onOpen, observeOutcome, listen, revision
     if (result.status !== "ok") return;
     setDialog(undefined);
     await reload();
-    message(action === "rename" ? "已更新库内显示名。" : "已从谱库移除，原件已保留。");
+    message(action === "rename" ? "已更新库内显示名。" : "已从谱库移除。");
   });
-
-  const newScore = (title: string, arranger: string) => {
-    if (!title) { setError("请填写曲名。"); return; }
-    const session = createEditorSession();
-    const document = createBlankScore({ title, arranger, tonality: { version: 1, mode: "major", tonic: "C" }, timeSignature: { numerator: 4, denominator: 4 } });
-    const result = session.replaceDocument(document, { kind: "new" });
-    if (result.ok) onOpen(session);
-    else setError(result.errors.join("；"));
-  };
 
   useLayoutEffect(() => {
     nativeHandler.current = (action) => {
       if (action === "close") bridge.resolveClose(!working.current);
-      if (action === "open" && !working.current && !dialog) choose({ mode: "open" });
+      // 新建弹窗挂载在谱库之外，系统菜单的打开命令也要等弹窗关闭，避免覆盖正在填写的表单。
+      if (action === "open" && !working.current && !dialog && !fileDialogOpen) choose({ mode: "open" });
     };
   });
   useLayoutEffect(() => listen((action) => nativeHandler.current(action)), [listen]);
 
   return <>
-    <LibraryView entries={entries} unavailable={unavailable} busy={busy} loading={loading} loadError={loadError} notice={notice}
-      onNew={() => { setError(""); setDialog({ kind: "new" }); }} onImport={() => choose({ mode: "import" })} onOpen={open} onReload={() => void reload()}
-      onManage={(kind, entry) => { setError(""); setDialog({ kind, entry }); }} />
-    {dialog && <LibraryDialogs key={dialog.kind} state={dialog} busy={busy} error={error} onClose={close} onNew={newScore}
+    {/* 复用弹窗以 Portal 挂到页面上，填写时暂停谱库背景的键盘与点击操作，关闭后由共享流程恢复入口焦点。 */}
+    <div inert={fileDialogOpen}>
+      <LibraryView entries={entries} unavailable={unavailable} busy={busy} loading={loading} loadError={loadError} notice={notice}
+        onNew={newScore} onImport={() => choose({ mode: "import" })} onOpen={open} onReload={() => void reload()}
+        onManage={(kind, entry) => { setError(""); setDialog({ kind, entry }); }} />
+    </div>
+    {dialog && <LibraryDialogs key={dialog.kind} state={dialog} busy={busy} error={error} onClose={close}
       onChoose={choose} onOpen={open} onAccept={(preview) => void run(async () => { setError(await accept(preview) ?? ""); })}
       onRename={(entry, name) => update("rename", entry, name)} onRemove={(entry) => update("remove", entry)} />}
   </>;

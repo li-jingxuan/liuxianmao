@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
+import { ExternalLink } from "lucide-react";
 import { HeroPreview } from "../components/marketing/HeroPreview";
 import { ReleaseEntry } from "../components/marketing/ReleaseEntry";
 import { MarketingIcon, SiteFooter, SiteNav } from "../components/marketing/SiteChrome";
@@ -24,6 +25,26 @@ export default function HomePage() {
     { ...media.tablature, title: "六线谱", alt: "六根弦上的品位数字和节奏符号", description: "在弦格上写下品位与节奏。" },
     { ...media.chords, title: "和弦指法", alt: "吉他和弦指法图", description: "把和弦图放在对应的拍点上。" },
     { ...media.lyrics, title: "简谱与歌词", alt: "逐拍对齐的简谱与歌词", description: "让旋律和唱词随拍点对齐。" },
+  ];
+  // 接入指南随 v1.0 源码维护。共用发布配置中的仓库地址，在首页直接打开对应 README。
+  const guideRoot = `${release.github}/blob/v1.0`;
+  const integrationPackages = [
+    {
+      technology: "React Components",
+      title: "嵌入现成的编辑器",
+      name: "@liuxianmao/lxm-editor-react",
+      description: <>在 React 19 应用中嵌入写谱工作区。<br />自带工具栏、属性侧栏、试听和 <code>.lxm</code> 导入导出。</>,
+      guide: "查看 React 接入指南",
+      href: `${guideRoot}/packages/lxm-editor-react/README.md`,
+    },
+    {
+      technology: "JavaScript Core",
+      title: "处理曲谱或自建界面",
+      name: "@liuxianmao/lxm-editor",
+      description: <>在 Node.js 中读写和校验 <code>.lxm</code> 曲谱。<br />也可用编辑命令、谱面布局和播放计划搭建自己的界面。</>,
+      guide: "查看 Core 使用指南",
+      href: `${guideRoot}/packages/lxm-editor/README.md`,
+    },
   ];
 
   return (
@@ -76,11 +97,41 @@ export default function HomePage() {
           <a href={release.github} target="_blank" rel="noopener noreferrer">查看 GitHub 源码</a>
         </section>
 
-        {/* 移除互动谱例后，在页末直接呈现开发者接入说明，并保留原页内锚点。 */}
+        {/* 保留 #developers 深链接。两栏按应用需要选择包，下方 Skill 为两种接入提供 API 参考和示例。 */}
         <section className={styles.developerDetails} id="developers" aria-labelledby="developers-title">
-          <h2 id="developers-title">怎样在自己的应用里接入六线猫？</h2>
-          <p>在 React 19 和 React DOM 19 项目中，用 <code>@liuxianmao/lxm-editor-react</code> 的 <code>LxmEditor</code> 嵌入带工具栏和试听的写谱工作区。</p>
-          <p>自建界面可用 JavaScript Core <code>@liuxianmao/lxm-editor</code> 加载和编辑曲谱、生成谱面布局和播放计划。1.0 候选包的安装步骤见各包 README，Core 包内的 <code>docs/api-v1.md</code> 列出公共 API。</p>
+          <h2 id="developers-title">在自己的应用里接入六线猫</h2>
+          <div className={styles.integrationPackages}>
+            <div className={styles.integrationPackageGrid}>
+              {integrationPackages.map(({ technology, title, name, description, guide, href }) => (
+                <article className={styles.integrationPackage} key={name}>
+                  <p className={styles.integrationTechnology}>{technology}</p>
+                  <h3>{title}</h3>
+                  <code className={styles.integrationPackageName}>{name}</code>
+                  <p className={styles.integrationDescription}>{description}</p>
+                  <a className={styles.integrationGuide} href={href} target="_blank" rel="noopener noreferrer">
+                    {guide}<ExternalLink size={14} strokeWidth={1.6} aria-hidden="true" /><span className="sr-only">（在新标签页打开）</span>
+                  </a>
+                </article>
+              ))}
+            </div>
+            {/* 当前包指南包含候选包安装步骤。发布信息随包指南维护，首页直接引导读者查看。 */}
+            <p className={styles.integrationReleaseNote}>各包指南提供 1.0 候选包的安装步骤与发布说明。</p>
+          </div>
+
+          <article className={styles.integrationSkill}>
+            <div>
+              <p className={styles.integrationTechnology}>Agent Skill</p>
+              <h3>让编码助手协助接入</h3>
+              <p className={styles.integrationSkillDescription}>将 <code>lxm-editor</code> 加入编码助手的 Skill 目录，让它参考 Core 和 React 的 API 与示例，协助你接入。</p>
+            </div>
+            <div className={styles.integrationSkillExample}>
+              <p className={styles.integrationExampleLabel}>调用示例</p>
+              <p className={styles.integrationExamplePrompt}><code><strong>$lxm-editor</strong></code> 在这个页面里嵌入曲谱编辑器</p>
+              <a className={styles.integrationGuide} href={`${guideRoot}/skills/README.md`} target="_blank" rel="noopener noreferrer">
+                查看 Skill 安装与调用<ExternalLink size={14} strokeWidth={1.6} aria-hidden="true" /><span className="sr-only">（在新标签页打开）</span>
+              </a>
+            </div>
+          </article>
         </section>
       </main>
       <SiteFooter icpNumber={release.icpNumber} />

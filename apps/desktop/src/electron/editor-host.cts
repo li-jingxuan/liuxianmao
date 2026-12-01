@@ -14,7 +14,8 @@ import type { LibraryOutcome, ScoreCandidate } from "./library-types.cjs";
 
 type ScoreTarget = { path: string; version: BigIntStats };
 type CandidateMode = { kind: "open" | "import" } | { kind: "indexed" | "relocate"; entryId: string };
-type PreviewTarget = ScoreTarget & { id: string; mode: CandidateMode };
+type PreviewTarget = { file: ScoreCandidate; mode: CandidateMode; original?: ScoreTarget };
+type SaveBinding = { entryId?: string; path?: string };
 type Registration = Parameters<LibraryIndex["register"]>[0];
 type PendingRegistration = { id: string; target: ScoreTarget; registration: Registration };
 type OutputTransfer = { id: string; size: number; written: number; replacement: FileReplacement };
@@ -31,7 +32,7 @@ function record(value: unknown): Record<string, unknown> {
 }
 
 export class WindowEditorHost {
-  private readonly targets = new Map<string, ScoreTarget>();
+  private readonly targets = new Map<string, SaveBinding>();
   private readonly pendingRegistrations = new Map<string, PendingRegistration>();
   private preview: PreviewTarget | null = null;
   private working = false;
@@ -51,6 +52,7 @@ export class WindowEditorHost {
   relocateScore(id: unknown) {
     return this.run("无法读取新位置的曲谱，请重新选择文件。", async () => {
       const entry = await this.library.entry(id);
+      if (!entry.path) throw new FileProblem("这份曲谱没有待重新定位的外部原件。");
       return this.selectScore({ kind: "relocate", entryId: entry.id });
     });
   }
@@ -58,9 +60,13 @@ export class WindowEditorHost {
   openLibraryScore(id: unknown) {
     return this.run("无法读取曲谱文件，请检查原件后重试。", async () => {
       const entry = await this.library.entry(id);
+      const mode = { kind: "indexed", entryId: entry.id } as const;
+      const stored = await this.library.readScore(entry);
+      if (stored) return this.prepareScore({ path: entry.path, name: entry.name, bytes: stored, registered: true }, mode);
+      if (!entry.path) throw new FileProblem("这份曲谱没有可用的原件路径。");
       await this.requireRegisteredPath(entry.path);
       const { bytes, version } = await readScore(entry.path);
-      return this.prepareScore(entry.path, version, bytes, { kind: "indexed", entryId: entry.id }, true);
+      return this.prepareScore({ path: entry.path, name: entry.name, bytes, registered: true }, mode, { path: entry.path, version });
     });
   }
 
@@ -77,58 +83,70 @@ export class WindowEditorHost {
     });
     if (choice.canceled || choice.filePaths.length !== 1 || this.disposed) return cancelled;
     const selected = await canonicalTarget(choice.filePaths[0]);
-    const { bytes, version } = await readScore(selected);
-    // 只解析已读且确认为普通文件的原件；用实际拼写去重，再检查解析期间文件是否被替换。
+    if (!await fileSnapshot(selected)) throw new FileProblem("曲谱已不存在，请重新选择。");
+    // 先确认原件是普通文件，并用实际拼写去重。普通打开已有库内版本时，无需读取外部文件内容，
+    // 即使它已被改写为无效数据，也不能影响当前谱库版本。
     const path = await realpath(selected);
-    await requireCurrentVersion(selected, version);
-    await requireCurrentVersion(path, version);
     // 预览原件本身不依赖索引。导入、打开、重定位的实际登记在确认阶段进行。
     const entries = await this.library.list().catch(() => []);
-    const existing = entries.find((entry) => sameLibraryPath(entry.path, path));
+    const existing = entries.find((entry) => entry.path && sameLibraryPath(entry.path, path));
     if (mode.kind === "relocate" && existing && existing.id !== mode.entryId) {
       throw new FileProblem("这份文件已由另一条谱库记录登记，请重新选择。");
     }
-    return this.prepareScore(path, version, bytes, mode, !!existing);
+    // 普通打开已登记路径时优先使用库内版本。导入仍预览用户选中的文件，确认时保留已有库内版本。
+    if (mode.kind === "open" && existing?.stored) {
+      const stored = await this.library.readScore(existing);
+      if (stored) return this.prepareScore({ path, name: existing.name, bytes: stored, registered: true }, { kind: "indexed", entryId: existing.id });
+    }
+    const { bytes, version } = await readScore(selected);
+    await requireCurrentVersion(path, version);
+    return this.prepareScore({ path, name: basename(path), bytes, registered: !!existing }, mode, { path, version });
   }
 
-  private prepareScore(path: string, version: BigIntStats, bytes: ArrayBuffer, mode: CandidateMode, registered: boolean) {
+  private prepareScore(candidate: Omit<ScoreCandidate, "id">, mode: CandidateMode, original?: ScoreTarget) {
     if (this.disposed) return cancelled;
     // 预览只获发一次性令牌，确认前不能用于保存。选择文件、打开旧谱取消时不改变原会话授权。
-    const id = randomUUID();
-    this.preview = { id, path, version, mode };
-    return ok<ScoreCandidate>({ id, name: basename(path), path, bytes, registered });
+    const file = { ...candidate, id: randomUUID() };
+    this.preview = { file, original, mode };
+    return ok<ScoreCandidate>(file);
   }
 
   acceptScore(id: unknown, value: unknown) {
     return this.run("无法确认曲谱，请重新选择后重试。", async () => {
       const target = this.preview;
-      if (!target || target.id !== id) throw new FileProblem("曲谱预览已失效，请重新选择。");
-      const { path, version, mode } = target;
+      if (!target || target.file.id !== id) throw new FileProblem("曲谱预览已失效，请重新选择。");
+      const { file: candidate, original, mode } = target;
+      const { path, name, bytes } = candidate;
       const summary = scoreSummary(value);
-      await this.requireRegisteredPath(path);
-      await requireCurrentVersion(path, version);
+      if (original) {
+        await this.requireRegisteredPath(original.path);
+        await requireCurrentVersion(original.path, original.version);
+      }
       if (this.disposed || this.preview !== target) return cancelled;
-      const registration: Registration = { path, summary, fileTime: Number(version.mtimeMs) };
+      const registration: Registration = { path, name, summary, bytes, fileTime: original ? Number(original.version.mtimeMs) : Date.now() };
       if (mode.kind !== "import") registration.openedAt = Date.now();
       if (mode.kind === "relocate") registration.relocateId = mode.entryId;
       if (mode.kind === "indexed") registration.openedId = mode.entryId;
 
-      const file = { id: target.id, name: basename(path) };
+      const file = { id: candidate.id, name };
       let outcome: LibraryOutcome<EditorHostFile> = { file };
-      if (mode.kind === "import" || mode.kind === "relocate") {
-        // 导入和重定位只有索引持久化后才完成。重定位失败时保留旧路径和显示名。
-        await this.library.register(registration);
+      let entryId = registration.openedId ?? registration.relocateId;
+      if (mode.kind === "open" && original) {
+        // 外部文件仍可只读打开，索引故障可重试。但显式保存始终要求库内事务成功。
+        const opened = await this.registerFile(file, original, registration);
+        outcome = opened.outcome;
+        entryId = opened.entryId;
       } else {
-        outcome = await this.registerFile(file, target, registration, "原件已打开");
+        entryId = (await this.library.register(registration)).id;
       }
       this.preview = null;
-      if (mode.kind !== "import") this.bindScore(path, version, target.id);
+      if (mode.kind !== "import") this.targets.set(file.id, { path, entryId });
       return ok(outcome);
     });
   }
 
   discardScore(id: unknown) {
-    if (this.preview?.id === id) this.preview = null;
+    if (this.preview?.file.id === id) this.preview = null;
     return ok(undefined);
   }
 
@@ -164,35 +182,38 @@ export class WindowEditorHost {
   }
 
   saveScore(value: unknown, details: unknown) {
-    return this.run("无法保存曲谱，请检查磁盘后重试，或选择其他位置另存。", async () => {
-      const { fileId, suggestedName, text, confirmUpgrade } = record(value);
-      if (typeof text !== "string" || (confirmUpgrade !== undefined && typeof confirmUpgrade !== "boolean")) {
-        throw new FileProblem("无效的曲谱保存请求。");
-      }
-      if (text.length > SCORE_MAX_BYTES || Buffer.byteLength(text, "utf8") > SCORE_MAX_BYTES) {
-        throw new FileProblem("曲谱文件超过 10 MiB。");
-      }
+    return this.run("无法将曲谱保存到本机谱库，请检查存储空间后重试。", async () => {
+      const request = record(value);
+      const { fileId } = request;
+      const { name, bytes } = this.scoreOutput(request);
       const summary = scoreSummary(details);
-
-      const name = suggestedFilename(suggestedName, ".lxm");
-      let path: string;
-      let expected: BigIntStats | null;
-      let id: string | undefined;
+      let binding: SaveBinding | undefined;
       if (fileId !== undefined) {
         if (typeof fileId !== "string" || fileId.length !== 36) throw new FileProblem("曲谱文件标识无效。");
-        const target = this.targets.get(fileId);
-        if (!target) throw new FileProblem("此曲谱文件已失去窗口授权。请重新打开或选择另存。");
-        ({ path, version: expected } = target);
-        id = fileId;
-        await this.requireRegisteredPath(path);
-        await requireCurrentVersion(path, expected);
-      } else {
-        const selection = await this.chooseTarget("保存曲谱", name, ".lxm", "六线猫曲谱");
-        if (!selection) return cancelled;
-        ({ path, expected } = selection);
+        binding = this.targets.get(fileId);
+        if (!binding) throw new FileProblem("此曲谱文件已失去窗口授权。请重新打开后再保存。");
       }
+      const path = binding?.path;
+      const savedAt = Date.now();
+      // 不再依赖外部原件的路径状态或版本。窗口令牌只绑定稳定条目，首次保存的新谱才分配条目。
+      // 事务失败会返回错误，编辑器保留待保存状态，关闭、换谱或返回谱库都不得继续。
+      const entry = await this.library.register({
+        path, name, summary, bytes, fileTime: savedAt, savedAt, openedAt: savedAt, openedId: binding?.entryId,
+      });
+      const id = (fileId as string | undefined) ?? randomUUID();
+      if (!this.disposed) this.targets.set(id, { entryId: entry.id, path: entry.path });
+      const pending = path && this.registrationFor(path);
+      if (pending) this.pendingRegistrations.delete(pending.id);
+      return ok<LibraryOutcome<EditorHostFile>>({ file: { id, name: entry.name }, resolvedWarning: pending ? pending.id : undefined });
+    });
+  }
 
-      while (expected && (confirmUpgrade && id !== undefined || await this.isLegacyScore(path))) {
+  exportScore(value: unknown) {
+    return this.run("无法另存曲谱，请检查所选位置后重试。", async () => {
+      const { name, bytes } = this.scoreOutput(record(value));
+      let selection = await this.chooseTarget("另存曲谱", name, ".lxm", "六线猫曲谱");
+      if (!selection) return cancelled;
+      while (selection.expected && await this.isLegacyScore(selection.path)) {
         const choice = await dialog.showMessageBox(this.window, {
           title: "升级曲谱格式",
           type: "warning",
@@ -205,27 +226,30 @@ export class WindowEditorHost {
         });
         if (choice.response === 0) break;
         if (choice.response !== 2) return cancelled;
-        const selection = await this.chooseTarget("另存曲谱", name, ".lxm", "六线猫曲谱");
+        selection = await this.chooseTarget("另存曲谱", name, ".lxm", "六线猫曲谱");
         if (!selection) return cancelled;
-        ({ path, expected } = selection);
-        id = undefined;
       }
       if (this.disposed) return cancelled;
-
+      const { path, expected } = selection;
       await this.requireRegisteredPath(path);
       const replacement = await FileReplacement.create(path, expected);
       try {
-        await replacement.append(Buffer.from(text, "utf8"));
-        const version = await replacement.commit();
-        // 文件落盘成功后立刻换保存基线。索引写入失败仅返回可重试的登记警告，避免二次覆盖原件。
-        const savedAt = Date.now();
-        const file = this.bindScore(path, version, id);
-        const registration = { path, summary, fileTime: savedAt, savedAt, openedAt: id === undefined ? savedAt : undefined };
-        return ok(await this.registerFile(file, { path, version }, registration, "原件已保存"));
+        await replacement.append(bytes);
+        await replacement.commit();
+        // 另存只输出快照，不登记目录文件，也不绑定为当前谱库条目。之后的普通保存仍落在原条目。
+        return ok<EditorHostFile>({ id: randomUUID(), name: basename(path) });
       } finally {
         await replacement.discard();
       }
     });
+  }
+
+  private scoreOutput({ suggestedName, text }: Record<string, unknown>) {
+    if (typeof text !== "string") throw new FileProblem("无效的曲谱保存请求。");
+    if (text.length > SCORE_MAX_BYTES || Buffer.byteLength(text, "utf8") > SCORE_MAX_BYTES) {
+      throw new FileProblem("曲谱文件超过 10 MiB。");
+    }
+    return { name: suggestedFilename(suggestedName, ".lxm"), bytes: new TextEncoder().encode(text).buffer };
   }
 
   beginOutput(value: unknown) {
@@ -339,11 +363,6 @@ export class WindowEditorHost {
     return { path, expected };
   }
 
-  private bindScore(path: string, version: BigIntStats, id: string = randomUUID()): EditorHostFile {
-    if (!this.disposed) this.targets.set(id, { path, version });
-    return { id, name: basename(path) };
-  }
-
   private async requireRegisteredPath(path: string) {
     // 持久化授权指向原先解析过的目录，避免原目录换成符号链接后把稳定 ID 导向未选择的路径。
     if (!sameLibraryPath(await canonicalTarget(path), path)) {
@@ -363,17 +382,23 @@ export class WindowEditorHost {
     }
   }
 
-  private async registerFile(file: EditorHostFile, target: ScoreTarget, registration: Registration, action: string): Promise<LibraryOutcome<EditorHostFile>> {
-    const previous = [...this.pendingRegistrations.values()].find((item) => sameLibraryPath(item.target.path, target.path));
+  private registrationFor(path: string) {
+    return [...this.pendingRegistrations.values()].find((item) => sameLibraryPath(item.target.path, path));
+  }
+
+  private async registerFile(file: EditorHostFile, target: ScoreTarget, registration: Registration): Promise<{
+    outcome: LibraryOutcome<EditorHostFile>; entryId?: string;
+  }> {
+    const previous = this.registrationFor(target.path);
     try {
-      await this.library.register(registration);
+      const { id } = await this.library.register(registration);
       if (previous) this.pendingRegistrations.delete(previous.id);
-      return { file, resolvedWarning: previous?.id };
+      return { outcome: { file, resolvedWarning: previous?.id }, entryId: id };
     } catch (error) {
       const id = previous?.id ?? randomUUID();
       if (!this.disposed) this.pendingRegistrations.set(id, { id, target, registration });
       const message = fileErrorMessage(error, LIBRARY_WRITE_ERROR);
-      return { file, warning: { id, message: `${action}「${file.name}」，但谱库登记失败。${message}` } };
+      return { outcome: { file, warning: { id, message: `原件已打开「${file.name}」，但谱库登记失败。${message}` } } };
     }
   }
 
