@@ -16,7 +16,7 @@ services:
       LXM_WEBSITE_GUITAR_ADVANCED: "1"
 
     ports:
-      # 备案期间通过 Workbench 在服务器内验收。备案通过后由宿主机 Nginx 代理到此地址。
+      # 宿主机 Nginx 将 HTTPS 请求代理到此端口，容器端口仅绑定宿主机的 127.0.0.1。
       - "127.0.0.1:3000:3000"
 
     healthcheck:

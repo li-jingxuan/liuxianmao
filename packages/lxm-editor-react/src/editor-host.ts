@@ -15,6 +15,8 @@ export interface EditorHost {
   confirmOpenScore?(file: EditorHostFile, document: import("@liuxianmao/lxm-editor").ILXMDocument): Promise<EditorHostResult>;
   discardOpenScore?(fileId: string): void;
   saveScore(request: { fileId?: string; suggestedName: string; text: string; confirmUpgrade?: boolean }): Promise<EditorHostResult<EditorHostFile>>;
+  /** 单独输出副本的宿主不应借此次操作改变库内保存基线。 */
+  exportScore?(request: { suggestedName: string; text: string }): Promise<EditorHostResult<EditorHostFile>>;
   writeOutput(request: { suggestedName: string; bytes: ArrayBuffer }): Promise<EditorHostResult>;
   print(): Promise<EditorHostResult>;
   onAction(listener: (action: EditorHostAction) => void): () => void;

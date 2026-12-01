@@ -39,6 +39,7 @@ export function ScoreFilePanels({ flow, session, document }: {
     </ScoreFileDialog>}
     {flow.pending && flow.host && <ScoreFileDialog title="离开前保存曲谱？" onClose={flow.cancel} busy={flow.saving}>
       <p>即将{flow.pending.label}。「{title}」有未保存的内容。</p>
+      {flow.host.exportScore && flow.downloaded && <p role="status">已另存「{flow.downloaded}」。</p>}
       {flow.error && <p role="alert" className={styles.error}>{flow.error}</p>}
       <div className={styles.actions}>
         <Button data-initial-focus disabled={flow.saving} onClick={flow.cancel}>继续编辑</Button>

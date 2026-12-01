@@ -295,7 +295,8 @@ export function useScoreFileFlow({ session, drafts, isBlocked, onBlocked, onRepl
     setSaving(true);
     setError("");
     try {
-      const result = await host.saveScore({
+      const exportCopy = saveAs && host.exportScore;
+      const result = exportCopy ? await exportCopy({ suggestedName: serialized.name, text: serialized.text }) : await host.saveScore({
         fileId: bound?.id,
         suggestedName: serialized.name,
         text: serialized.text,
@@ -305,6 +306,13 @@ export function useScoreFileFlow({ session, drafts, isBlocked, onBlocked, onRepl
       if (nativeTask.current !== task || !sameEditorSession(current, version)) return;
       if (result.status === "error") report(result.message);
       if (result.status !== "ok") return;
+      // 桌面另存只输出副本，不切换谱库条目，也不清除待保存状态。离开确认中的另存完成后，
+      // 仍可重试保存到谱库、继续编辑或明确放弃；只有库内保存成功可以自动继续。
+      if (exportCopy) {
+        if (action) setDownloaded(result.value.name);
+        else showNotice("success", `已另存「${result.value.name}」。`);
+        return;
+      }
       if (boundFileRef) boundFileRef.current = { ...result.value, sessionId: version.sessionId, sessionVersion: version.sessionVersion };
       // 记录真正落盘的快照。保存期间的新编辑仍然待保存，不能随关闭或换谱一起放弃。
       current.recordScoreExport(state.document, version.sessionVersion);

@@ -1,12 +1,18 @@
 # REQ-016 六线谱库
 
-**v1.0 待验收。** 用户断网启动六线猫时先看到这台电脑上的谱库，可以新建、导入或打开已有曲谱。编辑后保存并返回，下次启动仍能找到原件。下方保留设计评审稿 1 和原型。需求来自飞书 **v1.0 子表 D9eELE 第 18 行**。 [飞书原文](https://pcnhehlhivqu.feishu.cn/wiki/UEivw1G7Liuaqnk20d1cqCoxnHb?sheet=D9eELE&range=A18:J18)
+**v1.0 待验收。** 用户断网启动六线猫时先看到这台电脑上的谱库，可以新建、导入或打开已有曲谱。编辑后保存并返回，下次启动可继续编辑谱库内已保存的版本。 [飞书原文](https://pcnhehlhivqu.feishu.cn/wiki/UEivw1G7Liuaqnk20d1cqCoxnHb?sheet=D9eELE&range=A18:J18)
 
 ## 产品验收
 
-从桌面应用正常启动进入谱库，打开一份本机 `.lxm`，编辑并保存后返回谱库。完全退出应用，断网重启，再打开同一条目核对已保存内容。首次启动可用空库和「新建曲谱」走通同一流程。
+- 从桌面谱库点击「新建曲谱」，核对曲名、编谱作者、调性、拍号和调弦与 Web 编辑器一致。使用 F♯ 小调、6/8 拍和 DADGAD 调弦创建，核对进入编辑器后的谱面设置。 [BUG-093](https://pcnhehlhivqu.feishu.cn/wiki/UEivw1G7Liuaqnk20d1cqCoxnHb?sheet=0d8c47&range=A94:J94)
+- 导入本机 `.lxm` 并编辑，返回时选择「保存并继续」。应用将曲谱保存到本机谱库的 IndexedDB。完全退出应用后断网重启，从同一条目打开已保存的版本，并核对外部原件内容。使用「另存为」向指定目录输出 `.lxm` 副本，之后普通保存仍更新当前谱库条目。 [BUG-094](https://pcnhehlhivqu.feishu.cn/wiki/UEivw1G7Liuaqnk20d1cqCoxnHb?sheet=0d8c47&range=A95:J95)
+- 旧谱库保留条目标识、显示名及原件路径。有库内版本时，从谱库或系统菜单打开已登记路径均读取库内版本。仅有旧索引的条目通过原件首次打开时补入曲谱内容，原件移位时可重新定位。
 
-macOS 上已通过桌面构建及类型检查。两项 Electron 验收覆盖空库、谱库索引、原件写回及重定位、草稿与保存保护、离线重启、系统打开和编辑器工作区。Windows 安装包的断网冷启动仍待实机验收。 [谱库验收脚本](../../../../apps/desktop/tests/library.browser.mjs) · [工作区验收脚本](../../../../apps/desktop/tests/workspace.browser.mjs)
+Windows 安装包的断网冷启动仍待实机验收。 [谱库验收脚本](../../../../apps/desktop/tests/library.browser.mjs) · [工作区验收脚本](../../../../apps/desktop/tests/workspace.browser.mjs)
+
+## 原始设计评审稿
+
+以下为原型和当时的评审记录。实际的新建与保存流程以上方产品验收为准。
 
 **打开原型**　双击 [prototype/index.html](prototype/index.html)。默认展示 macOS 馆藏示例。右下角「原型选项」切换平台、空库和故障演练。四种场景各自保存演示数据，可以从空库建立自己的模拟馆藏。
 
