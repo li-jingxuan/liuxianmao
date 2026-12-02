@@ -82,7 +82,8 @@
 
 - 实际页面已移除「暂停选框」和「暂停轮播」。首页选框仍会在离开视口或切到后台时冻结。下载页保留自动轮播、悬停和聚焦暂停、页数与上一张／下一张。两页继续遵循系统的减少动态效果设置。
 - 实际页面为 `/` 与 `/download`。两页共用导航，复用品牌图、评审素材与原网站的编辑器。首页开源条下方直接展示开发者接入说明。新建和导入曲谱从 Web 编辑器的「文件」菜单进入。1440px 下首屏和开源条位置与原型一致。实测开源条为 316.125 × 42px，页脚为 42px。 [首页](../../../../apps/website/app/page.tsx) · [下载页](../../../../apps/website/app/download/page.tsx)
-- 公开源码入口已接入项目远端。部署文档与 Git 远端的仓库名一致，GitHub 匿名 API 返回 `private: false`、`visibility: public`。匿名 Releases 列表为空，两端正式安装包继续显示待发布说明。 [GitHub 仓库](https://github.com/li-jingxuan/liuxianmao) · [GitHub 匿名 API](https://api.github.com/repos/li-jingxuan/liuxianmao)
+- 公开源码入口已接入项目远端。部署文档与 Git 远端的仓库名一致，GitHub 匿名 API 返回 `private: false`、`visibility: public`。 [GitHub 仓库](https://github.com/li-jingxuan/liuxianmao) · [GitHub 匿名 API](https://api.github.com/repos/li-jingxuan/liuxianmao)
+- 下载页使用固定的同域 `/downloads/1.0.1/` 路径链接 macOS arm64 和 Windows x64 安装包。生产 Nginx 提供静态文件，本地开发验收链接地址。 [下载页](../../../../apps/website/app/download/page.tsx)
 - 本地开发默认接入 `/editor` 和《理想》评审图。生产默认暂缓开放 Web 编辑器，首页与下载页显示开放说明，直接访问 `/editor` 返回 HTTP 404。阿里云既有部署说明将 `/editor` 列为验收入口，本次 REQ-015 将正式开放安排列为待确认，因此使用显式运行配置承接这一差异。 [发布配置](../../../../apps/website/lib/website-release.ts) · [阿里云部署说明](../../../../deploy/aliyun/README.md)
 - 在正式站未确认《理想》公开展示授权前，默认使用仓库自有样谱《风吹过山谷》。首页预览、谱例局部和下载轮播首张来自实际编辑器，A4 图来自实际 PNG 导出。原评审图位于 `public` 之外，授权开关关闭时直达返回 404。生产编辑器也以《风吹过山谷》初始化，保留新建、导入、试听和导出。 [样谱源文件](../../../../packages/lxm-editor/example/default-score.lxm.json) · [素材路由](../../../../apps/website/app/previews/ideal/[asset]/route.ts)
 - 本地开发默认在产品首页顶部导航显示「吉他进阶」。设置 `LXM_WEBSITE_INTERNAL_PREVIEW=0` 可同时关闭首页入口和进阶页面。阿里云正式站通过 `LXM_WEBSITE_GUITAR_ADVANCED=1` 开放首页入口和进阶深链。技巧验收页仅在本地设置 `LXM_WEBSITE_INTERNAL_PREVIEW=1` 后开放。 [路由边界](../../../../apps/website/proxy.ts) · [阿里云 Compose](../../../../deploy/aliyun/compose.yaml)
@@ -91,7 +92,6 @@
 | --- | --- |
 | `LXM_WEBSITE_WEB_EDITOR` | `1` 开放生产站 Web 编辑器。首页与下载页共用此开关。 |
 | `LXM_WEBSITE_GUITAR_ADVANCED` | `1` 开放生产站首页顶部导航的「吉他进阶」及其深链。 |
-| `LXM_WEBSITE_MAC_DOWNLOAD_URL`、`LXM_WEBSITE_WINDOWS_DOWNLOAD_URL` | 各平台正式安装包的 HTTPS 地址。用服务器下载响应交付文件。 |
 | `LXM_WEBSITE_ICP_NUMBER` | 确认的备案号文字。配置后在首页页脚链接备案网站。 |
 | `LXM_WEBSITE_IDEAL_PREVIEW` | 公开展示获授权后设置 `1` 来启用评审谱面图片。本地开发可设 `0` 查看生产默认素材。 |
 

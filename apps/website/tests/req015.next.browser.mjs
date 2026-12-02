@@ -34,6 +34,18 @@ async function checkDialog(page, trigger, name) {
   assert.equal(await trigger.evaluate((node) => document.activeElement === node), true);
 }
 
+// 开发服务仅验证下载链接，实际文件由生产 Nginx 在同域提供。
+async function checkInstallerLinks(page) {
+  for (const [label, href] of [
+    ["下载 macOS 版", "/downloads/1.0.1/liuxianmao-1.0.1-mac-arm64.dmg"],
+    ["下载 Windows 版", "/downloads/1.0.1/liuxianmao-1.0.1-win-x64.exe"],
+  ]) {
+    const link = page.getByRole("link", { name: label, exact: true });
+    assert.equal(await link.getAttribute("href"), href);
+    assert.equal(await link.getAttribute("download"), "");
+  }
+}
+
 async function imagesDecode(page) {
   assert.deepEqual(await page.locator("main img:visible").evaluateAll(async (images) => {
     const broken = [];
@@ -72,7 +84,10 @@ try {
   const homeNav = page.getByRole("navigation", { name: "主导航" });
   assert.equal(await homeNav.getByRole("link", { name: "产品首页" }).getAttribute("aria-current"), "page");
   assert.equal(await page.getByRole("link", { name: "吉他进阶", exact: true }).count(), 0);
-  assert.equal(await page.getByRole("heading", { level: 1 }).innerText(), "吉他谱，\n一弦一弦写");
+  assert.equal(await page.getByRole("heading", { level: 1 }).innerText(), "六线猫，\n给灵感上弦");
+  assert.equal(await page.getByText("六线猫吉他六线谱编辑器", { exact: true }).count(), 1);
+  assert.equal(await page.getByText("编辑工作台", { exact: true }).count(), 1);
+  assert.equal(await page.getByText(/让下一双拿起吉他的人/).innerText(), "让下一双拿起吉他的人，\n也能弹出你藏在谱里的小心思。");
   await imagesDecode(page);
   const home = await page.evaluate(() => {
     const hero = document.querySelector("[data-cue-active]");
@@ -152,8 +167,27 @@ try {
   const [icpPage] = await Promise.all([page.waitForEvent("popup"), page.keyboard.press("Enter")]);
   await icpPage.waitForURL("https://beian.miit.gov.cn/");
   await icpPage.close();
-  if (production) await checkDialog(page, page.getByRole("button", { name: "打开 Web 编辑器" }), "打开 Web 编辑器");
-  else assert.equal(new URL(await page.getByRole("link", { name: "打开 Web 编辑器" }).getAttribute("href"), origin).href, `${origin}/editor`);
+  if (production) {
+    await checkDialog(page, page.getByRole("button", { name: "查看在线示例" }), "查看在线示例");
+    await checkDialog(page, page.getByRole("button", { name: "新建六线谱" }), "新建六线谱");
+  } else {
+    assert.equal(new URL(await page.getByRole("link", { name: "查看在线示例" }).getAttribute("href"), origin).href, `${origin}/editor`);
+    const newEntry = page.getByRole("button", { name: "新建六线谱" });
+    await newEntry.click();
+    const newScore = page.getByRole("dialog", { name: "新建曲谱" });
+    await newScore.waitFor();
+    await newScore.getByRole("button", { name: /取\s*消/ }).click();
+    await newScore.waitFor({ state: "hidden" });
+    assert.equal(page.url(), `${origin}/`);
+    await newEntry.click();
+    await newScore.getByRole("textbox", { name: "曲名" }).fill("首页新建验收");
+    await newScore.getByRole("button", { name: "创建曲谱" }).click();
+    await page.waitForURL(`${origin}/editor`);
+    await page.locator("[data-editor-shell] header").getByText("首页新建验收", { exact: true }).waitFor();
+    await page.getByRole("link", { name: "六线猫首页" }).click();
+    await page.getByRole("dialog", { name: "离开前导出曲谱？" }).getByRole("button", { name: "不导出并继续" }).click();
+    await page.waitForURL(`${origin}/`);
+  }
 
   await page.getByRole("link", { name: "下载桌面编辑器" }).focus();
   await page.keyboard.press("Enter");
@@ -161,8 +195,7 @@ try {
   assert.equal(await page.getByRole("contentinfo").count(), 0);
   assert.equal(await page.getByRole("navigation", { name: "主导航" }).getByRole("link", { name: "编辑器下载" }).getAttribute("aria-current"), "page");
   assert.equal(await page.getByRole("link", { name: "查看源码" }).getAttribute("href"), github);
-  await checkDialog(page, page.getByRole("button", { name: "下载 macOS 版" }), "macOS 安装包");
-  await checkDialog(page, page.getByRole("button", { name: "下载 Windows 版" }), "Windows 安装包");
+  await checkInstallerLinks(page);
   if (production) await checkDialog(page, page.getByRole("button", { name: "在线体验" }), "打开 Web 编辑器");
   else assert.equal(new URL(await page.getByRole("link", { name: "在线体验" }).getAttribute("href"), origin).href, `${origin}/editor`);
 
@@ -221,7 +254,7 @@ try {
   await noScript.getByRole("link", { name: "下载桌面编辑器" }).click();
   await noScript.getByRole("heading", { name: "六线谱编辑", exact: true }).waitFor();
   assert.equal(await noScript.getByRole("button", { name: "下一张" }).count(), 0);
-  await checkDialog(noScript, noScript.getByRole("button", { name: "下载 macOS 版" }), "macOS 安装包");
+  await checkInstallerLinks(noScript);
   await imagesDecode(noScript);
 
   // 生产默认关闭全部内部深链。本地默认只关闭技巧验收页，进阶总览已通过直接访问验证。

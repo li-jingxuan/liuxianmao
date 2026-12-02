@@ -18,9 +18,10 @@ export const dynamic = "force-dynamic";
 export default function DownloadPage() {
   const release = readWebsiteRelease();
   const media = scoreMedia(release.idealPreview);
+  // 安装包由生产 Nginx 在同域 /downloads/ 下提供，普通下载链接可在禁用 JavaScript 时使用。
   const platforms = [
-    { name: "macOS", icon: "apple", href: release.macDownload },
-    { name: "Windows", icon: "windows", href: release.windowsDownload },
+    { name: "macOS", icon: "apple", href: "/downloads/1.0.1/liuxianmao-1.0.1-mac-arm64.dmg" },
+    { name: "Windows", icon: "windows", href: "/downloads/1.0.1/liuxianmao-1.0.1-win-x64.exe" },
   ];
 
   return (
@@ -36,9 +37,9 @@ export default function DownloadPage() {
               {platforms.map(({ name, icon, href }) => (
                 <article className={styles.platform} key={name}>
                   <MarketingIcon name={icon} size={36} /><h2 lang="en">{name}</h2>
-                  <ReleaseEntry className={`${site.cta} ${site.blue} ${styles.platformButton}`} href={href} title={`${name} 安装包`} notice={`正式下载地址待确认。发布后可在此下载 ${name} 安装包。`} closeLabel="返回下载页">
+                  <a className={`${site.cta} ${site.blue} ${styles.platformButton}`} href={href} download>
                     <MarketingIcon name="download" />下载 {name} 版
-                  </ReleaseEntry>
+                  </a>
                 </article>
               ))}
             </div>

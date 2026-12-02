@@ -39,8 +39,6 @@
 .library-brand { display: flex; align-items: center; gap: 9px; font-size: 19px; font-weight: 700; }
 .library-brand img { width: 29px; height: 29px; }
 .library-app-section { padding-left: 18px; border-left: 1px solid var(--library-line); color: var(--library-muted); font-size: 13px; }
-.library-offline { display: flex; align-items: center; gap: 8px; margin-left: auto; color: #415f58; font-size: 12px; }
-.library-offline::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: #42826c; }
 .library-workspace { flex: 1; min-height: 0; overflow: auto; scrollbar-gutter: stable both-edges; }
 .library-content { max-width: 1760px; margin-inline: auto; padding: 33px clamp(40px, 4.8vw, 100px) 32px; }
 .library-heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 26px; }

@@ -41,7 +41,7 @@ export function HeroPreview({ children, workbench, title, ideal }: {
         <figure className={styles.window}>
           <figcaption>
             <span className={styles.windowLights} aria-hidden="true"><i /><i /><i /></span>
-            编辑工作台预览
+            编辑工作台
           </figcaption>
           <div className={styles.scoreFrame}>
             <Image className={styles.editor} src={workbench} width={1440} height={775} alt={`六线猫编辑器中的${title}，谱面、工具栏和属性面板同屏显示`} loading="eager" unoptimized />

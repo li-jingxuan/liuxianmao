@@ -193,6 +193,13 @@ function createMenu() {
       ],
     },
   ];
+  // 与窗口的 devTools 开关保持一致，开发时使用 Electron 原生菜单角色和快捷键。
+  if (!app.isPackaged) {
+    menu.push({
+      label: "开发",
+      submenu: [{ label: "切换开发者工具", role: "toggleDevTools" }],
+    });
+  }
   if (isMac) {
     menu.unshift({ label: app.name, submenu: [
       { label: "关于六线猫", role: "about" }, { type: "separator" },

@@ -25,11 +25,21 @@
   &::before { content: ""; width: 28px; height: 10px; background: repeating-linear-gradient(to bottom, #adbeff 0 1px, transparent 1px 4px); }
 }
 .intro { font-size: 17px; line-height: 1.7; color: #ebf0ff; }
-.heroActions { display: flex; align-items: center; gap: 14px; margin-top: 25px; }
+.heroActions {
+  // 在 1440px 视口内给三个入口留足空间，保持原有首屏图文比例。
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 25px;
+
+  > :is(a, button) { flex-shrink: 0; padding-inline: 16px; }
+}
 .hero .light { color: #193caa; background: #fff; }
 .hero .light:hover { background: #e7edff; }
 .hero .webEntry { color: #fff; border-color: #a7bcff; background: transparent; }
 .hero .webEntry:hover { background: #ffffff1f; }
+.hero .newEntry { gap: 6px; padding-inline: 4px; color: #fff; background: transparent; }
+.hero .newEntry:hover { background: #ffffff1f; }
 .heroArt { position: relative; }
 .strings {
   position: absolute;

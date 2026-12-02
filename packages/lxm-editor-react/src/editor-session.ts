@@ -39,7 +39,13 @@ export interface EditorSession {
 }
 
 /** 宿主用已获准的文件标识打开原件，或明确开启尚无保存基线的新谱。 */
-export type EditorSessionDocumentSource = { kind: "new" } | { kind: "file"; file: EditorHostFile; sourceVersion?: number };
+export type EditorSessionDocumentSource = { kind: "new" } | {
+  kind: "file";
+  file: EditorHostFile;
+  sourceVersion?: number;
+  /** 已有谱库条目直接打开时关闭导入成功提示，仍建立原文件的保存基线及绑定。默认提示。 */
+  showImportNotice?: boolean;
+};
 
 type ChangeListener = (event: EditorChangeEvent) => void;
 type ErrorListener = (event: EditorErrorEvent) => void;
@@ -107,7 +113,8 @@ export function createEditorSession(input?: unknown, options: EditorSessionOptio
     redo: () => store.getState().redo(),
     replaceDocument: (next: unknown, source?: EditorSessionDocumentSource) => {
       const filename = source?.kind === "file" ? source.file.name : undefined;
-      const result = store.getState().replaceDocument(next, source?.kind, filename);
+      const result = store.getState().replaceDocument(next, source?.kind, filename,
+        source?.kind === "file" ? source.showImportNotice : undefined);
       if (result.ok) {
         const { sessionId, sessionVersion, document } = store.getState();
         // 换谱通知可能触发宿主同步换谱。只为本次仍有效的文档交接文件授权。

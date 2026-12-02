@@ -72,14 +72,16 @@ export function protectRenderer(session: Session, rendererRoot: string, developm
     }
   });
 
-  // 安装包没有外网请求。开发模式唯一额外入口是本机 Vite 与它的热更新 WebSocket。
+  // 安装包没有外网请求。开发模式允许本机 Vite、热更新 WebSocket 和 Electron 内置开发者工具。
   session.webRequest.onBeforeRequest((details, callback) => {
     const url = new URL(details.url);
     const localData = url.protocol === "data:" ||
       (url.protocol === "blob:" && url.pathname.startsWith(development ? DEV_URL : APP_URL));
     const devServer = development && (url.origin === new URL(DEV_URL).origin ||
       url.origin === "ws://127.0.0.1:5179");
-    callback({ cancel: !(isEditorResource(url) || localData || devServer) });
+    // 开发者工具也走同一个 Session，请求内置 devtools 页面和资源时必须放行。
+    const devTools = development && url.protocol === "devtools:" && url.host === "devtools";
+    callback({ cancel: !(isEditorResource(url) || localData || devServer || devTools) });
   });
   session.setPermissionCheckHandler(() => false);
   session.setPermissionRequestHandler((_contents, _permission, callback) => callback(false));
