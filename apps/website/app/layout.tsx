@@ -25,8 +25,10 @@ interface RootLayoutProps {
 
 // 根布局负责注入全局 HTML 结构，页面级内容保持在各自 route 中维护。
 const RootLayout: React.FC<RootLayoutProps> = ({ children }) => {
+  // 沉浸式翻译等扩展可能在 React 接管页面前给 <html> 添加属性。
+  // 仅忽略根元素自身的水合差异，子元素仍由 React 正常校验。
   return (
-    <html lang="zh-CN">
+    <html lang="zh-CN" suppressHydrationWarning>
       <body>
         <AppProviders>{children}</AppProviders>
       </body>
