@@ -1,6 +1,7 @@
 // Run against a running Next app with LXM_PLAYWRIGHT_MODULE set if needed.
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
+import { confirmScoreImport, openScoreImport } from "./score-file-actions.browser.cjs";
 
 const { chromium } = await import(process.env.LXM_PLAYWRIGHT_MODULE ?? "playwright");
 const origin = process.env.LXM_NEXT_ORIGIN ?? "http://localhost:3031";
@@ -45,14 +46,11 @@ try {
   const page = await browser.newPage({ viewport: { width: 1600, height: 1000 } });
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
-  await page.goto(origin);
-  await page.getByRole("button", { name: "导入曲谱", exact: true }).click();
-  const importer = page.getByRole("dialog", { name: "导入曲谱" });
-  await importer.locator('input[type="file"]').setInputFiles({
+  await page.goto(`${origin.replace(/\/$/, "")}/editor`);
+  await openScoreImport(page, {
     name: "numbered-auto-advance.lxm", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(document)),
   });
-  await importer.getByRole("button", { name: "打开曲谱", exact: true }).click();
-  await page.waitForURL("**/editor");
+  await confirmScoreImport(page);
   const score = page.getByRole("application", { name: "六线谱编辑器" });
   const popover = page.locator("[id$=music-text-edit-popover]");
   const input = popover.getByRole("textbox", { name: "简谱内容", exact: true });

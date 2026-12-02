@@ -9,16 +9,16 @@
 | 问题原文 | 应能从页面核对的事实 |
 | --- | --- |
 | 六线猫是什么？可以编辑什么？ | 六线猫是浏览器里的吉他曲谱编辑器，同一份谱可写六线谱（TAB）、简谱、歌词和和弦指法。首页「打开编辑器」进入 `/editor`。 |
-| 吉他谱怎么发给学生，又能留着继续改？ | 在「导出」里保存 `.lxm` 原谱（UTF-8 JSON），下次从首页或编辑器导入。发给学生可生成 A4 PNG，纸谱或 PDF 走「导出 → 打印 → 打开打印窗口」，在浏览器中选择打印机或另存为 PDF。[曲谱文件与成品](../../design-baseline/score-files.md) |
+| 吉他谱怎么发给学生，又能留着继续改？ | 首页介绍 `.lxm` 原谱、A4 PNG 和打印。编辑器可通过「文件 → 导入曲谱」继续编辑原谱，通过「导出 → 打印 → 打开打印窗口」打印或另存为 PDF。[曲谱文件与成品](../../design-baseline/score-files.md) |
 | 怎么把六线猫嵌入 React？能自己做编辑界面吗？ | React 19 和 React DOM 19 项目用 `@liuxianmao/lxm-editor-react` 的 `LxmEditor` 嵌入写谱工作区。自建界面用 `@liuxianmao/lxm-editor` 加载和编辑曲谱，生成谱面布局和播放计划。两个包的 README 提供同版本候选包安装步骤。[React 接入指南](../../../../packages/lxm-editor-react/README.md) · [Core README](../../../../packages/lxm-editor/README.md) · [Core 公共 API](../../../../packages/lxm-editor/docs/api-v1.md) |
-| 在线怎么写带和弦的吉他六线谱？ | 首页《风吹过山谷》用 C、G 两个和弦演示 TAB、简谱与歌词、和弦指法三个谱层。可打开编辑器试写，也可新建或导入 `.lxm` 后修改。[首页谱例](../../../../apps/website/app/HomeScorePreview.tsx) |
+| 在线怎么写带和弦的吉他六线谱？ | 首页「一张谱里的细节」展示六线谱、和弦指法、简谱与歌词。打开 Web 编辑器后，可试写示例谱，也可通过「文件」菜单新建或导入 `.lxm`。[首页](../../../../apps/website/app/page.tsx) |
 
-当前首页的开发者入口指向页内接入说明。两包以 `1.0.0` 候选制品提供 README，Core 包另附 `docs/api-v1.md`。正式放行后再补可匿名访问的对应版本文档、安装命令和已发布平台的下载链接。新增对外分发的截图或谱例随制品核对授权。[发版规则](../REQ-089-GitHub开源与README/README.md#github-与-npm-发版)
+首页开源条下方直接显示开发者接入说明，也可通过 `/#developers` 定位。两包以 `1.0.0` 候选制品提供 README，Core 包另附 `docs/api-v1.md`。正式放行后再补可匿名访问的对应版本文档、安装命令和已发布平台的下载链接。新增对外分发的截图或谱例随制品核对授权。[发版规则](../REQ-089-GitHub开源与README/README.md#github-与-npm-发版)
 
 ## 本地复验路径
 
-1. 在仓库根目录构建并启动生产站点。使用实际部署子路径，例如以 `NEXT_PUBLIC_BASE_PATH=/app/liuxianmao` 构建。关闭 JavaScript 打开首页，在正文核对上表事实。点「开发者接入」应定位到两个包的说明，检查「打开编辑器」链接包含配置的子路径。
-2. 开启 JavaScript，从首页「打开编辑器」进入示例谱，在「歌曲」修改曲名并点「应用曲谱信息」。选择「导出 → 六线猫专用谱(.lxm)」下载。另开新会话，从首页导入刚下载的文件，在预览中核对新曲名，点「打开曲谱」后再到「歌曲」核对一次。[REQ-011 浏览器回归](../../../../apps/website/tests/req011.next.browser.mjs)
+1. 在仓库根目录构建并启动生产站点。使用实际部署子路径，例如以 `NEXT_PUBLIC_BASE_PATH=/app/liuxianmao` 构建。关闭 JavaScript 打开首页，核对可见正文和页末的两个包的接入说明，检查「打开 Web 编辑器」链接包含配置的子路径。
+2. 开启 JavaScript，从首页「打开 Web 编辑器」进入示例谱，在「歌曲」修改曲名并点「应用曲谱信息」。选择「导出 → 六线猫专用谱(.lxm)」下载。另开新会话，从编辑器「文件 → 导入曲谱」选择刚下载的文件，在预览中核对新曲名，点「打开曲谱」后再到「歌曲」核对一次。[REQ-011 浏览器回归](../../../../apps/website/tests/req011.next.browser.mjs)
 3. 用「导出 → 图片(.png)」生成并下载当前页，检查 PNG 为 A4 纵向、2480 × 3508 像素。用「导出 → 打印」打开 A4 预览，再打开浏览器打印窗口，确认能输出 PDF。[文件与成品浏览器回归](../../../../apps/website/tests/req048.next.browser.mjs)
 
 在可运行 Playwright 和 Chromium 的环境中，对已启动的本地生产站点运行以下命令。`REQ_NEXT_ORIGIN` 包含实际子路径，示例端口为 3031。第一条验证无脚本正文和完整的曲谱往返，第二条检查文件、PNG 与打印流程。

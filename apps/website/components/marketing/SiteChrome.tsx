@@ -1,0 +1,45 @@
+import Image from "next/image";
+import Link from "next/link";
+import { BrandIcon } from "../BrandIcon";
+import { marketingAsset } from "./marketing-assets";
+import styles from "./site.module.scss";
+
+// 临时隐藏首页的吉他进阶入口，仅影响主导航渲染，直接访问和其他页面入口仍遵循原有发布配置。
+// 恢复展示时改为 true，首页仍只会在进阶页面已开放时显示入口。
+const showHomeGuitarAdvancedLink = false;
+
+export function SiteNav({ active, guitarAdvancedOpen = false }: { active: "home" | "download"; guitarAdvancedOpen?: boolean }) {
+  return (
+    <header className={styles.mast}>
+      <div className={`${styles.wrap} ${styles.mastInner}`}>
+        <Link className={styles.brand} href="/" aria-label="六线猫首页"><BrandIcon size={42} />六线猫</Link>
+        <nav aria-label="主导航">
+          <Link href="/" aria-current={active === "home" ? "page" : undefined}>产品首页</Link>
+          <Link href="/download" aria-current={active === "download" ? "page" : undefined}>编辑器下载</Link>
+          {showHomeGuitarAdvancedLink && active === "home" && guitarAdvancedOpen && <Link href="/guitar-advanced">吉他进阶</Link>}
+        </nav>
+      </div>
+    </header>
+  );
+}
+
+export function SiteFooter({ icpNumber }: { icpNumber?: string }) {
+  return (
+    <footer className={styles.footer}>
+      <div className={`${styles.wrap} ${styles.footerInner}`}>
+        <span>六线猫吉他谱编辑器</span>
+        {/* 备案号为空时仅显示品牌文字。中点用于视觉分隔，读屏仍可直接读取备案链接。 */}
+        {icpNumber && (
+          <>
+            <span aria-hidden="true">·</span>
+            <a href="https://beian.miit.gov.cn/" rel="noopener noreferrer" target="_blank">{icpNumber}</a>
+          </>
+        )}
+      </div>
+    </footer>
+  );
+}
+
+export function MarketingIcon({ name, size = 18, className }: { name: string; size?: number; className?: string }) {
+  return <Image className={className} src={marketingAsset(`${name}.svg`)} alt="" width={size} height={size} unoptimized />;
+}

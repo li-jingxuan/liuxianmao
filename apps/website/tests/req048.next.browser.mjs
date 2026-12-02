@@ -6,6 +6,8 @@ const browser = await chromium.launch({ headless: true, channel: process.env.LXM
 const page = await browser.newPage({ viewport: { width: 1600, height: 1000 }, timezoneId: "America/Los_Angeles" });
 const base = (process.env.REQ_NEXT_ORIGIN ?? "http://127.0.0.1:3031").replace(/\/$/, "");
 const homeUrl = new URL(base).href;
+const editorUrl = `${base}/editor`;
+const editorLink = () => page.getByRole("link", { name: "打开 Web 编辑器", exact: true });
 const button = (name, root = page) => root.getByRole("button", { name, exact: true });
 const dialog = (name) => page.getByRole("dialog", { name });
 const a4Dialog = (name) => page.getByRole("dialog").filter({ has: page.getByRole("heading", { name }) });
@@ -31,12 +33,12 @@ try {
       window.dispatchEvent(new Event("afterprint"));
     };
   });
-  await page.goto(homeUrl, { waitUntil: "domcontentloaded" });
+  await page.goto(editorUrl, { waitUntil: "domcontentloaded" });
   await page.setViewportSize({ width: 360, height: 520 });
   const newScore = dialog("新建曲谱");
   const title = newScore.getByRole("textbox", { name: "曲名" });
   const tuning = newScore.getByRole("combobox", { name: "调弦", exact: true });
-  await button("新建曲谱").click();
+  await action("文件", "新建曲谱");
   assert.equal(await newScore.evaluate((element) => {
     const bounds = element.getBoundingClientRect();
     return bounds.left >= 0 && bounds.right <= innerWidth && bounds.bottom <= innerHeight && element.scrollWidth === element.clientWidth;
@@ -55,7 +57,7 @@ try {
   await button("创建曲谱", newScore).click();
   await newScore.getByText("请输入曲名", { exact: true }).waitFor();
   assert.equal(await title.getAttribute("aria-invalid"), "true");
-  assert.equal(page.url(), homeUrl);
+  assert.equal(page.url(), editorUrl);
   await tuning.click();
   const standardTuning = newScore.getByRole("option", { name: /标准调弦/ });
   await standardTuning.waitFor();
@@ -68,10 +70,10 @@ try {
   await title.fill("取消前的曲名");
   await page.keyboard.press("Escape");
   await newScore.waitFor({ state: "hidden" });
-  assert.equal(page.url(), homeUrl);
-  await page.waitForFunction(() => document.activeElement?.textContent.trim() === "新建曲谱");
+  assert.equal(page.url(), editorUrl);
+  await page.waitForFunction(() => document.activeElement?.textContent.trim() === "文件");
   await page.setViewportSize({ width: 1600, height: 1000 });
-  await button("新建曲谱").click();
+  await action("文件", "新建曲谱");
   assert.equal(await title.inputValue(), "");
   await title.fill("测试/曲谱");
   await newScore.getByLabel("编谱作者").fill("作者 <&>");
@@ -162,7 +164,9 @@ try {
   await page.waitForURL(homeUrl);
 
   const importer = dialog("导入曲谱");
-  await button("导入曲谱").click();
+  await editorLink().click();
+  await page.waitForURL(editorUrl);
+  await action("文件", "导入曲谱");
   const input = importer.locator("input[type=file]");
   await input.setInputFiles({ name: filename, mimeType: "application/json", buffer: Buffer.from("{") });
   await importer.getByRole("alert").waitFor();
@@ -228,7 +232,7 @@ try {
   await action("文件", "返回首页");
   await button("不导出并继续", leave).click();
   await page.waitForURL(homeUrl);
-  await page.getByRole("navigation", { name: "首页导航" }).getByRole("link", { name: "打开编辑器", exact: true }).click();
+  await editorLink().click();
   await page.waitForURL(base + "/editor");
   assert.equal(await status(), "示例曲谱");
   assert.deepEqual(errors, []);

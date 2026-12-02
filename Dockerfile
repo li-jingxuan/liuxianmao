@@ -17,7 +17,16 @@ COPY packages packages
 # 阿里云构建显式传入 --build-arg NEXT_PUBLIC_BASE_PATH=，以便从域名根路径访问。
 ARG NEXT_PUBLIC_BASE_PATH=/app/liuxianmao
 ENV NEXT_PUBLIC_BASE_PATH=${NEXT_PUBLIC_BASE_PATH}
-RUN pnpm --filter @liuxianmao/website... build
+# 飞牛继续走完整的 pnpm 构建。阿里云先单独编译依赖，让 pnpm 在 Next 启动前退出以释放内存。
+ARG ALIYUN_BUILD=0
+RUN if [ "$ALIYUN_BUILD" = 1 ]; then \
+      CIRCLE_NODE_TOTAL=2 NODE_OPTIONS=--max-old-space-size=1024 pnpm --filter @liuxianmao/website^... build; \
+    else pnpm --filter @liuxianmao/website... build; fi
+# 直接调用 Next 会跳过 pnpm 的 prebuild，须先运行同一和弦目录生成脚本。
+RUN if [ "$ALIYUN_BUILD" = 1 ]; then cd apps/website && node ../../packages/lxm-editor/scripts/generate-chord-catalog.mjs; fi
+RUN if [ "$ALIYUN_BUILD" = 1 ]; then cd apps/website && \
+      CIRCLE_NODE_TOTAL=2 UV_THREADPOOL_SIZE=2 RAYON_NUM_THREADS=1 NODE_OPTIONS=--max-old-space-size=1056 \
+      exec node node_modules/next/dist/bin/next build --webpack; fi
 
 FROM ${NODE_IMAGE} AS runtime
 WORKDIR /app

@@ -24,7 +24,10 @@ import toolbarStyles from "../workspace/EditorToolbar.module.scss";
 import { contextPanelPosition, fitContextOverlay } from "../score/context-panel-position";
 
 export type ContextToolGroup = ToolGroupId;
-const MEASURE_PANEL_WIDTH = 790;
+// 工具栏浮层的定位宽度包含六个 60.5px 跳转按钮、五个 6px 列间距及两侧各 16px 内边距。
+const MEASURE_TOOLBAR_PANEL_WIDTH = 425;
+// 右键入口沿用原有窄布局，其定位宽度用于判定应展开到谱面菜单哪一侧。
+const MEASURE_CONTEXT_PANEL_WIDTH = 345;
 
 interface ContextToolEntry {
   anchor: HTMLElement;
@@ -173,7 +176,7 @@ export const EditorToolPanelHost = ({
     const anchor = button?.getBoundingClientRect();
     if (!editor || !anchor) return;
     const bounds = editor.getBoundingClientRect();
-    const width = Math.min(group === "beat" && !moreMenu ? 456 : group === "measure" ? (moreMenu ? 410 : MEASURE_PANEL_WIDTH) : group === "tuplet" ? 300 : 392,
+    const width = Math.min(group === "beat" && !moreMenu ? 456 : group === "measure" ? (moreMenu ? 410 : MEASURE_TOOLBAR_PANEL_WIDTH) : group === "tuplet" ? 300 : 392,
       Math.max(0, bounds.width - 16), window.innerWidth - 16);
     const minLeft = Math.max(8, bounds.left + 8);
     const maxRight = Math.min(window.innerWidth - 8, bounds.right - 8);
@@ -285,7 +288,7 @@ export const EditorToolPanelHost = ({
     if (!menu) return;
     const update = () => {
       // 菜单行决定垂直起点，父菜单边缘决定水平起点。按实际内容高度重新定位，参数展开后也能保持在视口内。
-      const width = Math.min(group === "beat" ? 456 : group === "measure" ? MEASURE_PANEL_WIDTH : group === "tuplet" ? 300 : 392, window.innerWidth - 16);
+      const width = Math.min(group === "beat" ? 456 : group === "measure" ? MEASURE_CONTEXT_PANEL_WIDTH : group === "tuplet" ? 300 : 392, window.innerWidth - 16);
       let maxHeight = Math.min(660, window.innerHeight - 16);
       const height = Math.min(contextContent?.getBoundingClientRect().height || maxHeight, maxHeight);
       let { left, top } = contextPanelPosition(anchor, width, height);
@@ -293,7 +296,7 @@ export const EditorToolPanelHost = ({
         const bounds = menu.getBoundingClientRect();
         const edgeGap = 14; // 视口保留 8px，气泡与菜单留 6px。
         if (Math.max(bounds.left, window.innerWidth - bounds.right) < width + edgeGap) {
-          // 一行 12 个符号需要完整宽度。菜单两侧空间不足时上下摆放，保留菜单行和全部符号的点击区域。
+          // 六列符号需要完整宽度。菜单两侧空间不足时上下摆放，保留菜单行和全部符号的点击区域。
           const above = bounds.top - edgeGap;
           const below = window.innerHeight - bounds.bottom - edgeGap;
           const after = height <= below || below >= above;
@@ -330,8 +333,8 @@ export const EditorToolPanelHost = ({
     if (!open) return;
     const outside = (event: PointerEvent) => {
       if (group === "beat" || blocked || !(event.target instanceof Node) || content.current?.contains(event.target)) return;
-      // 子气泡为避免滚动裁切渲染到页面浮层，点击方向或复制位置仍属于当前工具面板。
-      if (event.target instanceof Element && event.target.closest("[data-open-shortcuts],[data-playback-toggle],[data-editor-anchored-tool]")) return;
+      // 子气泡和 Modal 都通过 Portal 渲染。点击其中的控件时保留父面板，取消后可原地继续操作。
+      if (event.target instanceof Element && event.target.closest("[data-open-shortcuts],[data-playback-toggle],[data-editor-anchored-tool],.ant-modal-root")) return;
       const button = event.target instanceof Element && event.target.closest("[data-tool-trigger]");
       if (button && trigger.current?.contains(button)) return;
       close();
@@ -340,6 +343,7 @@ export const EditorToolPanelHost = ({
     if (group !== "beat" && !contextEntry) window.document.addEventListener("pointerdown", outside, true);
     const escape = (event: KeyboardEvent) => {
       if (event.key !== "Escape" || event.isComposing || blocked || content.current?.closest("[inert]")) return;
+      if (event.target instanceof Element && event.target.closest(".ant-modal-root")) return;
       if (content.current?.querySelector('[role="combobox"][aria-expanded="true"]')) return;
       event.stopPropagation();
       if (canClose()) { event.preventDefault(); close(true); }
@@ -399,6 +403,8 @@ export const EditorToolPanelHost = ({
   };
   const handlePopupKeyDownCapture = (event: ReactKeyboardEvent<HTMLDivElement>) => {
     const target = event.target as HTMLElement;
+    // Modal 的 React 事件仍会经过 Portal 的父组件，让 Modal 自己处理 Escape 与输入法。
+    if (target.closest(".ant-modal-root")) return;
     const expandedControl = target.closest('[aria-expanded="true"], .ant-select-open');
     if (
       event.key === "Escape" &&

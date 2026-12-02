@@ -24,6 +24,7 @@ import { layoutSystems } from "./structure/system-layout";
 import { layoutSystemContent } from "./structure/system-content-layout";
 import { buildTechniqueInsets } from "./techniques/technique-spacing";
 import { getChordTraversalBottomOffsets } from "./techniques/technique-geometry";
+export { getMeasureNumberPosition } from "./structure/barline-layout";
 export {
   layoutChordDiagram,
   translateChordDiagram,
@@ -108,6 +109,7 @@ export const buildLayout = (
     placeholders,
     numberedRhythm,
     purpose === "editing" ? options.repeatEndingPreview : undefined,
+    purpose === "editing" ? options.repeatEndingGroupPreview : undefined,
   );
   const lastSystem = systems[systems.length - 1];
 
