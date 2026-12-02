@@ -72,7 +72,10 @@ try {
   const homeNav = page.getByRole("navigation", { name: "主导航" });
   assert.equal(await homeNav.getByRole("link", { name: "产品首页" }).getAttribute("aria-current"), "page");
   assert.equal(await page.getByRole("link", { name: "吉他进阶", exact: true }).count(), 0);
-  assert.equal(await page.getByRole("heading", { level: 1 }).innerText(), "吉他谱，\n一弦一弦写");
+  assert.equal(await page.getByRole("heading", { level: 1 }).innerText(), "六线猫，\n给灵感上弦");
+  assert.equal(await page.getByText("六线猫吉他六线谱编辑器", { exact: true }).count(), 1);
+  assert.equal(await page.getByText("编辑工作台", { exact: true }).count(), 1);
+  assert.equal(await page.getByText(/让下一双拿起吉他的人/).innerText(), "让下一双拿起吉他的人，\n也能弹出你藏在谱里的小心思。");
   await imagesDecode(page);
   const home = await page.evaluate(() => {
     const hero = document.querySelector("[data-cue-active]");
@@ -152,8 +155,27 @@ try {
   const [icpPage] = await Promise.all([page.waitForEvent("popup"), page.keyboard.press("Enter")]);
   await icpPage.waitForURL("https://beian.miit.gov.cn/");
   await icpPage.close();
-  if (production) await checkDialog(page, page.getByRole("button", { name: "打开 Web 编辑器" }), "打开 Web 编辑器");
-  else assert.equal(new URL(await page.getByRole("link", { name: "打开 Web 编辑器" }).getAttribute("href"), origin).href, `${origin}/editor`);
+  if (production) {
+    await checkDialog(page, page.getByRole("button", { name: "查看在线示例" }), "查看在线示例");
+    await checkDialog(page, page.getByRole("button", { name: "新建六线谱" }), "新建六线谱");
+  } else {
+    assert.equal(new URL(await page.getByRole("link", { name: "查看在线示例" }).getAttribute("href"), origin).href, `${origin}/editor`);
+    const newEntry = page.getByRole("button", { name: "新建六线谱" });
+    await newEntry.click();
+    const newScore = page.getByRole("dialog", { name: "新建曲谱" });
+    await newScore.waitFor();
+    await newScore.getByRole("button", { name: /取\s*消/ }).click();
+    await newScore.waitFor({ state: "hidden" });
+    assert.equal(page.url(), `${origin}/`);
+    await newEntry.click();
+    await newScore.getByRole("textbox", { name: "曲名" }).fill("首页新建验收");
+    await newScore.getByRole("button", { name: "创建曲谱" }).click();
+    await page.waitForURL(`${origin}/editor`);
+    await page.locator("[data-editor-shell] header").getByText("首页新建验收", { exact: true }).waitFor();
+    await page.getByRole("link", { name: "六线猫首页" }).click();
+    await page.getByRole("dialog", { name: "离开前导出曲谱？" }).getByRole("button", { name: "不导出并继续" }).click();
+    await page.waitForURL(`${origin}/`);
+  }
 
   await page.getByRole("link", { name: "下载桌面编辑器" }).focus();
   await page.keyboard.press("Enter");

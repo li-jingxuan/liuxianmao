@@ -114,7 +114,7 @@ export interface EditorStore {
   feedbackEvent: EditorFeedbackEvent | null;
   /** 旧计时器/关闭回调只能清除它所拥有的事件。 */
   dismissFeedback: (eventId: string) => void;
-  replaceDocument: (input: unknown, source?: "file" | "new", filename?: string) => DocumentLoadResult;
+  replaceDocument: (input: unknown, source?: "file" | "new", filename?: string, showImportNotice?: boolean) => DocumentLoadResult;
   selection: ILXMTabCellSelection | null;
   /** 当前点击的技巧仅属于 UI 焦点，不进入文档历史。 */
   selectedTechniqueId: string | null;
@@ -287,7 +287,7 @@ export const createEditorStore = (
         // 保存基线对应实际交给下载的快照。旧文件的下载结果不能覆盖替换后会话的基线。
         if (get().sessionVersion === sessionVersion) set({ fileBaseline: { document, status: "exported" } });
       },
-      replaceDocument: (input, source, filename) => {
+      replaceDocument: (input, source, filename, showImportNotice = true) => {
         const result = loadEditorDocument(input);
         if (!result.ok) {
           reportError(result.errors.join("；"));
@@ -320,8 +320,9 @@ export const createEditorStore = (
           tabInputRhythmOverrides: [],
           selectedNumberedMarkId: null,
           errorMessage: null,
+          // 已入库曲谱直接打开只省略成功提示。校验失败仍统一上报，文件保存基线与显式导入相同。
           loadNotice:
-            source === "file"
+            source === "file" && showImportNotice
               ? `已导入「${filename || result.document.score.title || "未命名曲谱"}」。`
               : null,
           effects: [],

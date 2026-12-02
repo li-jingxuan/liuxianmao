@@ -129,7 +129,7 @@ function LibraryContents({ bridge, onOpen, observeOutcome, listen, revision, new
     }
   });
 
-  const accept = async (preview: Preview) => {
+  const accept = async (preview: Preview, fromLibrary = false) => {
     const { file, summary, document, sourceVersion, selection } = preview;
     const result = await bridge.acceptScore(file.id, summary);
     if (result.status !== "ok") return result.status === "error" ? result.message : "操作已取消，请重新选择曲谱。";
@@ -143,7 +143,8 @@ function LibraryContents({ bridge, onOpen, observeOutcome, listen, revision, new
     }
     const session = createEditorSession();
     // 用已确认的窗口令牌建立编辑会话。普通保存沿用令牌关联的库内条目，即使外部原件后来不可用。
-    const loaded = session.replaceDocument(document, { kind: "file", file: result.value.file, sourceVersion });
+    // 直接打开已有库内条目不属于导入操作；显式选择外部文件仍沿用原来的成功反馈。
+    const loaded = session.replaceDocument(document, { kind: "file", file: result.value.file, sourceVersion, showImportNotice: !fromLibrary });
     if (!loaded.ok) return loaded.errors.join("；");
     onOpen(session);
   };
@@ -162,7 +163,7 @@ function LibraryContents({ bridge, onOpen, observeOutcome, listen, revision, new
     const { preview, error: invalid } = inspect(result.value, { mode: "open" });
     if (preview) {
       previewId.current = result.value.id;
-      const failure = await accept(preview);
+      const failure = await accept(preview, true);
       if (failure) fail(failure);
     } else {
       void bridge.discardScore(result.value.id);

@@ -7,7 +7,7 @@ const browser = await chromium.launch({ channel: process.env.LXM_BROWSER_CHANNEL
 const home = (process.env.REQ_NEXT_ORIGIN ?? "http://127.0.0.1:3031").replace(/\/$/, "");
 const editor = `${home}/editor`;
 const viewport = { width: 1440, height: 900 };
-const editorLink = (page) => page.getByRole("link", { name: "打开 Web 编辑器" });
+const editorLink = (page) => page.getByRole("link", { name: "查看在线示例" });
 const songTitle = (page) => page.getByRole("textbox", { name: "歌曲名称" });
 
 async function openSongSettings(page) {

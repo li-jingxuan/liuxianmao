@@ -82,7 +82,6 @@ export function LibraryView({ entries, unavailable, busy, loading, loadError, no
     <header className="library-appbar">
       <span className="library-brand"><img src={brand} alt="" />六线猫</span>
       <span className="library-app-section">桌面工作区</span>
-      <span className="library-offline">离线可用</span>
     </header>
     <main className="library-workspace" aria-busy={loading || busy}>
       <div className="library-content">

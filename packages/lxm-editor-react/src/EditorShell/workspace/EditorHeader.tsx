@@ -238,7 +238,8 @@ export const EditorHeader = ({
         <span className={styles.fileStatus} data-file-status={status} role="status">{onSave && status === "exported" ? "已保存" : onSave && status === "pending" ? "未保存" : statusText[status]}</span>
         {homeLabel && onSave && <button type="button" className={`${styles.menuButton} ${styles.desktopSave}`} onClick={(event) => onSave(false, event.currentTarget)}>保存</button>}
         {renderMenu("export", "导出", [
-          ...(!onSave ? [{ key: "json", label: SCORE_FILE_LABEL, run: (trigger: HTMLButtonElement) => onExportAction("json", trigger) }] : []),
+          // 桌面导出 .lxm 复用另存副本入口及原生对话框，保持库内保存基线；Web 仍使用既有下载流程。
+          { key: "json", label: SCORE_FILE_LABEL, run: (trigger: HTMLButtonElement) => onSave ? onSave(true, trigger) : onExportAction("json", trigger) },
           { key: "png", label: "图片(.png)", run: (trigger) => onExportAction("png", trigger) },
           "divider",
           { key: "print", label: "打印", run: (trigger) => onExportAction("print", trigger) },

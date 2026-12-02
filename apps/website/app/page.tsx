@@ -3,6 +3,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { ExternalLink } from "lucide-react";
 import { HeroPreview } from "../components/marketing/HeroPreview";
+import { NewScoreEntry } from "../components/marketing/NewScoreEntry";
 import { ReleaseEntry } from "../components/marketing/ReleaseEntry";
 import { MarketingIcon, SiteFooter, SiteNav } from "../components/marketing/SiteChrome";
 import { scoreMedia } from "../components/marketing/marketing-assets";
@@ -53,14 +54,16 @@ export default function HomePage() {
       <main className={`${site.wrap} ${styles.home}`}>
         <HeroPreview workbench={media.workbench} title={media.title} ideal={release.idealPreview}>
           <div className={styles.heroCopy}>
-            <p className={styles.productName}>六线猫吉他谱编辑器</p>
-            <h1 id="hero-title">吉他谱，<br />一弦一弦写</h1>
-            <p className={styles.intro}>在电脑上记录指法、和弦与歌词，<br />把一段旋律整理成可以照着弹的谱。</p>
+            <p className={styles.productName}>六线猫吉他六线谱编辑器</p>
+            <h1 id="hero-title">六线猫，<br />给灵感上弦</h1>
+            <p className={styles.intro}>让下一双拿起吉他的人，<br />也能弹出你藏在谱里的小心思。</p>
             <div className={styles.heroActions}>
               <Link className={`${site.cta} ${styles.light}`} href="/download"><MarketingIcon name="download" />下载桌面编辑器</Link>
-              <ReleaseEntry className={`${site.cta} ${styles.webEntry}`} href={release.webEditor ? "/editor" : undefined} title="打开 Web 编辑器" notice={webReleaseNotice} closeLabel="返回首页">
-                打开 Web 编辑器
+              <ReleaseEntry className={`${site.cta} ${styles.webEntry}`} href={release.webEditor ? "/editor" : undefined} title="查看在线示例" notice={webReleaseNotice} closeLabel="返回首页">
+                查看在线示例
               </ReleaseEntry>
+              {/* 在线示例和新建曲谱共用 Web 编辑器发布开关。 */}
+              <NewScoreEntry className={`${site.cta} ${styles.newEntry}`} open={release.webEditor} />
             </div>
           </div>
         </HeroPreview>

@@ -138,6 +138,7 @@ try {
   assert.equal(await page.evaluate(() => location.origin), "app://editor");
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 1440);
   assert.equal(await editor().count(), 0);
+  assert.equal(await page.getByText("离线可用", { exact: true }).count(), 0);
 
   // 新配置直接打开示例曲名，全谱数据沿用 mock。保存更新同一 ID，删除后重启不补回。
   const [sample, ...otherEntries] = await catalog();
@@ -150,6 +151,8 @@ try {
   await editor().locator("header").getByText(sampleTitle, { exact: true }).waitFor();
   await page.getByRole("tab", { name: "歌曲", exact: true }).click();
   assert.equal(await song().inputValue(), sampleTitle);
+  assert.equal(await page.getByText(/^已导入「/).count(), 0);
+  assert.equal(await editor().locator("[data-file-status]").getAttribute("data-file-status"), "imported");
   const editedSampleTitle = "理想练习";
   await setSongTitle(editedSampleTitle);
   await back().click();
@@ -286,6 +289,7 @@ try {
   await button(sheet("无法读取曲谱"), "取消").click();
   await button(await importPreview(originalPath), "加入谱库").click();
   await row("理想").waitFor();
+  await page.getByText("已将「理想」加入谱库。", { exact: true }).waitFor();
   assert.equal((await catalog()).find((entry) => entry.name === "理想.LXM").openedAt, 0);
   await button(await importPreview(originalPath, "确认登记"), "确认登记").click();
   await sheet("导入曲谱预览").waitFor({ state: "hidden" });
@@ -358,6 +362,7 @@ try {
   await nativeFile("打开…", "CommandOrControl+O");
   await button(nativePreview, "打开曲谱").click();
   await editor().waitFor();
+  await page.getByText("已导入「理想.LXM」。", { exact: true }).waitFor();
   await page.getByRole("tab", { name: "歌曲", exact: true }).click();
   await setSongTitle("准备放弃的修改");
   await pick(secondOriginalPath);
@@ -381,8 +386,11 @@ try {
   await nativeFile("另存为…", "CommandOrControl+Shift+S");
   await page.getByText(/文件或所在文件夹已不存在/).waitFor();
   await saveTo(copyPath);
-  await nativeFile("另存为…", "CommandOrControl+Shift+S");
+  // 顶栏导出入口与原生另存共用副本流程，成功后待保存状态、库内内容及原件都应保留。
+  await button(page, "导出").click();
+  await page.getByRole("menuitem", { name: "六线猫专用谱(.lxm)", exact: true }).click();
   await page.getByText("已另存「另存曲谱.lxm」。", { exact: true }).waitFor();
+  assert.equal(await editor().locator("[data-file-status]").getAttribute("data-file-status"), "pending");
   assert.equal((await readJson(copyPath)).score.title, "将要另存的编辑");
   assert.equal((await storedScore(second.id)).score.title, "理想");
   await back().click();
