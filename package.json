@@ -3,6 +3,8 @@
   "private": true,
   "packageManager": "pnpm@9.15.9",
   "scripts": {
+    "run:desktop": "turbo run dev --filter=@liuxianmao/desktop",
+    "run:websit": "turbo run dev --filter=@liuxianmao/website",
     "build": "turbo run build",
     "dev": "turbo run dev",
     "lint": "turbo run lint",

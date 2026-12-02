@@ -55,7 +55,7 @@ export default function HomePage() {
         <HeroPreview workbench={media.workbench} title={media.title} ideal={release.idealPreview}>
           <div className={styles.heroCopy}>
             <p className={styles.productName}>六线猫吉他六线谱编辑器</p>
-            <h1 id="hero-title">六线猫，<br />给灵感上弦</h1>
+            <h1 style={{ fontSize: '55px' }} id="hero-title">六线猫<br />给灵感上弦</h1>
             <p className={styles.intro}>让下一双拿起吉他的人，<br />也能弹出你藏在谱里的小心思。</p>
             <div className={styles.heroActions}>
               <Link className={`${site.cta} ${styles.light}`} href="/download"><MarketingIcon name="download" />下载桌面编辑器</Link>

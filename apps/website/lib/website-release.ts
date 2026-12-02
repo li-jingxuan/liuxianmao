@@ -24,24 +24,11 @@ export function isIdealPreviewOpen() {
   return setting === "1" || (isDevelopment && setting !== "0");
 }
 
-function readDownloadUrl(value: string | undefined) {
-  if (!value) return undefined;
-  try {
-    const url = new URL(value);
-    if (url.protocol === "https:" && !url.username && !url.password) return url.href;
-  } catch {
-    // 无效值保持待发布说明，避免给访客展示无法打开的安装包入口。
-  }
-  return undefined;
-}
-
 export function readWebsiteRelease() {
   return {
     webEditor: isWebEditorOpen(),
     guitarAdvanced: isGuitarAdvancedOpen(),
     idealPreview: isIdealPreviewOpen(),
-    macDownload: readDownloadUrl(process.env.LXM_WEBSITE_MAC_DOWNLOAD_URL),
-    windowsDownload: readDownloadUrl(process.env.LXM_WEBSITE_WINDOWS_DOWNLOAD_URL),
     // 默认展示已核准的网站备案号（含网站序号），并保留部署环境显式覆盖的能力。
     icpNumber: process.env.LXM_WEBSITE_ICP_NUMBER?.trim() ?? "湘ICP备2026058082号-1",
     // 与项目远端和部署文档一致，并通过 GitHub 匿名 API 核验为公开仓库。

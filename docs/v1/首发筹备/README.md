@@ -4,7 +4,7 @@
 
 ## 需求范围
 
-下表列出 v1.0 的编辑器与发版交付事项。仓库专题保留已有编号，讨论实施进度时使用飞书编号。REQ-001（SEO）、REQ-002（首页与 Web 体验）、REQ-008（宣传与渠道复盘）按版本列排在 `v1.1`。[飞书「v1.0」工作表](https://pcnhehlhivqu.feishu.cn/wiki/UEivw1G7Liuaqnk20d1cqCoxnHb?sheet=D9eELE)
+下表列出 v1.0 的编辑器与发版交付事项。仓库专题保留已有编号，讨论实施进度时使用飞书编号。REQ-001（SEO）、REQ-002（首页与 Web 体验）、REQ-008（宣传与渠道复盘）按版本列排在 `v1.1`。 [REQ-001 SEO 交付方案](../v1.1/REQ-001-SEO交付方案.md) · [飞书「v1.0」工作表](https://pcnhehlhivqu.feishu.cn/wiki/UEivw1G7Liuaqnk20d1cqCoxnHb?sheet=D9eELE)
 
 | 飞书编号 | v1.0 交付物 | 仓库专题 |
 | --- | --- | --- |

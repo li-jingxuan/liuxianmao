@@ -34,6 +34,18 @@ async function checkDialog(page, trigger, name) {
   assert.equal(await trigger.evaluate((node) => document.activeElement === node), true);
 }
 
+// 开发服务仅验证下载链接，实际文件由生产 Nginx 在同域提供。
+async function checkInstallerLinks(page) {
+  for (const [label, href] of [
+    ["下载 macOS 版", "/downloads/1.0.1/liuxianmao-1.0.1-mac-arm64.dmg"],
+    ["下载 Windows 版", "/downloads/1.0.1/liuxianmao-1.0.1-win-x64.exe"],
+  ]) {
+    const link = page.getByRole("link", { name: label, exact: true });
+    assert.equal(await link.getAttribute("href"), href);
+    assert.equal(await link.getAttribute("download"), "");
+  }
+}
+
 async function imagesDecode(page) {
   assert.deepEqual(await page.locator("main img:visible").evaluateAll(async (images) => {
     const broken = [];
@@ -183,8 +195,7 @@ try {
   assert.equal(await page.getByRole("contentinfo").count(), 0);
   assert.equal(await page.getByRole("navigation", { name: "主导航" }).getByRole("link", { name: "编辑器下载" }).getAttribute("aria-current"), "page");
   assert.equal(await page.getByRole("link", { name: "查看源码" }).getAttribute("href"), github);
-  await checkDialog(page, page.getByRole("button", { name: "下载 macOS 版" }), "macOS 安装包");
-  await checkDialog(page, page.getByRole("button", { name: "下载 Windows 版" }), "Windows 安装包");
+  await checkInstallerLinks(page);
   if (production) await checkDialog(page, page.getByRole("button", { name: "在线体验" }), "打开 Web 编辑器");
   else assert.equal(new URL(await page.getByRole("link", { name: "在线体验" }).getAttribute("href"), origin).href, `${origin}/editor`);
 
@@ -243,7 +254,7 @@ try {
   await noScript.getByRole("link", { name: "下载桌面编辑器" }).click();
   await noScript.getByRole("heading", { name: "六线谱编辑", exact: true }).waitFor();
   assert.equal(await noScript.getByRole("button", { name: "下一张" }).count(), 0);
-  await checkDialog(noScript, noScript.getByRole("button", { name: "下载 macOS 版" }), "macOS 安装包");
+  await checkInstallerLinks(noScript);
   await imagesDecode(noScript);
 
   // 生产默认关闭全部内部深链。本地默认只关闭技巧验收页，进阶总览已通过直接访问验证。

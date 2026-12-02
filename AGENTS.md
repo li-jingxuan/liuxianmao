@@ -47,3 +47,6 @@
 - aliyun 轻量服务器实例ID：b3a7d9e4749c43799c40501ab2221c6e
 - 警告！！！禁止运行本地Docker
 - 构建脚本在 deploy/aliyun/ 目录中
+
+## SEO & GEO
+- Console：[liuxianmao Console](https://search.google.com/search-console?resource_id=sc-domain%3Aliuxianmao.com)
