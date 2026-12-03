@@ -52,7 +52,7 @@ export default function HomePage() {
     <div className={site.site}>
       <SiteNav active="home" guitarAdvancedOpen={release.guitarAdvanced} />
       <main className={`${site.wrap} ${styles.home}`}>
-        <HeroPreview workbench={media.workbench} title={media.title} ideal={release.idealPreview}>
+        <HeroPreview workbench={media.workbench} workbenchSrcSet={media.workbenchSrcSet} title={media.title} ideal={release.idealPreview}>
           <div className={styles.heroCopy}>
             <p className={styles.productName}>六线猫吉他六线谱编辑器</p>
             <h1 style={{ fontSize: '55px' }} id="hero-title">六线猫<br />给灵感上弦</h1>
@@ -90,7 +90,15 @@ export default function HomePage() {
             </ol>
           </div>
           <figure className={styles.printProof}>
-            <div className={styles.printDesk}><div className={styles.pageMat}><Image src={media.print} width={860} height={1216} alt={`${media.title}的 A4 成品第一页，和弦图、六线谱和歌词分行排版`} unoptimized /></div></div>
+            <div className={styles.printDesk}>
+              <div className={styles.pageMat}>
+                {/* A4 预览位于首屏下方，保留懒加载并按预览区域的最大宽度选择图片。 */}
+                <picture className="block">
+                  {media.printSrcSet && <source srcSet={media.printSrcSet} sizes="540px" />}
+                  <Image src={media.print} width={860} height={1216} alt={`${media.title}的 A4 成品第一页，和弦图、六线谱和歌词分行排版`} unoptimized />
+                </picture>
+              </div>
+            </div>
             <figcaption><strong>{media.title}</strong><span>A4 导出实样 · 第 1 页</span></figcaption>
           </figure>
         </section>

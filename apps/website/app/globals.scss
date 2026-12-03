@@ -1,9 +1,11 @@
+// 全站保留宿主的基础布局和颜色变量。带乐谱字体的工作区样式由使用它的页面加载。
 @use "@liuxianmao/lxm-editor-react/page.css";
 
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
+// 谱例和编辑器浏览器验收都使用这份字体声明，浏览器仅在渲染对应字形时请求字体文件。
 @font-face {
   font-family: "Bravura";
   src:

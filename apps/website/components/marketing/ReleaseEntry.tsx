@@ -14,7 +14,8 @@ export function ReleaseEntry({ href, className, children, title, notice, closeLa
 }) {
   const id = useId();
   const dialog = useRef<HTMLDialogElement>(null);
-  if (href?.startsWith("/")) return <Link className={className} href={href}>{children}</Link>;
+  // 用户打开在线编辑器时再请求工作区，展示发布入口本身无需预取目标路由。
+  if (href?.startsWith("/")) return <Link className={className} href={href} prefetch={false}>{children}</Link>;
   if (href) return <a className={className} href={href} target="_blank" rel="noopener noreferrer">{children}</a>;
 
   // 新浏览器的原生命令无脚本也可打开说明，旧浏览器由同一 dialog 增强。
