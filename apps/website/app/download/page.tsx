@@ -6,26 +6,45 @@ import { MarketingIcon, SiteNav } from "../../components/marketing/SiteChrome";
 import { scoreMedia } from "../../components/marketing/marketing-assets";
 import styles from "../../components/marketing/download.module.scss";
 import site from "../../components/marketing/site.module.scss";
+import { JsonLd } from "../../components/seo/JsonLd";
+import { schemaContext, siteLanguage, siteUrls, websiteRef } from "../../lib/site-seo";
 import { readWebsiteRelease, webReleaseNotice } from "../../lib/website-release";
 
+// 下载页的标题和描述也用于页面实体，平台范围对应当前发布的两种桌面安装包。
+const title = "六线猫桌面编辑器下载";
+const description = "下载适用于 Windows x64 和 macOS Apple 芯片的六线猫桌面编辑器，离线编辑吉他六线谱。";
+
 export const metadata: Metadata = {
-  title: "编辑器下载 · 六线猫",
-  description: "六线猫 macOS 和 Windows 桌面编辑器下载、Web 编辑器与 GitHub 源码入口。",
+  title,
+  description,
+  alternates: { canonical: siteUrls.download },
 };
 
 export const dynamic = "force-dynamic";
 
+// 已发布制品由生产 Nginx 在同域 /downloads/ 下提供。版本与架构同时用于卡片和制品 URL，发版时一起核验。
+const desktopVersion = "1.0.1";
+const platforms = [
+  { name: "macOS", icon: "apple", target: "mac", architecture: "arm64", extension: "dmg" },
+  { name: "Windows", icon: "windows", target: "win", architecture: "x64", extension: "exe" },
+] as const;
+
 export default function DownloadPage() {
   const release = readWebsiteRelease();
   const media = scoreMedia(release.idealPreview);
-  // 安装包由生产 Nginx 在同域 /downloads/ 下提供，普通下载链接可在禁用 JavaScript 时使用。
-  const platforms = [
-    { name: "macOS", icon: "apple", href: "/downloads/1.0.1/liuxianmao-1.0.1-mac-arm64.dmg" },
-    { name: "Windows", icon: "windows", href: "/downloads/1.0.1/liuxianmao-1.0.1-win-x64.exe" },
-  ];
 
   return (
     <div className={site.site}>
+      <JsonLd data={{
+        "@context": schemaContext,
+        "@type": "WebPage",
+        "@id": `${siteUrls.download}#webpage`,
+        url: siteUrls.download,
+        name: title,
+        inLanguage: siteLanguage,
+        isPartOf: websiteRef,
+        description,
+      }} />
       <SiteNav active="download" />
       <main className={`${site.wrap} ${styles.downloadPage}`}>
         <Link href="/" className={styles.back}><MarketingIcon name="back" />返回首页</Link>
@@ -34,10 +53,11 @@ export default function DownloadPage() {
             <h1 id="download-title">下载编辑器</h1>
             <p className={styles.downloadIntro}>选择电脑的操作系统，下载六线猫开始离线写谱。</p>
             <div className={styles.platforms}>
-              {platforms.map(({ name, icon, href }) => (
+              {platforms.map(({ name, icon, target, architecture, extension }) => (
                 <article className={styles.platform} key={name}>
                   <MarketingIcon name={icon} size={36} /><h2 lang="en">{name}</h2>
-                  <a className={`${site.cta} ${site.blue} ${styles.platformButton}`} href={href} download>
+                  <p className={styles.platformDetails}>版本 {desktopVersion} · {target === "mac" && "Apple 芯片 "}{architecture}</p>
+                  <a className={`${site.cta} ${site.blue} ${styles.platformButton}`} href={`/downloads/${desktopVersion}/liuxianmao-${desktopVersion}-${target}-${architecture}.${extension}`} download>
                     <MarketingIcon name="download" />下载 {name} 版
                   </a>
                 </article>

@@ -1,12 +1,12 @@
 # REQ-001 六线猫 v1.1 SEO 交付方案
 
-方案待评审。以 v1.0 的官网正文和公开证据为基础，明确每个页面的搜索用途和索引策略，补齐搜索与分享元信息、JSON-LD、抓取入口及站长平台验收。 [首发排期](../首发筹备/README.md) · [REQ-011 GEO 方案与核查基线](REQ-011-GEO交付方案.md)
+首页、下载页和在线编辑器的标题、简介、canonical 和 JSON-LD 已通过本地 HTML 核验。正式部署与站长平台验收待执行。 [首发排期](../首发筹备/README.md) · [REQ-011 GEO 方案与核查基线](REQ-011-GEO交付方案.md)
 
 ## 页面、元信息与索引
 
 | 页面 | 搜索与分享改造 | 索引安排 |
 | --- | --- | --- |
-| 首页 `/` | 建议搜索标题「六线猫｜在线吉他六线谱编辑器」，描述覆盖实际能力。补 canonical、Open Graph 和分享图。分享图使用已获授权的真实成品。 | 作为主搜索落地页，纳入站点地图。 |
+| 首页 `/` | 搜索标题「六线猫｜吉他六线谱编辑器」，描述覆盖实际能力。补 canonical、Open Graph 和分享图。分享图使用已获授权的真实成品。 | 作为主搜索落地页，纳入站点地图。 |
 | 下载页 `/download` | 按发布状态调整搜索标题和描述。正式制品可用后同步平台、架构、版本及下载链接。 | 首批纳入站点地图，作为品牌下载词落地页。 |
 | 编辑器 `/editor` | 给工作台独立标题和描述，示例标题为「吉他谱编辑工作台 · 六线猫」。工具栏和谱面继续承担交互。 | 首批纳入站点地图，承接在线试用。 |
 | 原创教程与进阶课程 | 有足够独立正文时，评估拆出一个稳定的原创教程 URL，再通过首页、教程和工作台彼此链接。 | 原创教程具备独立正文后再评估收录。吉他进阶留待入口开放后单独评估。 |
@@ -20,33 +20,22 @@
 
 | 页面 | 建议标记 | 字段和上线条件 |
 | --- | --- | --- |
-| 首页 | `WebSite`、`WebApplication` | `WebSite` 写 `name`、`url`、`inLanguage`。Web 编辑器公开可用时，`WebApplication` 写 `name`、`url`、`description`、`inLanguage`。两者在同一份 `@graph` 使用稳定 `@id`，Web 应用通过 `isPartOf` 关联官网。公开主体信息核对后再考虑 `Organization`。 |
-| 下载页 | `WebPage`，用 `about` 引用已有的产品实体 | 平台、版本、下载 URL 等以实际制品为依据。桌面版独立实体等对应正式发布页积累足够信息后再评估。 |
+| 首页 | `WebSite` | 包含名称、正式首页地址、语言和简介。简介与 `meta description` 共用文案，随 Web 编辑器开放状态调整。 |
+| 下载页 | `WebPage` | 简介说明 Windows x64 和 macOS Apple 芯片版，通过 `isPartOf` 引用首页的站点实体。 |
+| 在线编辑器 | `WebPage` 和 `WebApplication` | 网页通过 `isPartOf` 引用站点，通过 `mainEntity` 指向在线编辑器。两项使用稳定的 `@id`，随 `/editor` 开放而输出。 |
 | 独立原创教程 | `Article`，有真实面包屑时加 `BreadcrumbList` | 可见标题、摘要、授权图片、真实作者与日期对应页面。面包屑与页面导航一致。步骤和问答以 HTML 正文呈现。 |
 
-首页示例，供评审核对实体与 URL。上线值与最终页面正文对应。
+Web 编辑器开放时的首页 JSON-LD。
 
 ```json
 {
   "@context": "https://schema.org",
-  "@graph": [
-    {
-      "@type": "WebSite",
-      "@id": "https://www.liuxianmao.com/#website",
-      "url": "https://www.liuxianmao.com/",
-      "name": "六线猫",
-      "inLanguage": "zh-CN"
-    },
-    {
-      "@type": "WebApplication",
-      "@id": "https://www.liuxianmao.com/#web-editor",
-      "url": "https://www.liuxianmao.com/editor",
-      "name": "六线猫吉他谱编辑器",
-      "description": "在线编辑吉他六线谱、简谱、歌词和和弦指法。",
-      "inLanguage": "zh-CN",
-      "isPartOf": { "@id": "https://www.liuxianmao.com/#website" }
-    }
-  ]
+  "@type": "WebSite",
+  "@id": "https://www.liuxianmao.com/#website",
+  "url": "https://www.liuxianmao.com/",
+  "name": "六线猫",
+  "description": "六线猫是一款吉他谱制作软件，支持在线编辑吉他六线谱（TAB），添加简谱、歌词与和弦指法。可以试听曲谱、保存 .lxm 原谱或导出 A4 谱页，也提供 Windows 和 macOS 桌面版下载。",
+  "inLanguage": "zh-CN"
 }
 ```
 

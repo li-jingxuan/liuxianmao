@@ -6,6 +6,7 @@ const origin = (process.env.REQ_NEXT_ORIGIN ?? "http://127.0.0.1:3031").replace(
 const production = process.env.REQ015_PRODUCTION_DEFAULT === "1";
 const viewport = { width: 1440, height: 900 };
 const github = "https://github.com/li-jingxuan/liuxianmao";
+const guideRoot = `${github}/blob/e047593f4e0821b2de6b150880911d864d13d38b`;
 const developerGuides = [
   ["查看 React 接入指南", "packages/lxm-editor-react/README.md"],
   ["查看 Core 使用指南", "packages/lxm-editor/README.md"],
@@ -84,10 +85,11 @@ try {
   const homeNav = page.getByRole("navigation", { name: "主导航" });
   assert.equal(await homeNav.getByRole("link", { name: "产品首页" }).getAttribute("aria-current"), "page");
   assert.equal(await page.getByRole("link", { name: "吉他进阶", exact: true }).count(), 0);
-  assert.equal(await page.getByRole("heading", { level: 1 }).innerText(), "六线猫，\n给灵感上弦");
+  assert.equal(await page.getByRole("heading", { level: 1 }).innerText(), "六线猫\n给灵感上弦");
   assert.equal(await page.getByText("六线猫吉他六线谱编辑器", { exact: true }).count(), 1);
   assert.equal(await page.getByText("编辑工作台", { exact: true }).count(), 1);
-  assert.equal(await page.getByText(/让下一双拿起吉他的人/).innerText(), "让下一双拿起吉他的人，\n也能弹出你藏在谱里的小心思。");
+  const availability = production ? "桌面" : "可以在线使用的";
+  await page.getByText(`六线猫是一款${availability}吉他曲谱编辑器，同一份曲谱可写六线谱（TAB）、简谱、歌词和和弦指法，还能试听。`, { exact: true }).waitFor();
   await imagesDecode(page);
   const home = await page.evaluate(() => {
     const hero = document.querySelector("[data-cue-active]");
@@ -136,11 +138,11 @@ try {
   assert.ok(skill.y > react.y + react.height);
 
   // 由上方仓库入口开始按 Tab。拦截弹出页的请求，离线验证 Enter 实际导航的地址。
-  await page.context().route(`${github}/blob/v1.0/**`, (route) => route.fulfill({ body: "README" }));
+  await page.context().route(`${guideRoot}/**`, (route) => route.fulfill({ body: "README" }));
   await homeGitHub.focus();
   for (const [label, path] of developerGuides) {
     const link = developers.getByRole("link", { name: `${label} （在新标签页打开）`, exact: true });
-    const href = `${github}/blob/v1.0/${path}`;
+    const href = `${guideRoot}/${path}`;
     assert.equal(await link.getAttribute("href"), href);
     assert.equal(await link.getAttribute("target"), "_blank");
     assert.deepEqual(await link.evaluate((element) => [getComputedStyle(element).color, element.getBoundingClientRect().height]), ["rgb(36, 78, 219)", 44]);

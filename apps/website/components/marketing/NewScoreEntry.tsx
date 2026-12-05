@@ -1,20 +1,37 @@
 "use client";
 
-import { LxmEditorFileActions } from "@liuxianmao/lxm-editor-react";
 import { ArrowRight } from "lucide-react";
-import { useRouter } from "next/navigation";
-import { websiteEditorSession } from "../../app/website-editor-session";
+import { useState } from "react";
 import { webReleaseNotice } from "../../lib/website-release";
+import type { NewScoreActions } from "./NewScoreActions";
 import { ReleaseEntry } from "./ReleaseEntry";
 
 export function NewScoreEntry({ className, open }: { className: string; open: boolean }) {
-  const router = useRouter();
+  const [Actions, setActions] = useState<typeof NewScoreActions>();
+  const [status, setStatus] = useState<"idle" | "loading" | "error">("idle");
   const label = <>新建六线谱<ArrowRight size={16} aria-hidden="true" /></>;
   if (!open) return <ReleaseEntry className={className} title="新建六线谱" notice={webReleaseNotice} closeLabel="返回首页">{label}</ReleaseEntry>;
+  if (Actions) return <Actions className={className}>{label}</Actions>;
 
-  // 与编辑页共用会话和新建曲谱表单，保留已有曲谱的未导出确认。
-  // 只有新曲谱校验并成功写入会话后才跳转，取消表单时仍停留在首页。
-  return <LxmEditorFileActions session={websiteEditorSession} onReplacement={() => router.push("/editor")}>
-    {({ newScore, fileDialogOpen }) => <button type="button" className={className} disabled={fileDialogOpen} onClick={(event) => newScore(event.currentTarget)}>{label}</button>}
-  </LxmEditorFileActions>;
+  // 点击后才请求新建表单、共享会话和编辑器样式。加载中合并重复点击，失败后可从同一入口重试。
+  function loadActions() {
+    if (status === "loading") return;
+    setStatus("loading");
+    void import("./NewScoreActions").then(
+      ({ NewScoreActions }) => setActions(() => NewScoreActions),
+      () => setStatus("error"),
+    );
+  }
+
+  return (
+    <>
+      <button type="button" className={className} aria-busy={status === "loading"} onClick={loadActions}>
+        {status === "error" ? "重试新建六线谱" : label}
+      </button>
+      <span className="sr-only" role="status">
+        {status === "loading" && "正在加载新建曲谱表单"}
+        {status === "error" && "新建曲谱表单加载失败，请重试。"}
+      </span>
+    </>
+  );
 }

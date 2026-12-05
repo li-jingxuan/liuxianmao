@@ -25,7 +25,7 @@ try {
   const reader = await browser.newPage({ viewport, javaScriptEnabled: false });
   assert.equal((await reader.goto(home, { waitUntil: "domcontentloaded" })).status(), 200);
   const text = await reader.getByRole("main").innerText();
-  for (const fact of ["六线猫", "六线谱", "简谱", "歌词", "和弦指法", ".lxm", "A4 谱页导出为 PNG", "打印", "React 19", "播放计划"]) {
+  for (const fact of ["六线猫是一款可以在线使用的吉他曲谱编辑器", "六线谱（TAB）", "简谱", "歌词", "和弦指法", ".lxm", "文件 → 导入曲谱", "A4 谱页导出为 PNG", "浏览器打印窗口并另存为 PDF", "React 19 和 React DOM 19", "播放计划", "尚未发布到公共 npm 注册表"]) {
     assert.ok(text.includes(fact), `首页可见正文缺少 ${fact}`);
   }
   assert.equal(await reader.locator("#demo").count(), 0);
@@ -35,6 +35,19 @@ try {
     await reader.locator("#developers").getByText(name, { exact: true }).waitFor();
   }
   assert.equal(new URL(await editorLink(reader).getAttribute("href"), reader.url()).href, editor);
+
+  // 下载信息同样从无脚本页面读取，并在同一张卡片内匹配实际制品链接，防止版本文案与链接脱节。
+  assert.equal((await reader.goto(`${home}/download`, { waitUntil: "domcontentloaded" })).status(), 200);
+  for (const [platform, details, filename] of [
+    ["macOS", "版本 1.0.1 · Apple 芯片 arm64", "liuxianmao-1.0.1-mac-arm64.dmg"],
+    ["Windows", "版本 1.0.1 · x64", "liuxianmao-1.0.1-win-x64.exe"],
+  ]) {
+    const card = reader.getByRole("article").filter({ has: reader.getByRole("heading", { name: platform, exact: true }) });
+    await card.getByText(details, { exact: true }).waitFor();
+    const link = card.getByRole("link", { name: `下载 ${platform} 版`, exact: true });
+    assert.equal(await link.getAttribute("href"), `/downloads/1.0.1/${filename}`);
+    assert.equal(await link.getAttribute("download"), "");
+  }
   await reader.close();
 
   // 通过首页主入口改名并下载。重开浏览器上下文再导入下载字节，排除沿用旧会话的可能。
@@ -61,7 +74,7 @@ try {
   await confirmScoreImport(reopened);
   await openSongSettings(reopened);
   assert.equal(await songTitle(reopened).inputValue(), title);
-  console.log("REQ-011 passed: visible HTML without JavaScript, editor link, .lxm export and reimport");
+  console.log("REQ-011/021 passed: visible HTML and download cards without JavaScript, editor link, .lxm export and reimport");
 } finally {
   await browser.close();
 }

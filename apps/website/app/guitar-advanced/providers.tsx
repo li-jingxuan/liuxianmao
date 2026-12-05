@@ -4,8 +4,8 @@ import { App, ConfigProvider } from "antd";
 import zhCN from "antd/locale/zh_CN";
 import type { ReactNode } from "react";
 
-/** 全站统一注入 Ant Design 主题与中文组件文案，避免页面各自覆盖 token。 */
-export const AppProviders = ({ children }: { children: ReactNode }) => (
+/** 进阶栏目统一注入 Ant Design 主题与中文文案，涵盖各深链页面和弹层。 */
+export const GuitarAdvancedProviders = ({ children }: { children: ReactNode }) => (
   <ConfigProvider
     locale={zhCN}
     theme={{
