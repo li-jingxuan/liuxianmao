@@ -9,12 +9,22 @@ import { MarketingIcon, SiteFooter, SiteNav } from "../components/marketing/Site
 import { scoreMedia } from "../components/marketing/marketing-assets";
 import styles from "../components/marketing/home.module.scss";
 import site from "../components/marketing/site.module.scss";
+import { JsonLd } from "../components/seo/JsonLd";
+import { schemaContext, siteLanguage, siteUrls, websiteRef } from "../lib/site-seo";
 import { readWebsiteRelease, webReleaseNotice } from "../lib/website-release";
 
-export const metadata: Metadata = {
-  title: "六线猫 · 吉他谱编辑器",
-  description: "六线猫吉他谱编辑器支持六线谱、简谱、歌词与和弦指法。写谱、试听，保存 .lxm 曲谱或导出 A4 谱页。",
-};
+function homeDescription(webEditorOpen: boolean) {
+  // 简介与首页入口使用同一发布开关。关闭期间只移除「在线」两字，元描述和结构化数据仍沿用同一份文案。
+  return `六线猫是一款吉他谱制作软件，支持${webEditorOpen ? "在线编辑" : "编辑"}吉他六线谱（TAB），添加简谱、歌词与和弦指法。可以试听曲谱、保存 .lxm 原谱或导出 A4 谱页，也提供 Windows 和 macOS 桌面版下载。`;
+}
+
+export function generateMetadata(): Metadata {
+  return {
+    title: "六线猫｜吉他六线谱编辑器",
+    description: homeDescription(readWebsiteRelease().webEditor),
+    alternates: { canonical: siteUrls.home },
+  };
+}
 
 // 首页和下载页从运行环境读取同一份发布配置，standalone 镜像无需重建即可接入确认的资源。
 export const dynamic = "force-dynamic";
@@ -27,14 +37,14 @@ export default function HomePage() {
     { ...media.chords, title: "和弦指法", alt: "吉他和弦指法图", description: "把和弦图放在对应的拍点上。" },
     { ...media.lyrics, title: "简谱与歌词", alt: "逐拍对齐的简谱与歌词", description: "让旋律和唱词随拍点对齐。" },
   ];
-  // 接入指南随 v1.0 源码维护。共用发布配置中的仓库地址，在首页直接打开对应 README。
-  const guideRoot = `${release.github}/blob/v1.0`;
+  // 接入说明对应已公开的 1.0 候选包文档快照。发布包或兼容版本变化时，文案和文档提交号一起更新。
+  const guideRoot = `${release.github}/blob/e047593f4e0821b2de6b150880911d864d13d38b`;
   const integrationPackages = [
     {
       technology: "React Components",
       title: "嵌入现成的编辑器",
       name: "@liuxianmao/lxm-editor-react",
-      description: <>在 React 19 应用中嵌入写谱工作区。<br />自带工具栏、属性侧栏、试听和 <code>.lxm</code> 导入导出。</>,
+      description: <>在使用 React 19 和 React DOM 19 的应用中嵌入写谱工作区。<br />自带工具栏、属性侧栏、试听和 <code>.lxm</code> 导入导出。</>,
       guide: "查看 React 接入指南",
       href: `${guideRoot}/packages/lxm-editor-react/README.md`,
     },
@@ -50,13 +60,23 @@ export default function HomePage() {
 
   return (
     <div className={site.site}>
+      <JsonLd data={{
+        "@context": schemaContext,
+        "@type": "WebSite",
+        ...websiteRef,
+        name: "六线猫",
+        url: siteUrls.home,
+        inLanguage: siteLanguage,
+        description: homeDescription(release.webEditor),
+      }} />
       <SiteNav active="home" guitarAdvancedOpen={release.guitarAdvanced} />
       <main className={`${site.wrap} ${styles.home}`}>
         <HeroPreview workbench={media.workbench} workbenchSrcSet={media.workbenchSrcSet} title={media.title} ideal={release.idealPreview}>
           <div className={styles.heroCopy}>
             <p className={styles.productName}>六线猫吉他六线谱编辑器</p>
             <h1 style={{ fontSize: '55px' }} id="hero-title">六线猫<br />给灵感上弦</h1>
-            <p className={styles.intro}>让下一双拿起吉他的人，<br />也能弹出你藏在谱里的小心思。</p>
+            {/* 首屏正文和入口共用发布开关，Web 编辑器关闭时只描述桌面端可用能力。 */}
+            <p className={styles.intro}>六线猫是一款{release.webEditor ? "可以在线使用的" : "桌面"}吉他曲谱编辑器，同一份曲谱可写六线谱（TAB）、简谱、歌词和和弦指法，还能试听。</p>
             <div className={styles.heroActions}>
               <Link className={`${site.cta} ${styles.light}`} href="/download"><MarketingIcon name="download" />下载桌面编辑器</Link>
               <ReleaseEntry className={`${site.cta} ${styles.webEntry}`} href={release.webEditor ? "/editor" : undefined} title="查看在线示例" notice={webReleaseNotice} closeLabel="返回首页">
@@ -86,7 +106,8 @@ export default function HomePage() {
             <ol className={styles.steps} role="list">
               <li><h3>在电脑上起谱</h3><p>新建曲谱，填上曲名，选好调号与拍号。也可以打开已有的 .lxm 文件接着写。</p></li>
               <li><h3>写一段，听一遍</h3><p>点选弦格输入品位，再设定音符时值。从选中的小节试听，听一听节奏是否合意。</p></li>
-              <li><h3>留下原谱，带走谱页</h3><p>保存 .lxm 原谱以便下次修改。练习或教学时，可把排好的 A4 谱页导出为 PNG，或直接打印。</p></li>
+              {/* 可编辑原谱与成品用途不同。PDF 由浏览器打印窗口生成，与编辑器的 PNG 导出是两个入口。 */}
+              <li><h3>留下原谱，带走谱页</h3><p>导出 <code>.lxm</code> 保存可编辑原谱，通过「文件 → 导入曲谱」继续修改。分享时可把 A4 谱页导出为 PNG。需要 PDF 时，从「导出 → 打印」打开浏览器打印窗口并另存为 PDF。</p></li>
             </ol>
           </div>
           <figure className={styles.printProof}>
@@ -125,8 +146,8 @@ export default function HomePage() {
                 </article>
               ))}
             </div>
-            {/* 当前包指南包含候选包安装步骤。发布信息随包指南维护，首页直接引导读者查看。 */}
-            <p className={styles.integrationReleaseNote}>各包指南提供 1.0 候选包的安装步骤与发布说明。</p>
+            {/* 公共 npm 正式发布后同步更新状态说明与指南链接，避免将候选包步骤当作公开安装命令。 */}
+            <p className={styles.integrationReleaseNote}>两个包的 1.0 正式版尚未发布到公共 npm 注册表。候选包的安装方式见各包指南。</p>
           </div>
 
           <article className={styles.integrationSkill}>

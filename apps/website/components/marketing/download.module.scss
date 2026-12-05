@@ -13,7 +13,9 @@
   padding: 25px;
   background: #fff;
 
-  h2 { margin: 10px 0 23px; font-size: 31px; letter-spacing: -.04em; line-height: 1.2; }
+  h2 { margin: 10px 0 4px; font-size: 31px; letter-spacing: -.04em; line-height: 1.2; }
+  // 制品信息紧贴系统名，下载前即可确认适用的版本与架构。
+  .platformDetails { margin: 0 0 12px; color: var(--muted); font-size: 14px; line-height: 1.4; }
   .platformButton { width: 100%; font-size: 15px; }
 }
 .source {
