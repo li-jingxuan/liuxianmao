@@ -24,6 +24,51 @@
 
 .wrap { width: calc(100% - 128px); max-width: 1440px; margin-inline: auto; }
 .mast { border-bottom: 1px solid var(--line); background: #fff; }
+
+// 编辑器宿主的全局样式锁住 html 和 body。文档布局出现时恢复原生页面滚动，
+// 保留浏览器片段定位和前进／后退行为，编辑器与首页继续沿用现有滚动容器。
+:global(html):has(.docsSite), :global(body):has(.docsSite) {
+  height: auto;
+  overflow: visible;
+}
+
+.docsSite {
+  // 文档交给页面滚动，使章节片段链接、粘性导航和浏览器历史都使用同一滚动位置。
+  --mast: 77px;
+  --canvas: #fbfcff;
+  --paper: #fff;
+  --tint: #edf2ff;
+  --mono: ui-monospace, SFMono-Regular, Consolas, monospace;
+  display: flex;
+  min-height: 100dvh;
+  height: auto;
+  flex-direction: column;
+  overflow: visible;
+  background: var(--canvas);
+  line-height: 1.6;
+
+  // 视口达到评审宽度后，允许垂直滚动条占用部分宽度，避免同时产生横向滚动。
+  @media (min-width: 1440px) { min-width: 0; }
+
+  > main { flex: 1; }
+  > .mast { position: sticky; top: 0; z-index: 3; }
+  .footerInner { min-height: 48px; }
+}
+
+.skip {
+  position: fixed;
+  z-index: 5;
+  top: 12px;
+  left: 16px;
+  padding: 8px 16px;
+  border: 1px solid var(--blue);
+  border-radius: 6px;
+  background: var(--paper);
+  color: var(--blue);
+
+  &:not(:focus) { transform: translateY(-150%); }
+}
+
 .mastInner {
   display: flex;
   height: 76px;
@@ -38,6 +83,8 @@
     content: "";
     position: absolute;
     bottom: 0;
+    inset-inline: 0;
+    margin-inline: auto;
     height: 3px;
     width: 26px;
     border-radius: 4px 4px 0 0;

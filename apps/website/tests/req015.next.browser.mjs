@@ -8,9 +8,9 @@ const viewport = { width: 1440, height: 900 };
 const github = "https://github.com/li-jingxuan/liuxianmao";
 const guideRoot = `${github}/blob/e047593f4e0821b2de6b150880911d864d13d38b`;
 const developerGuides = [
-  ["查看 React 接入指南", "packages/lxm-editor-react/README.md"],
-  ["查看 Core 使用指南", "packages/lxm-editor/README.md"],
-  ["查看 Skill 安装与调用", "skills/README.md"],
+  ["查看 React 接入指南", "/docs/api/react"],
+  ["查看 Core 使用指南", "/docs/api/core"],
+  ["查看 Skill 安装与调用 （在新标签页打开）", `${guideRoot}/skills/README.md`],
 ];
 const deepLinks = [
   "/guitar-advanced",
@@ -137,20 +137,26 @@ try {
   assert.equal(skill.width, react.width + core.width);
   assert.ok(skill.y > react.y + react.height);
 
-  // 由上方仓库入口开始按 Tab。拦截弹出页的请求，离线验证 Enter 实际导航的地址。
+  // 由上方仓库入口开始按 Tab，验证站内指南与 Skill 外链的焦点和导航行为。
   await page.context().route(`${guideRoot}/**`, (route) => route.fulfill({ body: "README" }));
   await homeGitHub.focus();
-  for (const [label, path] of developerGuides) {
-    const link = developers.getByRole("link", { name: `${label} （在新标签页打开）`, exact: true });
-    const href = `${guideRoot}/${path}`;
+  for (const [label, href] of developerGuides) {
+    const link = developers.getByRole("link", { name: label, exact: true });
+    const isExternal = href.startsWith("https://");
     assert.equal(await link.getAttribute("href"), href);
-    assert.equal(await link.getAttribute("target"), "_blank");
+    assert.equal(await link.getAttribute("target"), isExternal ? "_blank" : null);
     assert.deepEqual(await link.evaluate((element) => [getComputedStyle(element).color, element.getBoundingClientRect().height]), ["rgb(36, 78, 219)", 44]);
     await page.keyboard.press("Tab");
     assert.equal(await link.evaluate((element) => element.matches(":focus-visible") && getComputedStyle(element).outlineWidth === "3px"), true);
-    const [guidePage] = await Promise.all([page.waitForEvent("popup"), page.keyboard.press("Enter")]);
-    await guidePage.waitForURL(href);
-    await guidePage.close();
+    if (isExternal) {
+      const [guidePage] = await Promise.all([page.waitForEvent("popup"), page.keyboard.press("Enter")]);
+      await guidePage.waitForURL(href);
+      await guidePage.close();
+    } else {
+      await Promise.all([page.waitForURL(`${origin}${href}`), page.keyboard.press("Enter")]);
+      await page.goBack();
+      await link.focus();
+    }
   }
   const footer = page.getByRole("contentinfo");
   const icp = footer.getByRole("link", { name: "湘ICP备2026058082号-1", exact: true });

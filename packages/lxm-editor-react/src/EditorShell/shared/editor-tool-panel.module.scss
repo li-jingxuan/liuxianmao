@@ -5,15 +5,15 @@
   background: currentColor;
   mask: var(--music-icon-url) center / contain no-repeat;
 
-  // 缺省图标直接从 Web 使用的原文件内联，供离线宿主按当前文字颜色着色。
-  // 只有未配置图标目录的组件会设置此属性，宿主图标继续通过同一遮罩变量渲染。
+  // 构建时内联 React 包自带的乐谱图形，离线宿主无需请求文件即可按当前文字颜色着色。
+  // 只有未配置图标目录时才按此属性选取图形，配置了目录的宿主仍按相同文件名覆盖遮罩变量。
   @each $name in (
     note-whole, note-half, note-quarter, note-eighth, note-sixteenth, note-thirty-second,
     note-dot, note-double-dotted, note-tie, duplet, triplet, quadruplet,
     quintuplet-5-4, quintuplet-5-3, sextuplet, measure-add24, measure-remove24, actions-copy24
   ) {
     &[data-lxm-music-icon="#{$name}"] {
-      --music-icon-url: url("../../../../../apps/website/public/assets/svg/music-controls/#{$name}.svg?inline");
+      --music-icon-url: url("../../resources/music-controls/#{$name}.svg?inline");
     }
   }
 }

@@ -4,6 +4,8 @@
 
 首发需求、飞书与仓库编号对照、双包与桌面端排期见[六线猫 v1.0 交付计划](首发筹备/README.md)。版本与进度以[飞书「v1.0」工作表](https://pcnhehlhivqu.feishu.cn/wiki/UEivw1G7Liuaqnk20d1cqCoxnHb?sheet=D9eELE)为准。搜索与推广的筹备资料见[搜索与内容发现](首发筹备/01-搜索与内容发现.md)和[国内宣传与海外分发](首发筹备/03-国内宣传与海外分发.md)。
 
+双包公开发布见 [REQ-023 npm 首发方案](features/%5Bv1.0%5DREQ-023-npm公开发布/README.md)。
+
 搜索交付方案集中在 `v1.1/`。[REQ-011 GEO](v1.1/REQ-011-GEO交付方案.md) · [REQ-001 SEO](v1.1/REQ-001-SEO交付方案.md)
 
 ## 开始一个需求

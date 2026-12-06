@@ -6,7 +6,8 @@ import type {
   ILXMScoreCommand,
 } from "@liuxianmao/lxm-editor";
 import { createEditorSessionStore } from "./stores/editor-store";
-import type { EditorHostFile } from "./editor-host";
+// 宿主文件类型会出现在公共声明里，使用外部 NodeNext 能解析的 ESM 路径。
+import type { EditorHostFile } from "./editor-host.js";
 import type { BoundScoreFile } from "./EditorShell/output/use-score-file-flow";
 
 export interface EditorChangeEvent {

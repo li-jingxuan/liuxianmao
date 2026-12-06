@@ -1,4 +1,4 @@
-# 六线猫 JavaScript Core v1.0 API
+# 六线猫 JavaScript Core 1.0.1 公共 API
 
 安装 `@liuxianmao/lxm-editor` 后，可以读取曲谱、提交编辑命令，再用新文档生成谱面或播放计划。
 
@@ -10,14 +10,12 @@
 
 ## 安装与运行示例
 
-1.0 正式版尚未发布到公共 npm 注册表。拿到候选包 `liuxianmao-lxm-editor-1.0.0.tgz` 后，将它放进仓库外的空目录，并在该目录执行以下命令。[Core README](../README.md)
+在空目录中运行以下命令，从公共 npm 注册表安装 Core 1.0.1。已有 `package.json` 的项目可跳过 `npm init`。[Core README](../README.md)
 
 ```sh
 npm init -y
-npm install --omit=dev ./liuxianmao-lxm-editor-1.0.0.tgz
+npm install --save-exact @liuxianmao/lxm-editor@1.0.1 --registry=https://registry.npmjs.org
 ```
-
-从源码准备候选包时，可在 Core 包目录运行 `pnpm pack`。正式发布后，可在项目目录运行 `npm install @liuxianmao/lxm-editor`。
 
 把以下代码保存为项目根目录的 `quickstart.mjs`，运行 `node quickstart.mjs`。它载入安装包自带的合成谱，在第一个可用 TAB 单元格写入第 3 品，然后生成可绘制的场景。示例会输出 `版本 2，1 行谱面`。
 

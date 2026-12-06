@@ -13,6 +13,7 @@
   },
   "dependencies": {
     "@ant-design/icons": "^6.2.5",
+    "@liuxianmao/docs": "workspace:*",
     "@liuxianmao/lxm-editor": "workspace:*",
     "@liuxianmao/lxm-editor-react": "workspace:*",
     "antd": "^6.4.4",

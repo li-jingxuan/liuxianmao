@@ -1,4 +1,4 @@
-# 六线猫 React 编辑器 1.0.0 公开 API
+# 六线猫 React 编辑器 1.0.1 公开 API
 
 `@liuxianmao/lxm-editor-react` 支持 React 19 和 React DOM 19，根入口为 ESM。根入口还重新导出 `@liuxianmao/lxm-editor` 的公开 API，例如 `ILXMDocument`、`ILXMScoreCommand`、`LXMScoreCommandEnum`、`loadDocument` 和 `upgradeDocumentToCurrent`。应用直接从 Core 包名导入时，将同版本 Core 声明为直接依赖。
 
@@ -74,7 +74,7 @@
 
 ### `LxmEditorResources`
 
-默认品牌图、工具 SVG、和弦库及木吉他试听采样随 npm 包和应用打包产物交付。和弦库和采样按需加载。使用内置资源时可省略整个 `resources`。
+默认资源随 npm 包和应用打包产物交付。样式内联 Bravura 字体和为 npm 包原创绘制的工具 SVG，顶栏默认使用中性乐谱图标。和弦库和木吉他试听采样按需加载。使用内置资源时可省略整个 `resources`。
 
 | 可选字符串属性 | 行为 |
 | --- | --- |

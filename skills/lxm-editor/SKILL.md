@@ -1,6 +1,6 @@
 ---
 name: lxm-editor
-description: 接入六线猫 1.0.0 的 @liuxianmao/lxm-editor 和 @liuxianmao/lxm-editor-react。用于读取、校验、迁移或编辑 .lxm 吉他谱，管理撤销重做、布局命中和播放计划，或在 React 19 和 Electron 宿主挂载编辑器、保存会话及定制工具栏。
+description: 接入六线猫 1.0.1 的 @liuxianmao/lxm-editor 和 @liuxianmao/lxm-editor-react。用于读取、校验、迁移或编辑 .lxm 吉他谱，管理撤销重做、布局命中和播放计划，或在 React 19 和 Electron 宿主挂载编辑器、保存会话及定制工具栏。
 ---
 
 # 接入六线猫编辑器
@@ -9,15 +9,15 @@ description: 接入六线猫 1.0.0 的 @liuxianmao/lxm-editor 和 @liuxianmao/lx
 
 ## 用 Core 读写曲谱
 
-从 `@liuxianmao/lxm-editor` 的 ESM 根入口导入函数和类型。在 Node.js 22 或更新版本中，可把 `examples/core/` 完整复制到可写目录，在该目录安装依赖并运行示例。使用候选包时，将同版本 Core tarball 放在该目录。
+从 `@liuxianmao/lxm-editor` 的 ESM 根入口导入函数和类型。在 Node.js 22 或更新版本中，可把 `examples/core/` 完整复制到新目录，在该目录安装依赖并运行示例。
 
 ```sh
 npm init -y
-npm install --omit=dev ./liuxianmao-lxm-editor-1.0.0.tgz
+npm install --save-exact @liuxianmao/lxm-editor@1.0.1 --registry=https://registry.npmjs.org
 node edit-score.mjs
 ```
 
-使用已提供正式版的 registry 时，安装命令为 `npm install --save-exact @liuxianmao/lxm-editor@1.0.0`。示例将合成谱的首个 TAB 单元格设为第 3 品，完成撤销、重做和序列化回读，再验证布局命中和播放事件。[Node.js 示例](examples/core/edit-score.mjs) · [合成曲谱](examples/core/synthetic-score.lxm)
+示例将合成谱的首个 TAB 单元格设为第 3 品，完成撤销、重做和序列化回读，再验证布局命中和播放事件。[Node.js 示例](examples/core/edit-score.mjs) · [合成曲谱](examples/core/synthetic-score.lxm)
 
 - **读谱和保存**。将 UTF-8 JSON 文本交给 `loadDocument`，检查 `ok`。普通加载要求 Schema 8。经用户确认，可将已解析的 Schema 4–7 对象传给 `upgradeDocumentToCurrent`。用 `JSON.stringify` 序列化成功快照，再回读验证。[文档与校验](references/core-api.md#文档与校验)
 - **编辑和撤销**。从文档或命中结果取得稳定 ID，按 `ILXMScoreCommand` 构造命令，以当前 `documentRevision` 作为 `expectedRevision`。检查 `ok`、`changed` 后再更新文档及历史。历史恢复会带回原修订号，跨撤销或换谱的异步写入还需核对宿主会话。[编辑命令](references/core-api.md#编辑命令) · [历史](references/core-api.md#历史)
@@ -25,7 +25,11 @@ node edit-score.mjs
 
 ## 在 React 中嵌入工作区
 
-宿主需要 React 19 和 React DOM 19。正式版可从提供该版本的 registry 安装 `@liuxianmao/lxm-editor-react@1.0.0`。使用候选包时，在同一次 `npm install` 中传入 Core 和 React 的两个 tarball。可直接复制随附的 Vite 示例，按说明安装后运行 `npm run dev`。[示例项目与安装命令](examples/react/README.md)
+宿主需要 React 19 和 React DOM 19。安装 React 编辑器时会自动安装同版本 Core。可直接复制随附的 Vite 示例，按说明安装后运行 `npm run dev`。[示例项目与安装命令](examples/react/README.md)
+
+```sh
+npm install --save-exact @liuxianmao/lxm-editor-react@1.0.1 --registry=https://registry.npmjs.org
+```
 
 ```tsx
 "use client";

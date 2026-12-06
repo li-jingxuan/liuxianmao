@@ -1,7 +1,17 @@
 {
   "name": "@liuxianmao/lxm-editor-react",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "六线猫六线谱编辑工作区的 React 组件与宿主会话",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/li-jingxuan/liuxianmao.git",
+    "directory": "packages/lxm-editor-react"
+  },
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org"
+  },
   "type": "module",
   "exports": {
     ".": {
@@ -17,7 +27,7 @@
       "default": "./page.css"
     }
   },
-  "files": ["dist", "page.css", "README.md", "Bravura-OFL.txt"],
+  "files": ["dist", "page.css", "README.md", "Bravura-OFL.txt", "THIRD_PARTY_NOTICES.md"],
   "sideEffects": ["**/*.css"],
   "scripts": {
     "dev": "tsc -p tsconfig.build.json && vite build --watch --emptyOutDir false",
@@ -32,7 +42,7 @@
   },
   "dependencies": {
     "@ant-design/icons": "^6.2.5",
-    "@liuxianmao/lxm-editor": "workspace:1.0.0",
+    "@liuxianmao/lxm-editor": "workspace:1.0.1",
     "antd": "^6.4.4",
     "fflate": "^0.8.3",
     "lucide-react": "^0.468.0",

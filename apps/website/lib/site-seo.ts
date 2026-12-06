@@ -5,6 +5,7 @@ export const siteUrls = {
   home: `${siteOrigin}/`,
   download: `${siteOrigin}/download`,
   editor: `${siteOrigin}/editor`,
+  docs: `${siteOrigin}/docs`,
 };
 
 export const schemaContext = "https://schema.org";

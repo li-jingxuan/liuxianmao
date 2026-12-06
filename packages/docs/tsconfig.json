@@ -1,0 +1,5 @@
+{
+  "extends": "@liuxianmao/tsconfig/base.json",
+  "include": ["src/**/*.ts"],
+  "exclude": ["src/**/*.test.ts"]
+}

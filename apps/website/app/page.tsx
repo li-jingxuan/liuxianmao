@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
-import { ExternalLink } from "lucide-react";
+import { ChevronRight, ExternalLink } from "lucide-react";
 import { HeroPreview } from "../components/marketing/HeroPreview";
 import { NewScoreEntry } from "../components/marketing/NewScoreEntry";
 import { ReleaseEntry } from "../components/marketing/ReleaseEntry";
@@ -37,7 +37,7 @@ export default function HomePage() {
     { ...media.chords, title: "和弦指法", alt: "吉他和弦指法图", description: "把和弦图放在对应的拍点上。" },
     { ...media.lyrics, title: "简谱与歌词", alt: "逐拍对齐的简谱与歌词", description: "让旋律和唱词随拍点对齐。" },
   ];
-  // 接入说明对应已公开的 1.0 候选包文档快照。发布包或兼容版本变化时，文案和文档提交号一起更新。
+  // 接入指南交由站内文档库维护。Skill 安装说明仍对应 GitHub 上已公开的候选版快照。
   const guideRoot = `${release.github}/blob/e047593f4e0821b2de6b150880911d864d13d38b`;
   const integrationPackages = [
     {
@@ -46,7 +46,7 @@ export default function HomePage() {
       name: "@liuxianmao/lxm-editor-react",
       description: <>在使用 React 19 和 React DOM 19 的应用中嵌入写谱工作区。<br />自带工具栏、属性侧栏、试听和 <code>.lxm</code> 导入导出。</>,
       guide: "查看 React 接入指南",
-      href: `${guideRoot}/packages/lxm-editor-react/README.md`,
+      href: "/docs/api/react",
     },
     {
       technology: "JavaScript Core",
@@ -54,7 +54,7 @@ export default function HomePage() {
       name: "@liuxianmao/lxm-editor",
       description: <>在 Node.js 中读写和校验 <code>.lxm</code> 曲谱。<br />也可用编辑命令、谱面布局和播放计划搭建自己的界面。</>,
       guide: "查看 Core 使用指南",
-      href: `${guideRoot}/packages/lxm-editor/README.md`,
+      href: "/docs/api/core",
     },
   ];
 
@@ -140,9 +140,9 @@ export default function HomePage() {
                   <h3>{title}</h3>
                   <code className={styles.integrationPackageName}>{name}</code>
                   <p className={styles.integrationDescription}>{description}</p>
-                  <a className={styles.integrationGuide} href={href} target="_blank" rel="noopener noreferrer">
-                    {guide}<ExternalLink size={14} strokeWidth={1.6} aria-hidden="true" /><span className="sr-only">（在新标签页打开）</span>
-                  </a>
+                  <Link className={styles.integrationGuide} href={href}>
+                    {guide}<ChevronRight size={14} strokeWidth={1.7} aria-hidden="true" />
+                  </Link>
                 </article>
               ))}
             </div>

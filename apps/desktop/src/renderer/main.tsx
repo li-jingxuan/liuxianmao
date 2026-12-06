@@ -4,6 +4,7 @@ import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import "@liuxianmao/lxm-editor-react/page.css";
 import type { DesktopBridge, IndexWarning, LibraryOutcome } from "../electron/library-types.cjs";
+import brandIcon from "../../../website/public/assets/brand/liuxianmao-128.png";
 import { LibraryScreen } from "./LibraryScreen";
 import { summarizeScore } from "./library-score";
 import "./styles.css";
@@ -79,8 +80,9 @@ function DesktopApp({ bridge }: { bridge: DesktopBridge }) {
     } finally { setRetrying(undefined); }
   };
 
+  // 桌面和网站各自由宿主提供六线猫 Logo，外部嵌入组件默认使用中性标记。
   return <>
-    {session ? <LxmEditor fullPage session={session} host={host} navigation={{ homeHref: "#library", homeLabel: "返回谱库", onNavigate: () => setSession(undefined) }} />
+    {session ? <LxmEditor fullPage session={session} host={host} resources={{ brandIconUrl: brandIcon }} navigation={{ homeHref: "#library", homeLabel: "返回谱库", onNavigate: () => setSession(undefined) }} />
       : <LibraryScreen bridge={bridge} onOpen={setSession} listen={listen} observeOutcome={observeOutcome} revision={libraryRevision} />}
     {warnings.length > 0 && <aside className="library-index-warnings" aria-label="谱库登记">
       {warnings.map(({ id, message }) => <div key={id}>

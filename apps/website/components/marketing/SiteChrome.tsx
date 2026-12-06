@@ -8,18 +8,23 @@ import styles from "./site.module.scss";
 // 恢复展示时改为 true，首页仍只会在进阶页面已开放时显示入口。
 const showHomeGuitarAdvancedLink = false;
 
-export function SiteNav({ active, guitarAdvancedOpen = false }: { active: "home" | "download"; guitarAdvancedOpen?: boolean }) {
+export function SiteNav({ active, guitarAdvancedOpen = false }: { active: "home" | "download" | "docs"; guitarAdvancedOpen?: boolean }) {
   return (
-    <header className={styles.mast}>
-      <div className={`${styles.wrap} ${styles.mastInner}`}>
-        <Link className={styles.brand} href="/" aria-label="六线猫首页"><BrandIcon size={42} />六线猫</Link>
-        <nav aria-label="主导航">
-          <Link href="/" aria-current={active === "home" ? "page" : undefined}>产品首页</Link>
-          <Link href="/download" aria-current={active === "download" ? "page" : undefined}>编辑器下载</Link>
-          {showHomeGuitarAdvancedLink && active === "home" && guitarAdvancedOpen && <Link href="/guitar-advanced">吉他进阶</Link>}
-        </nav>
-      </div>
-    </header>
+    <>
+      {/* 文档页的三种内容视图统一提供可聚焦的正文锚点，键盘用户无需逐项经过主导航。 */}
+      {active === "docs" && <a className={styles.skip} href="#content">跳到正文</a>}
+      <header className={styles.mast}>
+        <div className={`${styles.wrap} ${styles.mastInner}`}>
+          <Link className={styles.brand} href="/" aria-label="六线猫首页"><BrandIcon size={42} />六线猫</Link>
+          <nav aria-label="主导航">
+            <Link href="/" aria-current={active === "home" ? "page" : undefined}>产品首页</Link>
+            <Link href="/download" aria-current={active === "download" ? "page" : undefined}>编辑器下载</Link>
+            <Link href="/docs" aria-current={active === "docs" ? "location" : undefined}>文档库</Link>
+            {showHomeGuitarAdvancedLink && active === "home" && guitarAdvancedOpen && <Link href="/guitar-advanced">吉他进阶</Link>}
+          </nav>
+        </div>
+      </header>
+    </>
   );
 }
 

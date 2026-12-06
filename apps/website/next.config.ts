@@ -13,7 +13,7 @@ const nextConfig: NextConfig = {
   outputFileTracingIncludes: {
     "/previews/ideal/*": ["./assets/marketing/ideal/*"],
   },
-  transpilePackages: ["@liuxianmao/lxm-editor", "@liuxianmao/lxm-editor-react"],
+  transpilePackages: ["@liuxianmao/docs", "@liuxianmao/lxm-editor", "@liuxianmao/lxm-editor-react"],
   turbopack: {
     root: WORKSPACE_ROOT,
   },

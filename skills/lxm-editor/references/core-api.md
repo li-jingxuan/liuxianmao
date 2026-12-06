@@ -1,4 +1,4 @@
-# 六线猫 Core 1.0.0 公开 API
+# 六线猫 Core 1.0.1 公开 API
 
 以下函数均同步执行，从 `@liuxianmao/lxm-editor` 根入口通过 ESM 命名导入。TypeScript 从同一入口 `import type`，完整导出见已安装包的 `dist/public.d.ts`。包还随附 `docs/api-v1.md` 和 `demo/`。
 
@@ -15,7 +15,7 @@ type DocumentLoadResult =
   | { ok: false; errors: string[] };
 ```
 
-`SCORE_DOCUMENT_SCHEMA` 为 `"lxm-tab-score"`，`CURRENT_SCHEMA_VERSION` 为 `8`。这里的 Schema 版本是谱文件版本，npm 包版本是 `1.0.0`。`ILXMDocument` 根字段为 `schema`、`schemaVersion`、`documentRevision`（正整数）和 `score`。
+`SCORE_DOCUMENT_SCHEMA` 为 `"lxm-tab-score"`，`CURRENT_SCHEMA_VERSION` 为 `8`。这里的 Schema 版本是谱文件版本，npm 包版本是 `1.0.1`。`ILXMDocument` 根字段为 `schema`、`schemaVersion`、`documentRevision`（正整数）和 `score`。
 
 - `loadDocument` 接收 JSON 文本，顺序执行解析、版本检查、结构校验和语义校验。各类失败都从 `errors: string[]` 读取。语法错误为 `JSON 格式错误`，识别到旧版或未知版本时会报告当前支持版本，字段和语义错误通常附带路径。需要程序化语义错误码时使用 `validateDocumentSemantics`。
 - `upgradeDocumentToCurrent` 接收 `JSON.parse` 后的对象，支持同一 `schema` 的 Schema 4、5、6、7。由宿主决定何时升级，并处理 `JSON.parse` 的异常。升级校验对应的旧结构，补齐相应字段，把旧拍点中的简谱转换至独立简谱声部，再通过当前加载器验收。当前、未知版本或旧结构无效时返回 `ok: false`。例如 Schema 7 的拍点可带 `numberedNotation`，Schema 8 在小节中使用 `numberedVoice`，轨道还要求 `numberedMarks`。只改版本数字无法完成迁移。
