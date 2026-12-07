@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
-import { DocsOverview } from "../../components/docs/DocsOverview";
-import { docsGroups } from "../../lib/docs/catalog";
+import { DocsOverview } from "../../components/docs/docs-overview";
 import { siteUrls } from "../../lib/site-seo";
 
 export const metadata: Metadata = {
@@ -11,5 +10,5 @@ export const metadata: Metadata = {
 };
 
 export default function DocsPage(): ReactNode {
-  return <DocsOverview groups={docsGroups} />;
+  return <DocsOverview />;
 }

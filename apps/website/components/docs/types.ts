@@ -42,12 +42,28 @@ export interface SearchResult {
   detail: string;
 }
 
-export type SearchIndexState = { status: "loading" | "error" } | { status: "ready"; entries: DocsSearchIndex };
+export interface SearchableDocument {
+  result: SearchResult;
+  titleText: string;
+  metadataText: string;
+  introText: string;
+  sections: Array<{
+    result: SearchResult;
+    headingText: string;
+    bodyText: string;
+  }>;
+}
+
+export type SearchCorpus = readonly SearchableDocument[];
+
+export type SearchIndexState =
+  | { status: "loading" }
+  | { status: "error" }
+  | { status: "ready"; corpus: SearchCorpus };
 
 export interface DocsSearchDialogProps {
   id: string;
-  index: Promise<DocsSearchIndex>;
-  originPath: string;
+  corpus: Promise<SearchCorpus>;
   onClose: (href: string | null) => void;
 }
 
@@ -57,9 +73,13 @@ export interface DocsSearchContext {
   failed: boolean;
 }
 
-export interface SearchSession {
-  Dialog: typeof import("./DocsSearchDialog").DocsSearchDialog;
-  index: Promise<DocsSearchIndex>;
+export interface SearchRequest {
   origin: HTMLElement | null;
   originPath: string;
+}
+
+export interface SearchSession {
+  request: SearchRequest;
+  Dialog: typeof import("./docs-search-dialog").DocsSearchDialog;
+  corpus: Promise<SearchCorpus>;
 }

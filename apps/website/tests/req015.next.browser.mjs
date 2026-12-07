@@ -88,6 +88,8 @@ try {
   assert.equal(await page.getByRole("heading", { level: 1 }).innerText(), "六线猫\n给灵感上弦");
   assert.equal(await page.getByText("六线猫吉他六线谱编辑器", { exact: true }).count(), 1);
   assert.equal(await page.getByText("编辑工作台", { exact: true }).count(), 1);
+  // 评审原图可以直接访问，生产默认首页和下载页仍需展示仓库自有样谱。
+  if (production) await page.getByRole("img", { name: /^六线猫编辑器中的《风吹过山谷》/ }).waitFor();
   const availability = production ? "桌面" : "可以在线使用的";
   await page.getByText(`六线猫是一款${availability}吉他曲谱编辑器，同一份曲谱可写六线谱（TAB）、简谱、歌词和和弦指法，还能试听。`, { exact: true }).waitFor();
   await imagesDecode(page);
@@ -208,6 +210,7 @@ try {
   else assert.equal(new URL(await page.getByRole("link", { name: "在线体验" }).getAttribute("href"), origin).href, `${origin}/editor`);
 
   const gallery = page.getByRole("region", { name: "编辑器画面" });
+  if (production) await gallery.getByRole("img", { name: /^《风吹过山谷》编辑器谱面/ }).waitFor();
   const current = gallery.getByLabel("当前画面");
   await current.waitFor();
   await page.clock.install();
@@ -271,7 +274,9 @@ try {
     assert.equal((await noScript.reload()).status(), 404, `${path} 刷新`);
   }
   assert.equal((await noScript.goto(`${origin}/editor`)).status(), production ? 404 : 200);
-  assert.equal((await noScript.request.get(`${origin}/previews/ideal/editor.png`)).status(), production ? 404 : 200);
+  // 两种发布模式均通过包含部署子路径的 origin 验证静态原图和已移除的旧素材路由。
+  assert.equal((await noScript.request.get(`${origin}/assets/marketing/ideal/editor.png`)).status(), 200);
+  assert.equal((await noScript.request.get(`${origin}/previews/ideal/editor.png`)).status(), 404);
   assert.equal((await noScript.request.get(`${origin}/assets/home/editor-preview.png`)).status(), 404);
   console.log(`REQ-015 ${production ? "production default" : "development preview"} passed · 1440×900 · gallery, motion and route boundaries`);
 } finally {

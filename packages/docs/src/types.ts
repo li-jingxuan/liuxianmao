@@ -1,4 +1,4 @@
-import type { Root } from "hast";
+import type { Components } from "react-markdown";
 
 export interface DocsHeading {
   id: string;
@@ -11,8 +11,13 @@ export interface DocsSection extends Omit<DocsHeading, "depth"> {
 }
 
 export interface ParsedMarkdown {
-  body: Root;
+  source: string;
   headings: DocsHeading[];
   intro: string;
   sections: DocsSection[];
+}
+
+export interface MarkdownContentProps {
+  markdown: ParsedMarkdown;
+  components?: Components;
 }

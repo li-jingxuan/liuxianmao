@@ -2,10 +2,10 @@ import { describe, expect, it, vi } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 import { GUITAR_ADVANCED_DATA as data } from "../../data/guitar-advanced";
 import { GuitarAdvancedStoreProvider } from "../../stores/guitar-advanced-store";
-import { PracticeQuestion } from "../../components/GuitarAdvanced/PracticeQuestion";
-import { FretboardDiagram } from "../../components/GuitarAdvanced/FretboardDiagram";
-import { prepareExerciseMaterials } from "../../components/GuitarAdvanced/score-presentation";
-import { GuitarScoreExample } from "../../components/GuitarAdvanced/GuitarScoreExample";
+import { PracticeQuestion } from "../../components/guitar-advanced/practice-question";
+import { FretboardDiagram } from "../../components/guitar-advanced/fretboard-diagram";
+import { prepareExerciseMaterials } from "../../components/guitar-advanced/score-presentation";
+import { GuitarScoreExample } from "../../components/guitar-advanced/guitar-score-example";
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
 describe("guitar exercise interaction contracts", () => {
   it("renders every teaching score through the shared score scene and SVG layer", () => {

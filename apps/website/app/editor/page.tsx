@@ -1,12 +1,18 @@
 import type { Metadata } from "next";
-import { JsonLd } from "../../components/seo/JsonLd";
-import { schemaContext, siteLanguage, siteUrls, websiteRef } from "../../lib/site-seo";
+import { JsonLd } from "../../components/seo/json-ld";
+import {
+  schemaContext,
+  siteLanguage,
+  siteUrls,
+  websiteRef,
+} from "../../lib/site-seo";
 import { isInternalPreviewOpen } from "../../lib/website-release";
 import { EditorWorkspace } from "./EditorWorkspace";
 
 const editorDetails = {
   name: "六线猫在线吉他六线谱编辑器",
-  description: "在浏览器中编辑吉他六线谱、简谱、歌词和和弦指法，试听曲谱，并导入或导出 .lxm 文件。",
+  description:
+    "在浏览器中编辑吉他六线谱、简谱、歌词和和弦指法，试听曲谱，并导入或导出 .lxm 文件。",
   url: siteUrls.editor,
   inLanguage: siteLanguage,
 };

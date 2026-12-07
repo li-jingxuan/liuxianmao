@@ -5,7 +5,7 @@ import { resolveScoreExample } from "../../lib/guitar-advanced/score-example-ada
 import {
   prepareExerciseMaterials,
   prepareScore,
-} from "../../components/GuitarAdvanced/score-presentation";
+} from "../../components/guitar-advanced/score-presentation";
 describe("guitar v2 content", () => {
   it("publishes the complete JSON catalog with bidirectional references", () => {
     expect(JSON.parse(JSON.stringify(data))).toEqual(data);

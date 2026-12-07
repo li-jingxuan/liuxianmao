@@ -1,0 +1,330 @@
+:is(.overview, .reader, .missing) {
+  scroll-margin-top: calc(var(--mast) + 20px);
+
+  &:focus {
+    outline: none;
+  }
+
+  h1,
+  h2,
+  h3 {
+    line-height: 1.25;
+  }
+  h1 {
+    scroll-margin-top: calc(var(--mast) + 20px);
+  }
+}
+
+.overview {
+  padding-block: 44px 60px;
+}
+
+.hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1.06fr) minmax(0, 1fr);
+  align-items: center;
+  gap: 78px;
+  padding: 32px 46px 30px;
+  border: 1px solid #dae3f7;
+  border-radius: 14px;
+  background: #f0f4ff;
+
+  h1 {
+    font-size: 54px;
+    font-weight: 750;
+    letter-spacing: -0.055em;
+  }
+  p {
+    max-width: 470px;
+    margin: 14px 0 26px;
+    color: var(--muted);
+    font-size: 17px;
+  }
+}
+
+// 提高谱面图的选择器优先级，避免生产构建合并样式时通用 figure reset 覆盖右边距。
+.hero .sample {
+  min-width: 0;
+  margin: 0 18px 0 0;
+
+  img {
+    display: block;
+    width: 100%;
+    height: auto;
+    object-fit: contain;
+    background: var(--paper);
+    border: 1px solid var(--line);
+    border-radius: 7px;
+  }
+
+  figcaption {
+    margin-top: 9px;
+    color: var(--muted);
+    font-size: 13px;
+    text-align: right;
+  }
+}
+
+.catalog {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  margin-top: 38px;
+  border-block: 1px solid var(--line);
+  background: var(--paper);
+
+  section {
+    padding: 25px 36px 20px;
+  }
+  section + section {
+    border-left: 1px solid var(--line);
+  }
+
+  h2 {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    font-size: 24px;
+    letter-spacing: -0.025em;
+    scroll-margin-top: calc(var(--mast) + 20px);
+
+    svg {
+      flex: none;
+      color: var(--blue);
+    }
+  }
+
+  p {
+    margin: 8px 0 13px;
+    color: var(--muted);
+  }
+  li {
+    border-top: 1px solid var(--line);
+  }
+
+  a {
+    display: grid;
+    min-height: 53px;
+    grid-template-columns: 1fr auto;
+    align-items: center;
+    column-gap: 18px;
+    padding: 6px 0;
+    color: var(--blue);
+    font-size: 16px;
+    font-weight: 650;
+  }
+
+  a:hover .entryName {
+    text-decoration: underline;
+    text-underline-offset: 4px;
+  }
+}
+
+.entryName {
+  display: block;
+}
+.entryMeta {
+  display: block;
+  margin-top: 1px;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 400;
+}
+.catalog ul,
+.sidebar ul,
+.toc ul {
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.reader {
+  // 正文列的最小宽度必须为零，代码和表格溢出时只滚动各自的容器。
+  display: grid;
+  grid-template-columns: 228px minmax(0, 1fr) 184px;
+  align-items: start;
+  gap: clamp(48px, 4.2vw, 68px);
+}
+
+.sidebar,
+.toc {
+  position: sticky;
+  top: var(--mast);
+  max-height: calc(100dvh - var(--mast));
+  overflow: auto;
+}
+
+.sidebar {
+  padding: 35px 20px 35px 0;
+}
+.sidebarSearch {
+  margin: 19px 0 28px;
+}
+.sidebarHome {
+  color: var(--ink);
+  font-size: 19px;
+  font-weight: 700;
+}
+.sidebarHome:hover {
+  color: var(--blue);
+}
+
+.sidebarGroup {
+  & + & {
+    margin-top: 23px;
+  }
+  h2 {
+    margin: 0 0 6px 10px;
+    font-size: 14px;
+  }
+
+  a {
+    display: block;
+    min-height: 38px;
+    margin-top: 3px;
+    padding: 7px 9px;
+    border-left: 2px solid transparent;
+    border-radius: 3px 5px 5px 3px;
+    font-size: 14px;
+    color: var(--muted);
+  }
+
+  a:is(:hover, [aria-current]) {
+    color: var(--blue);
+    background: var(--tint);
+  }
+  [aria-current] {
+    border-left-color: var(--blue);
+    font-weight: 650;
+  }
+}
+
+.article {
+  min-width: 0;
+  max-width: 760px;
+  padding-block: 37px 83px;
+}
+
+.breadcrumbs {
+  ol {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 9px;
+    list-style: none;
+    margin: 0 0 17px;
+    padding: 0;
+    font-size: 14px;
+    color: var(--muted);
+  }
+
+  li {
+    display: inline-flex;
+    align-items: center;
+    gap: 9px;
+  }
+  a:hover {
+    color: var(--blue);
+    text-decoration: underline;
+  }
+}
+
+.article h1,
+.missing h1 {
+  font-size: 30px;
+  font-weight: 600;
+  letter-spacing: -0.045em;
+  margin: 15px 0;
+}
+.package {
+  display: inline-block;
+  margin-top: 9px;
+  color: var(--blue);
+  font: 14px/1.7 var(--mono);
+}
+
+.toc {
+  margin-top: 38px;
+  padding: 8px 0 18px 17px;
+  border-left: 1px solid var(--line);
+
+  h2 {
+    margin-bottom: 9px;
+    font-size: 14px;
+  }
+  a {
+    display: block;
+    padding: 5px 0;
+    font-size: 14px;
+    color: var(--muted);
+  }
+  a:is(:hover, [aria-current]) {
+    color: var(--blue);
+  }
+  [aria-current] {
+    text-decoration: underline;
+    text-underline-offset: 4px;
+    font-weight: 650;
+  }
+}
+
+// 目录位于独立滚动容器，焦点描边收在条目内，避免边缘被裁切。
+.reader :is(.sidebar, .toc) a:focus-visible {
+  outline-offset: -3px;
+}
+
+.docNeighbors {
+  display: flex;
+  justify-content: space-between;
+  gap: 24px;
+  margin-top: 36px;
+  padding-top: 18px;
+  border-top: 1px solid var(--line);
+
+  a {
+    color: var(--blue);
+  }
+  a:hover {
+    text-decoration: underline;
+  }
+  span {
+    display: block;
+    color: var(--muted);
+    font-size: 13px;
+  }
+}
+
+.nextDoc {
+  margin-left: auto;
+  text-align: right;
+}
+.missing {
+  padding-block: 100px 120px;
+}
+.missing p {
+  margin: 16px 0 25px;
+  color: var(--muted);
+}
+
+.recovery {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+
+  > a {
+    border-radius: 7px;
+    padding: 8px 16px;
+    color: #fff;
+    background: var(--blue);
+  }
+  > a:hover {
+    background: #193bb5;
+  }
+
+  // 恢复页把搜索作为并列操作，按钮按文字定宽。阅读侧栏保留快捷键提示。
+  > [data-docs-search-trigger] {
+    width: auto;
+  }
+  > [data-docs-search-trigger] kbd {
+    display: none;
+  }
+}

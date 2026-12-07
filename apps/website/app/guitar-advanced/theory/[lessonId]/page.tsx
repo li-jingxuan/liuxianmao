@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation";
-import { TheoryLessonView } from "../../../../components/GuitarAdvanced/TheoryLessonView";
+import { TheoryLessonView } from "../../../../components/guitar-advanced/theory-lesson-view";
 import { GUITAR_ADVANCED_DATA } from "../../../../data/guitar-advanced";
 import { findLesson } from "../../../../lib/guitar-advanced/catalog";
 

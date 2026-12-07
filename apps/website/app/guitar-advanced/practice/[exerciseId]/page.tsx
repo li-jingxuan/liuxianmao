@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation";
-import { PracticeQuestion } from "../../../../components/GuitarAdvanced/PracticeQuestion";
+import { PracticeQuestion } from "../../../../components/guitar-advanced/practice-question";
 import { GUITAR_ADVANCED_DATA } from "../../../../data/guitar-advanced";
 import { findExercise } from "../../../../lib/guitar-advanced/catalog";
 

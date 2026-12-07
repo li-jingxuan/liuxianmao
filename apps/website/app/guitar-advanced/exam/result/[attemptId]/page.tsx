@@ -1,5 +1,8 @@
-import { ExamResultPage } from "../../../../../components/GuitarAdvanced/ExamResultPage";
-import { GUITAR_ADVANCED_DATA, GUITAR_ADVANCED_EXAM } from "../../../../../data/guitar-advanced";
+import { ExamResultPage } from "../../../../../components/guitar-advanced/exam-result-page";
+import {
+  GUITAR_ADVANCED_DATA,
+  GUITAR_ADVANCED_EXAM,
+} from "../../../../../data/guitar-advanced";
 
 export default async function ExamResultRoute({
   params,

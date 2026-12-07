@@ -17,15 +17,15 @@
 python3 -m http.server 8765 --bind 127.0.0.1 --directory 'docs/v1/features/[v1.1]REQ-022-文档库/prototype'
 ```
 
-| 场景 | 建议产品地址 | 评审重点 |
-| --- | --- | --- |
-| 文档首页 | `/docs` | 从主站导航进入文档库，按使用帮助或 API 文档找到对应入口。 |
-| 使用帮助 | `/docs/help/getting-started`、`/docs/help/score-files` | 从第一次写谱读到保存、导入和导出，按编辑器里的菜单名称找到操作。 |
-| API 文档 | `/docs/api/core`、`/docs/api/react` | 在 Core 与 React 两条路径间切换，查阅安装条件、接入示例和公共接口。 |
-| 文档章节 | `/docs/api/core#load-document` | 从本页目录或直达链接定位章节，刷新后保留章节位置。 |
-| 文档找不到 | `/docs/api/missing`（示例） | 说明该文档无法找到，提供返回文档首页和重新查找的途径。 |
+| 场景       | 建议产品地址                                           | 评审重点                                                            |
+| ---------- | ------------------------------------------------------ | ------------------------------------------------------------------- |
+| 文档首页   | `/docs`                                                | 从主站导航进入文档库，按使用帮助或 API 文档找到对应入口。           |
+| 使用帮助   | `/docs/help/getting-started`、`/docs/help/score-files` | 从第一次写谱读到保存、导入和导出，按编辑器里的菜单名称找到操作。    |
+| API 文档   | `/docs/api/core`、`/docs/api/react`                    | 在 Core 与 React 两条路径间切换，查阅安装条件、接入示例和公共接口。 |
+| 文档章节   | `/docs/api/core#load-document`                         | 从本页目录或直达链接定位章节，刷新后保留章节位置。                  |
+| 文档找不到 | `/docs/api/missing`（示例）                            | 说明该文档无法找到，提供返回文档首页和重新查找的途径。              |
 
-文档首页把两个阅读入口放在首屏。文章使用三栏布局，左侧按类别切换文章，中间为正文，右侧显示本页目录。标题、正文和代码都左对齐。顶部沿用首页品牌、导航形态和 76px 高度，使用首页的 Helvetica Neue／苹方字体栈。颜色沿用墨蓝 `#18263f`、辅助文字 `#556174`、品牌蓝 `#244edb`、边界线 `#d6deeb`、页面底 `#fbfcff` 和白色 `#fff`。[首页导航](../../../../apps/website/components/marketing/SiteChrome.tsx) · [首页视觉基线](../../../../apps/website/components/marketing/site.module.scss)
+文档首页把两个阅读入口放在首屏。文章使用三栏布局，左侧按类别切换文章，中间为正文，右侧显示本页目录。标题、正文和代码都左对齐。顶部沿用首页品牌、导航形态和 76px 高度，使用首页的 Helvetica Neue／苹方字体栈。颜色沿用墨蓝 `#18263f`、辅助文字 `#556174`、品牌蓝 `#244edb`、边界线 `#d6deeb`、页面底 `#fbfcff` 和白色 `#fff`。[首页导航](../../../../apps/website/components/marketing/site-chrome.tsx) · [首页视觉基线](../../../../apps/website/components/marketing/site.module.scss)
 
 键盘可跳过导航直达正文。当前文章、当前章节和键盘焦点分别给出可辨识的状态。章节定位留出顶栏空间。代码块复制成功给出反馈，长代码和宽表格在各自区域内横向滚动。
 
@@ -49,9 +49,9 @@ python3 -m http.server 8765 --bind 127.0.0.1 --directory 'docs/v1/features/[v1.1
 
 ## 实现与验收记录
 
-网站沿用原型的两个分类和四篇 Markdown 样文，包含全库搜索。主导航可进入 `/docs`，首页的 Core 和 React 指南指向站内对应文章。文档页复用站点公共页脚，因此会显示备案号。文章正文留待用户审阅，样文位于 [`apps/website/content/docs`](../../../../apps/website/content/docs)。
+网站沿用原型的两个分类和四篇 Markdown 样文，包含全库搜索。主导航可进入 `/docs`，首页的 Core 和 React 指南指向站内对应文章。文档页复用站点公共页脚，因此会显示备案号。文章正文留待用户审阅，样文位于 [`apps/website/data/docs`](../../../../apps/website/data/docs)。
 
-[`packages/docs`](../../../../packages/docs) 负责用 remark 解析 Markdown 和 GFM，由同一份解析结果生成正文、章节目录和搜索索引。对外链接使用 `## 章节名 {#section-id}` 固定锚点，未指定 ID 时根据标题生成。网站负责产品路由、阅读布局和交互。文章和搜索索引在网站构建时生成，索引在首次打开搜索时加载。
+[`packages/docs`](../../../../packages/docs) 使用 `react-markdown` 渲染正文，通过 `remark-gfm` 支持表格和脚注。目录和搜索索引用 remark 从同一份 Markdown 源文提取，正文渲染时复用索引中的章节 ID。对外链接使用 `## 章节名 {#section-id}` 固定锚点，未指定 ID 时根据标题生成。网站负责产品路由、阅读布局和交互。文章和搜索索引在网站构建时生成，索引在首次打开搜索时加载。
 
 实现后在 1440 × 900 做了三轮浏览器验收。
 
