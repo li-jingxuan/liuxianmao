@@ -14,8 +14,45 @@ services:
       LXM_WEBSITE_WEB_EDITOR: "1"
       LXM_WEBSITE_GUITAR_ADVANCED: "1"
     healthcheck:
-      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/', {method: 'HEAD', redirect: 'error'}).then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:3000/', {method: 'HEAD', redirect: 'error'}).then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))",
+        ]
       interval: 10s
       timeout: 5s
       retries: 3
       start_period: 20s
+  server:
+    # 独立验收，部署服务器基础框架时才启用此服务。
+    profiles: [server]
+    image: liuxianmao-server:${IMAGE_TAG:-local}
+    build:
+      context: ../..
+      dockerfile: deploy/aliyun-v2/server.Dockerfile
+    restart: unless-stopped
+    stop_grace_period: 20s
+    ports:
+      - "127.0.0.1:3100:3100"
+    environment:
+      DATA_DIR: /var/lib/liuxianmao
+    volumes:
+      # 由部署人员预建并授权给镜像中的 node 用户，缺失时直接报错。
+      - type: bind
+        source: /var/lib/liuxianmao
+        target: /var/lib/liuxianmao
+        bind:
+          create_host_path: false
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:3100/readyz').then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 3

@@ -3,6 +3,7 @@
 **/.turbo
 **/dist
 **/*.tsbuildinfo
+apps/server/.data
 **/.env
 **/.env.*
 .git

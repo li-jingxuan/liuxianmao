@@ -43,10 +43,28 @@ steps:
       VITEST_MAX_WORKERS: "1"
     commands:
       - npm install --global pnpm@9.15.9
-      - pnpm install --frozen-lockfile
+      - pnpm --filter . --filter @liuxianmao/website... install --frozen-lockfile
       - pnpm exec turbo run lint type-check test --filter=@liuxianmao/website... --concurrency=1
       - pnpm --filter @liuxianmao/website build
       - test -f apps/website/.next/standalone/apps/website/server.js
+
+  - name: server-checks
+    image: docker.m.daocloud.io/library/node:24-bookworm-slim
+    when:
+      - event: manual
+        evaluate: 'RELEASE_ACTION != "rollback"'
+    commands:
+      - apt-get update && apt-get install -y --no-install-recommends python3 make g++
+      - npm install --global pnpm@9.15.9
+      - |
+        # 网站检查使用 Node 22 Alpine。把服务带到单独目录，隔离 pnpm 链接和原生依赖。
+        server_workspace="$(mktemp -d)"
+        cp package.json pnpm-lock.yaml pnpm-workspace.yaml .npmrc "$server_workspace/"
+        tar -c --exclude=node_modules --exclude=dist --exclude=.data apps/server | tar -x -C "$server_workspace"
+        cd "$server_workspace"
+        pnpm --filter @liuxianmao/server install --frozen-lockfile
+        pnpm --filter @liuxianmao/server type-check
+        pnpm --filter @liuxianmao/server test
 
   - name: release-to-nas
     image: quay.io/woodpeckerci/plugin-git:2.11.0
