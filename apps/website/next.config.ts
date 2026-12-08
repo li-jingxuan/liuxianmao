@@ -9,11 +9,7 @@ const nextConfig: NextConfig = {
   basePath: process.env.NEXT_PUBLIC_BASE_PATH ?? "",
   output: "standalone",
   outputFileTracingRoot: WORKSPACE_ROOT,
-  transpilePackages: [
-    "@liuxianmao/docs",
-    "@liuxianmao/lxm-editor",
-    "@liuxianmao/lxm-editor-react",
-  ],
+  transpilePackages: ["@liuxianmao/lxm-editor", "@liuxianmao/lxm-editor-react"],
   turbopack: {
     root: WORKSPACE_ROOT,
   },

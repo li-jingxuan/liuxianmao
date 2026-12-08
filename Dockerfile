@@ -6,7 +6,6 @@ ARG NPM_CONFIG_REGISTRY=https://registry.npmjs.org
 RUN npm install --global pnpm@9.15.9
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml .npmrc ./
 COPY apps/website/package.json apps/website/package.json
-COPY packages/docs/package.json packages/docs/package.json
 COPY packages/eslint-config/package.json packages/eslint-config/package.json
 COPY packages/lxm-editor/package.json packages/lxm-editor/package.json
 COPY packages/lxm-editor-react/package.json packages/lxm-editor-react/package.json

@@ -4,7 +4,6 @@ import { ChevronRight } from "lucide-react";
 import Link from "next/link";
 import site from "../marketing/site.module.scss";
 import styles from "./docs-layout.module.scss";
-import prose from "./docs-prose.module.scss";
 import { DocsSearch } from "./docs-search";
 import { DocsToc } from "./docs-toc";
 
@@ -70,11 +69,13 @@ export function DocsReader({
             )}
           </ol>
         </nav>
-        <h1 tabIndex={-1}>{entry.title}</h1>
+        <h1 className={styles.articleTitle} tabIndex={-1}>
+          {entry.title}
+        </h1>
         {entry.group === "api" && (
           <code className={styles.package}>{entry.summary}</code>
         )}
-        <div className={prose.prose}>{children}</div>
+        {children}
         {(previous || next) && (
           <nav className={styles.docNeighbors} aria-label="前后文档">
             {previous && (

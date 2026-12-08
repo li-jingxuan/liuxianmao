@@ -1,7 +1,7 @@
 "use client";
 
 import type { MouseEvent } from "react";
-import type { DocsHeading } from "./types";
+import type { DocsHeading } from "../../lib/docs/markdown";
 import { useEffect, useRef, useState } from "react";
 import styles from "./docs-layout.module.scss";
 

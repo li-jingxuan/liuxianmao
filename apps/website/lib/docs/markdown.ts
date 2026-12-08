@@ -1,14 +1,41 @@
-import type { ParsedMarkdown } from "./types";
+import type { Heading, Root, RootContent } from "mdast";
 import GithubSlugger, { slug } from "github-slugger";
 import { toString } from "mdast-util-to-string";
 import remarkGfm from "remark-gfm";
 import remarkParse from "remark-parse";
 import { unified } from "unified";
-import { isSectionHeading, takeExplicitId } from "./headings";
 
-export type { DocsHeading, DocsSection } from "./types";
+export interface DocsHeading {
+  id: string;
+  title: string;
+  depth: 2 | 3;
+}
 
+export interface ParsedMarkdown {
+  source: string;
+  headings: DocsHeading[];
+  intro: string;
+  sections: Array<{ id: string; title: string; text: string }>;
+}
+
+const explicitHeadingId = /\s+\{#([a-z][a-z\d-]*)\}$/;
 const markdown = unified().use(remarkParse).use(remarkGfm).freeze();
+
+function isSectionHeading(
+  node: RootContent,
+): node is Heading & { depth: 2 | 3 } {
+  return node.type === "heading" && (node.depth === 2 || node.depth === 3);
+}
+
+// 只识别标题末尾普通文本中的锚点。行内代码里的 {#id} 应按原文显示。
+function takeExplicitId(heading: Heading): string | undefined {
+  const tail = heading.children.at(-1);
+  if (tail?.type !== "text") return;
+  const anchor = tail.value.match(explicitHeadingId);
+  if (!anchor) return;
+  tail.value = tail.value.slice(0, -anchor[0].length);
+  return anchor[1];
+}
 
 export function parseMarkdown(source: string): ParsedMarkdown {
   const tree = markdown.parse(source);
@@ -51,4 +78,20 @@ export function parseMarkdown(source: string): ParsedMarkdown {
   }
 
   return { source, headings, intro: intro.join("\n"), sections };
+}
+
+export function remarkSectionIds(headings: readonly DocsHeading[]) {
+  return (tree: Root) => {
+    // 使用索引分配的 ID，保证目录和搜索都指向同一标题。引用块和脚注内的标题不占用索引。
+    // tabindex 允许目录和搜索将键盘焦点移至章节，同时不会在正常 Tab 导航中增加停靠点。
+    let index = 0;
+    for (const node of tree.children) {
+      if (!isSectionHeading(node)) continue;
+      takeExplicitId(node);
+      node.data = {
+        ...node.data,
+        hProperties: { id: headings[index++].id, tabIndex: -1 },
+      };
+    }
+  };
 }

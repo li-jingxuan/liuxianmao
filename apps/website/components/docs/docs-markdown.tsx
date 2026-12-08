@@ -1,83 +1,70 @@
-import type { MarkdownContentProps } from "@liuxianmao/docs/render";
+import type { Root } from "hast";
 import type { ReactElement } from "react";
-import { MarkdownContent } from "@liuxianmao/docs/render";
-import Image from "next/image";
-import Link from "next/link";
-import { isValidElement } from "react";
+import type { ParsedMarkdown } from "../../lib/docs/markdown";
+import ReactMarkdown, { defaultUrlTransform } from "react-markdown";
+import remarkGfm from "remark-gfm";
+import { remarkSectionIds } from "../../lib/docs/markdown";
 import { sitePath } from "../../lib/site-path";
-import { DocsCopyButton } from "./docs-copy-button";
-import { codeLanguages, editorPreview } from "./constants";
+import { DocsCodeBlock } from "./docs-code-block";
 
-type CodeProps = { className?: string; children?: string };
+function rehypeImageCaptions() {
+  return (tree: Root) => {
+    for (const [index, paragraph] of tree.children.entries()) {
+      if (paragraph.type !== "element" || paragraph.tagName !== "p") continue;
+      if (paragraph.children.length !== 1) continue;
 
-const components: NonNullable<MarkdownContentProps["components"]> = {
-  a: ({ node: _node, href, children, ...props }) =>
-    href?.startsWith("/") && !href.startsWith("//") ? (
-      <Link href={href} {...props}>
-        {children}
-      </Link>
-    ) : (
-      <a href={href} {...props}>
-        {children}
-      </a>
-    ),
-  img: ({ src: imageSource, alt, title }) => {
-    // Markdown 图片地址来自已清理的 URL，React 的 img 类型还允许非文本资源。
-    const src = typeof imageSource === "string" ? imageSource : undefined;
-    if (src === editorPreview.src) {
-      return (
-        <Image
-          src={sitePath(src)}
-          alt={alt ?? ""}
-          title={title}
-          width={editorPreview.width}
-          height={editorPreview.height}
-          unoptimized
-        />
-      );
+      const [image] = paragraph.children;
+      if (image.type !== "element" || image.tagName !== "img") continue;
+      const caption = image.properties.title;
+      if (typeof caption !== "string" || !caption) continue;
+
+      // 独立图片用 Markdown 图片的 title 生成可见题注，保留原有 alt；行内图片仍使用 title 属性。
+      delete image.properties.title;
+      tree.children[index] = {
+        type: "element",
+        tagName: "figure",
+        properties: {},
+        children: [
+          image,
+          {
+            type: "element",
+            tagName: "figcaption",
+            properties: {},
+            children: [{ type: "text", value: caption }],
+          },
+        ],
+      };
     }
-    const url =
-      src?.startsWith("/") && !src.startsWith("//") ? sitePath(src) : src;
-    // 用户在 Markdown 中可以放其它站内或外部图片，只有已有尺寸的素材使用 next/image。
-    // eslint-disable-next-line @next/next/no-img-element
-    return <img src={url} alt={alt ?? ""} title={title} loading="lazy" />;
-  },
-  pre: ({ children }) => {
-    if (!isValidElement<CodeProps>(children) || children.type !== "code")
-      return <pre>{children}</pre>;
-    // Markdown 转换为围栏代码块时会附加一个换行。显示和复制使用相同文本，保留原有空行。
-    const content = (children.props.children ?? "").replace(/\n$/, "");
-    const language = (children.props.className ?? "").replace(/^language-/, "");
-    return (
-      <div className="code-block">
-        <div className="code-head">
-          <span>{codeLanguages[language] ?? (language || "代码")}</span>
-          <DocsCopyButton text={content} />
-        </div>
-        <pre tabIndex={0}>
-          <code className={language ? `language-${language}` : undefined}>
-            {content}
-          </code>
-        </pre>
-      </div>
-    );
-  },
-  table: ({ node: _node, ...props }) => (
-    <div
-      className="table-scroll"
-      tabIndex={0}
-      role="region"
-      aria-label="文档表格"
-    >
-      <table {...props} />
-    </div>
-  ),
-  th: ({ node: _node, ...props }) => <th scope="col" {...props} />,
-};
+  };
+}
+
+function docsUrl(url: string): string | undefined {
+  // 先让 ReactMarkdown 拦截不安全协议，再给站内根相对链接和资源加部署前缀。
+  // 外部链接、相对地址和章节片段保留原样；被拦截的 URL 不生成空的目标属性。
+  const safeUrl = defaultUrlTransform(url);
+  if (url && !safeUrl) return undefined;
+  return safeUrl.startsWith("/") && !safeUrl.startsWith("//")
+    ? sitePath(safeUrl)
+    : safeUrl;
+}
 
 export function DocsMarkdown({
   markdown,
-}: Pick<MarkdownContentProps, "markdown">): ReactElement {
-  // 网站的链接、图片与代码块覆盖规则由服务端传入正文组件；复制按钮单独在客户端交互。
-  return <MarkdownContent markdown={markdown} components={components} />;
+}: {
+  markdown: ParsedMarkdown;
+}): ReactElement {
+  // 正文由 ReactMarkdown 输出标准 HTML。关闭原始 HTML，正文作者只能通过 Markdown 生成元素。
+  return (
+    <ReactMarkdown
+      components={{
+        pre: ({ children }) => <DocsCodeBlock>{children}</DocsCodeBlock>,
+      }}
+      remarkPlugins={[remarkGfm, [remarkSectionIds, markdown.headings]]}
+      rehypePlugins={[rehypeImageCaptions]}
+      urlTransform={docsUrl}
+      skipHtml
+    >
+      {markdown.source}
+    </ReactMarkdown>
+  );
 }

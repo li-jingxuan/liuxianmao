@@ -1,7 +1,5 @@
-import type { DocsHeading } from "@liuxianmao/docs/markdown";
 import type { ReactNode } from "react";
-
-export type { DocsHeading } from "@liuxianmao/docs/markdown";
+import type { DocsHeading } from "../../lib/docs/markdown";
 
 export interface DocsEntry {
   slug: string;
@@ -24,8 +22,6 @@ export interface DocsReaderProps {
   headings: readonly DocsHeading[];
   children: ReactNode;
 }
-
-export type CopyStatus = "ready" | "copied" | "selected" | "failed";
 
 export type DocsSearchIndex = Array<{
   href: string;

@@ -32,9 +32,14 @@
   overflow: visible;
 }
 
+:global(html):has(.docsSite) {
+  // 片段定位和搜索滚动共用页面滚动区，在锚点前留出粘性顶栏的高度。
+  --mast: 77px;
+  scroll-padding-top: calc(var(--mast) + 20px);
+}
+
 .docsSite {
   // 文档交给页面滚动，使章节片段链接、粘性导航和浏览器历史都使用同一滚动位置。
-  --mast: 77px;
   --canvas: #fbfcff;
   --paper: #fff;
   --tint: #edf2ff;
