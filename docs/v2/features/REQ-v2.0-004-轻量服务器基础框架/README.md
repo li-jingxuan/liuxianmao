@@ -6,13 +6,46 @@
 
 根工作区已包含 `apps/*`，包管理器为 `pnpm@9.15.9`，构建与检查由 Turbo 调度。拟新增独立包 `apps/server`（`@liuxianmao/server`），声明 Node `24.x`，使用 TypeScript 严格检查，按 Node ESM 编译到 `dist/`。运行时依赖由该包声明，根锁文件记录实际版本。 [根包配置](../../../../package.json) · [工作区配置](../../../../pnpm-workspace.yaml)
 
-| 包内位置                          | 职责                                                                                                        |
-| --------------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| `src/main.ts`                     | 读取配置、打开数据目录与连接、应用迁移、装配功能并监听。持有 HTTP server 和关闭流程。                       |
-| `src/app.ts`、`src/http/`         | `createApp` 接受配置、数据库、私有目录和功能路由，组装 Koa、中间件及探针。测试可直接调用 `app.callback()`。 |
-| `src/config.ts`                   | 一次解析并校验环境变量，输出类型化配置给其他模块。                                                          |
-| `src/db/`、`drizzle/`             | 连接、Drizzle schema 汇集入口、迁移执行器和随发布物分发的版本化 SQL 与元数据。                              |
-| `src/features/score-recognition/` | 001 实施时注册路由和业务表，持有识谱逻辑、文件生命周期及下载校验。                                          |
+### 目录结构与职责
+
+以下为 `apps/server/` 的拟建结构。004 负责服务启动、HTTP 公共行为和数据库基础设施。`features/score-recognition/` 随 001 实施时加入。
+
+```text
+apps/server/
+├── package.json              # 声明服务依赖、Node 版本及开发、测试、构建和启动脚本
+├── tsconfig.json             # 配置服务端类型检查及 src/ 到 dist/ 的编译
+├── drizzle.config.ts         # 为开发期生成迁移指定 schema 入口和输出目录
+├── drizzle/                  # 版本化 SQL 与迁移元数据，随源码提交、随服务发布
+├── src/
+│   ├── main.ts               # 进程入口，准备私有目录、打开数据库、执行迁移、监听端口及停机
+│   ├── config.ts             # 启动时解析环境变量，校验端口并确定 DATA_DIR 的绝对路径
+│   ├── app.ts                # createApp 接收配置、数据库、私有目录和功能路由，组装 Koa 应用
+│   ├── http/
+│   │   ├── request-log.ts    # 分配请求 ID，在响应完成或连接中断时记录一条访问日志
+│   │   ├── errors.ts         # 将异常映射为公开错误响应，统一处理错误日志脱敏
+│   │   └── probes.ts         # 实现 /healthz 和 /readyz，读取数据库与接流状态
+│   ├── db/
+│   │   ├── connection.ts     # 打开、配置和关闭进程持有的 SQLite 连接
+│   │   ├── schema.ts         # 汇集各功能模块的表定义，作为生成迁移的统一入口
+│   │   └── migrate.ts        # 检查数据库版本并在监听端口前应用待执行的迁移
+│   └── features/
+│       └── score-recognition/  # 001 定义产物表、上传与下载路由，负责识谱、校验和文件回收
+├── test/                     # 覆盖请求与错误响应、真实临时库迁移、进程启动及停机
+└── dist/                     # 构建产物，生产启动入口为 dist/main.js
+```
+
+`main.ts` 持有 HTTP 服务和数据库连接，停机时先排空请求再关闭数据库。`app.ts` 只装配应用，HTTP 测试可直接使用 `app.callback()`。接入 001 时，在装配处挂载识谱路由，在 `db/schema.ts` 导出产物表定义；模型调用、下载权限和过期清理均由识谱模块负责。
+
+**运行时数据**位于 `DATA_DIR`。开发默认使用 `apps/server/.data/`，生产使用持久卷 `/var/lib/liuxianmao/`。这些文件由服务运行时创建，不进入 Git。
+
+```text
+DATA_DIR/
+├── server.sqlite             # 服务数据库，SQLite 在同目录按需创建 -wal 和 -shm 文件
+└── private/                  # 004 启动时创建并检查读写权限
+    └── score-recognition/    # 001 管理其下文件的创建、访问和清理
+        ├── tmp/              # 当前请求的原图与中间文件，请求结束时清理
+        └── artifacts/        # 通过校验的 .lxm，由下载路由鉴权取件，到期回收
+```
 
 ### 配置与本地启动
 
