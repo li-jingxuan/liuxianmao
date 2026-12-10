@@ -1,0 +1,511 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>快速上手 · 六线猫教程预览</title>
+    <link rel="icon" href="./images/liuxianmao-64.png" />
+    <link rel="stylesheet" href="./preview.css" />
+    <script src="./preview.js" defer></script>
+  </head>
+  <body>
+    <a class="skip" href="#reading">跳到正文</a>
+    <header class="masthead">
+      <div class="masthead-inner">
+        <div class="brand">
+          <img src="./images/liuxianmao-64.png" width="34" height="34" alt="" />
+          <strong>六线猫</strong>
+          <span class="preview-label">快速上手 · 教程预览</span>
+        </div>
+        <a
+          class="open-editor"
+          href="http://localhost:3000/editor"
+          target="_blank"
+          rel="noopener"
+          >打开编辑器<span class="visually-hidden">（新标签页）</span></a
+        >
+      </div>
+    </header>
+    <div class="reading-layout">
+      <aside class="directory">
+        <nav aria-labelledby="contents-label">
+          <h2 id="contents-label">快速上手</h2>
+          <p>从新建曲谱到写完《理想》的一拍。</p>
+          <ol class="chapter-list">
+            <li><a href="#new-score">认识编辑器</a></li>
+            <li><a href="#workspace-tools">使用工具栏和侧边栏</a></li>
+            <li><a href="#write-tab">编辑六线谱</a></li>
+            <li><a href="#note-duration">设置音符时值与休止符</a></li>
+            <li><a href="#rhythm-patterns">应用节奏型</a></li>
+            <li><a href="#playing-techniques">添加演奏技巧</a></li>
+            <li><a href="#chords-melody-lyrics">添加和弦、简谱与歌词</a></li>
+            <li><a href="#play-score">试听与使用节拍器</a></li>
+            <li><a href="#score-files">保存、导入与导出曲谱</a></li>
+            <li>
+              <a href="#ideal-example">综合示例：写出《理想》第一小节的末拍</a>
+            </li>
+          </ol>
+        </nav>
+      </aside>
+
+      <main id="reading" tabindex="-1">
+        <article id="new-score">
+          <h1 tabindex="-1">认识编辑器</h1>
+          <p class="editor-motto">给灵感上弦</p>
+          <p class="intro">
+            六线猫是一款吉他曲谱编辑器。记一段弹唱时，你可以把怎么弹写在六线谱上，把和弦放在换和弦的那一拍，再把歌词写到对应的旋律音下面。写完一小段，点「试听」再按播放，就能听听刚记下的吉他声。
+          </p>
+          <figure class="capture editor-overview">
+            <img
+              src="./images/ideal-overview.png"
+              alt="编辑器中打开的示例曲《理想》，谱页中央排着六线谱，和弦指法图标在对应的小节上方。"
+            />
+            <figcaption>第一次打开编辑器，可以先看示例曲《理想》。</figcaption>
+          </figure>
+
+          <h2>读懂弹唱谱上的一拍</h2>
+          <p>
+            看下面这张练习谱。沿着蓝框从上往下看，第一拍要做的事都排在一起。
+          </p>
+          <div class="score-reading">
+            <figure class="capture">
+              <img
+                src="./images/lyrics.png"
+                alt="练习谱第一拍从上到下是 G 和弦指法、第 1 弦上的 0、简谱 3 和歌词「啦」。"
+              />
+              <figcaption>从 G 和弦往下读到「啦」。</figcaption>
+            </figure>
+            <dl>
+              <dt>和弦看上方</dt>
+              <dd>
+                G 是和弦名，下面的小方格是指法图。黑点告诉你左手要按在哪里。
+              </dd>
+              <dt>弹哪根弦看六线谱</dt>
+              <dd>
+                六条横线从上到下是第 1 到第 6 弦。蓝框里的 0
+                在最上面，表示拨响第 1 弦空弦，左手不用按这根弦。
+              </dd>
+              <dt>唱什么看下方</dt>
+              <dd>
+                简谱里的 3 唱作 mi。它正下方写着「啦」，这一拍就用 mi
+                的音高唱「啦」。
+              </dd>
+            </dl>
+          </div>
+
+          <h2>在编辑器里找到这一拍</h2>
+          <p>
+            回到《理想》，点中央谱面上的一个数字。蓝框会停在你点的弦格上。往右看，「选区」会告诉你现在是第几小节、第几拍。想给这个音换个时值，就到上方工具栏找音符按钮。
+          </p>
+          <figure class="capture">
+            <img
+              src="./images/workspace-guide.png"
+              alt="《理想》的工作区标出了工具栏、谱面和右侧选区面板，蓝框停在第一小节第一拍。"
+            />
+            <figcaption>
+              在谱面选音，在右侧核对位置，上方的工具会作用在选中的音上。
+            </figcaption>
+          </figure>
+
+          <h2>建好你的第一张谱</h2>
+          <ol>
+            <li>点左上角「文件」，选「新建曲谱」。</li>
+            <li>
+              曲名填「第一张练习谱」。编谱作者可以留空，调性、拍号和调弦先用默认值。
+            </li>
+            <li>
+              点「创建曲谱」。你会看到四个空小节。这张谱是 4/4
+              拍，每个小节可以数「一、二、三、四」。
+            </li>
+          </ol>
+          <figure class="capture editor-form">
+            <img
+              src="./images/new-score-form.png"
+              alt="新建曲谱窗口已填入曲名「第一张练习谱」，拍号为 4/4，调弦为标准调弦。"
+            />
+            <figcaption>这次只要填好曲名，就可以创建曲谱。</figcaption>
+          </figure>
+          <p>
+            在第一小节里，点拍号右边最上面那条线的第一个弦格。对照下图，把蓝框停在第
+            1 弦上。接下来的练习就从这里开始。
+          </p>
+          <figure class="capture editor-first-beat">
+            <img
+              src="./images/first-string.png"
+              alt="空谱第一小节的局部，蓝框位于 4/4 拍号右侧、最上面一条线的第一拍。"
+            />
+            <figcaption>第一小节、第一拍、第 1 弦。</figcaption>
+          </figure>
+        </article>
+
+        <article id="workspace-tools">
+          <h1 tabindex="-1">使用工具栏和侧边栏</h1>
+          <p class="intro">
+            改谱时，先在中央选一个位置，再用上方的工具或右侧的面板修改。这里用第一拍练习。
+          </p>
+          <h2>看看蓝框选中了哪里</h2>
+          <ol>
+            <li>
+              点第一小节第一拍最上面的弦格。右侧「选区」会显示第 1 小节、第 1
+              拍。「音符」里可以查看这一拍的时值。
+            </li>
+            <li>
+              在同一拍改点下面一条线。蓝框会移到第 2 弦，右侧仍显示第 1
+              拍。再点回第 1 弦。
+            </li>
+            <li>
+              把鼠标停在工具栏的音符图标上，就能看到「设置为四分音符」等提示。下一篇会往这个位置写第一个音。
+            </li>
+          </ol>
+          <figure class="capture capture-detail">
+            <img
+              src="./images/editor-duration-toolbar.webp"
+              alt="编辑器工具栏中的音符时值按钮，包括四分音符和八分音符。"
+            />
+            <figcaption>认不出音符图标时，把鼠标停在按钮上看名称。</figcaption>
+          </figure>
+          <h2>面板不见了怎么办</h2>
+          <p>
+            点工具栏最右侧的「编辑面板」重新展开右栏。常用按键可以从顶栏「帮助」里的「快捷键」查到。
+          </p>
+        </article>
+
+        <article id="write-tab">
+          <h1 tabindex="-1">编辑六线谱</h1>
+          <p class="intro">
+            六线谱用线告诉你弹哪根弦，用数字告诉你按第几品。先写一个
+            3，再把它改成空弦。
+          </p>
+          <h2>写下第一声</h2>
+          <ol>
+            <li>
+              点第一小节第一拍的第 1 弦，按键盘上的
+              <kbd>3</kbd>。谱面上方那条线会出现数字 3，演奏时弹第 1 弦第 3 品。
+            </li>
+            <li>
+              点中刚才的 3，按 <kbd>0</kbd>。现在弹的还是第 1 弦，左手放开就行。
+            </li>
+          </ol>
+          <figure class="capture capture-tab">
+            <img
+              src="./images/fret.png"
+              alt="第一小节第一拍，第 1 弦写入数字 3。"
+            />
+            <figcaption>
+              检查数字落在哪条线上。这里的 3 是第 3 品，它应该在第 1 弦上。
+            </figcaption>
+          </figure>
+          <h2>写错了怎么改</h2>
+          <p>
+            品位错了就点中数字，重新按正确的键。弦选错了，就选中原音按
+            <kbd>Delete</kbd
+            >，再去正确的弦上写。两位数的品位要连着按，比如依次快速按
+            <kbd>1</kbd>、<kbd>2</kbd> 写出 12。
+          </p>
+          <p class="checkpoint">
+            继续练习前，让第一拍留一个
+            <strong>0</strong>。下一篇会在第二拍加一拍停顿。
+          </p>
+        </article>
+
+        <article id="note-duration">
+          <h1 tabindex="-1">设置音符时值与休止符</h1>
+          <p class="intro">
+            时值决定一个音占多久。在这份 4/4
+            拍的练习里，四分音符占一拍，八分音符占半拍。现在写出「弹一拍，停一拍」。
+          </p>
+          <h2>给第二拍留一拍停顿</h2>
+          <ol>
+            <li>点第一拍的 0，在工具栏确认选的是「四分音符」。</li>
+            <li>
+              点第二拍第 1
+              弦上的空格，在工具栏选「四分音符」，再点「切换休止」。
+            </li>
+            <li>
+              数「一、二」。第一拍弹第 1
+              弦空弦，第二拍照着速度数过去，手上停一拍。
+            </li>
+          </ol>
+          <figure class="capture capture-tab">
+            <img
+              src="./images/rest.png"
+              alt="第一拍的第 1 弦保留数字 0，第二拍显示四分休止符。"
+            />
+            <figcaption>
+              第一拍的 0 要弹响，第二拍的休止符表示整拍停顿。
+            </figcaption>
+          </figure>
+          <h2>休止之后想改回来</h2>
+          <p>
+            再点一次「切换休止」会留下一个空拍，可以重新写音。如果刚把有音的拍设成休止，想找回原来的音，用「编辑」里的「撤销」。
+          </p>
+        </article>
+
+        <article id="rhythm-patterns">
+          <h1 tabindex="-1">应用节奏型</h1>
+          <p class="intro">
+            想在一拍里弹两下，可以先把这一拍分成两个半拍。试试把第一小节的第三拍拆成两个八分音符的位置。
+          </p>
+          <h2>把第三拍平分</h2>
+          <ol>
+            <li>点第一小节第三拍的空格，在工具栏点「节奏型」。</li>
+            <li>
+              在「拍内模板」里选「两个八分」。看看预览是不是把这一拍分成了两份。
+            </li>
+            <li>
+              点「应用节奏型」。第三拍有了前后两个输入位置，各占半拍。第四拍还是原来的位置。
+            </li>
+          </ol>
+          <figure class="capture capture-detail">
+            <img
+              src="./images/rhythm.png"
+              alt="节奏型面板选中了拍内模板「两个八分」，底部有「应用节奏型」。"
+            />
+            <figcaption>
+              先选「两个八分」看预览，再点底部的「应用节奏型」。
+            </figcaption>
+          </figure>
+          <h2>什么时候用整小节模板</h2>
+          <p>
+            只改一拍就用「拍内模板」。想重排整个小节，在同一面板里找「整小节模板」。如果这段已经有音，先看预览里哪些音会移动，再决定要不要应用。
+          </p>
+          <p class="checkpoint">
+            把第三拍分好后先留空。下一篇会在两个位置上分别写 2 和 0。
+          </p>
+        </article>
+
+        <article id="playing-techniques">
+          <h1 tabindex="-1">添加演奏技巧</h1>
+          <p class="intro">
+            勾弦可以让同一根弦从高品位过渡到低品位。这次从 2
+            品勾到空弦，谱面上会用 P 把两个音连起来。
+          </p>
+          <h2>从 2 品勾到空弦</h2>
+          <ol>
+            <li>
+              找到刚拆成两份的第三拍。沿同一根第 1 弦，前半拍写
+              <kbd>2</kbd>，后半拍写 <kbd>0</kbd>。
+            </li>
+            <li>点中前面的 2，再点工具栏上的 P。停在图标上会看到「勾弦」。</li>
+            <li>
+              检查 P 是否从 2 连到 0。弹的时候先拨响 2
+              品，再用按弦手勾出空弦音。
+            </li>
+          </ol>
+          <figure class="capture capture-tab">
+            <img
+              src="./images/pull-off.png"
+              alt="第一小节第三拍，第 1 弦的 2 和 0 之间标有 P。"
+            />
+            <figcaption>
+              这篇练的是第三拍和第 1
+              弦。最后一篇会把同样的动作放到《理想》的位置。
+            </figcaption>
+          </figure>
+          <h2>P 点不了时</h2>
+          <p>
+            先看蓝框是否在起音 2 上，再看 0
+            是否紧跟在同一根弦上。两个音都写好后，从前一个音加技巧。
+          </p>
+        </article>
+
+        <article id="chords-melody-lyrics">
+          <h1 tabindex="-1">添加和弦、简谱与歌词</h1>
+          <p class="intro">
+            和弦写在六线谱上方，简谱和歌词写在下方。可以单独加任意一种。用第一拍练习，写个
+            G 和弦，再给旋律放上一个字。
+          </p>
+          <h2>在第一拍加 G 和弦</h2>
+          <ol>
+            <li>
+              在六线谱点第一拍的任意一根弦。打开右侧「和弦」，点「和弦库」。
+            </li>
+            <li>
+              搜索 G，在结果里点名称正好是 G 的那张卡片，再点「选用此指法」。
+            </li>
+            <li>
+              回到右侧面板，点「应用」。确认第一拍上方出现
+              G。需要看指法图时，把「谱面显示」切到「名称与指法」。
+            </li>
+          </ol>
+          <figure class="capture capture-detail">
+            <img
+              src="./images/chord.png"
+              alt="和弦库的 G 和弦搜索结果，详情中显示指法和「选用此指法」按钮。"
+            />
+            <figcaption>
+              从库里选用之后，还要回到右侧点「应用」才会写上谱。
+            </figcaption>
+          </figure>
+          <h2>给旋律写一个字</h2>
+          <ol>
+            <li>
+              打开右侧「简谱与歌词」，切到「简谱」，点「+
+              简谱」。点新行的第一拍，在输入框写 <kbd>3</kbd>，再点「应用」。
+            </li>
+            <li>
+              切到「歌词」，点「+
+              歌词」。点击新行中与第一个简谱音对齐的位置，输入「啦」，点「应用」。
+            </li>
+          </ol>
+          <figure class="capture capture-tab">
+            <img
+              src="./images/lyrics.png"
+              alt="练习谱第一拍上方标有 G，六线谱下方的简谱 3 和歌词「啦」上下对齐。"
+            />
+            <figcaption>第一拍上方是 G，下面的「啦」和简谱 3 对齐。</figcaption>
+          </figure>
+          <p>
+            简谱里的 3 唱作 mi。六线谱里的数字要按所在的弦来读，比如 3 表示第 3
+            品。
+          </p>
+        </article>
+
+        <article id="play-score">
+          <h1 tabindex="-1">试听与使用节拍器</h1>
+          <p class="intro">
+            听一遍练习谱，看看第一拍的空弦、第二拍的停顿、第三拍的两个短音，能不能跟节拍对上。
+          </p>
+          <h2>从头听第一小节</h2>
+          <ol>
+            <li>
+              点工具栏上带耳机图标的「试听」。播放栏打开后，确认「播放起点」是「从头开始」。
+            </li>
+            <li>
+              确认「启用节拍器」已勾选，再点「播放」。跟着节拍器数「一、二、三、四」。第三拍的两个短音应该在数到「四」之前弹完。
+            </li>
+            <li>
+              听不清时，可以暂停，调慢速度，再听一次。听完点「退出试听」，回到能写谱的界面。
+            </li>
+          </ol>
+          <figure class="capture">
+            <img
+              src="./images/playback.png"
+              alt="练习谱的试听工具栏，包含播放、播放起点、速度和已勾选的节拍器。"
+            />
+            <figcaption>先设好播放起点和节拍器，再按播放。</figcaption>
+          </figure>
+          <p>试听播放的是六线谱。试听栏里调的速度只用于这次试听。</p>
+          <h2>只听节拍声</h2>
+          <p>
+            想跟拍子自己弹，可以退出试听，打开工具栏的「节拍器」，点「开始节拍器」。
+          </p>
+        </article>
+
+        <article id="score-files">
+          <h1 tabindex="-1">保存、导入与导出曲谱</h1>
+          <p class="intro">
+            想下次接着改，就下载一份
+            <code>.lxm</code>。只想把谱页发给别人，可以选图片或打印成 PDF。
+          </p>
+          <h2>下载可编辑的原谱</h2>
+          <ol>
+            <li>
+              如果还在试听，先点「退出试听」。在右上角打开「导出」，选「六线猫专用谱(.lxm)」。
+            </li>
+            <li>
+              在确认窗口里点「导出六线猫专用谱(.lxm)」。到浏览器的下载列表里找到文件，确认扩展名是
+              <code>.lxm</code>。
+            </li>
+          </ol>
+          <figure class="capture capture-detail">
+            <img
+              src="./images/export.png"
+              alt="六线猫专用谱导出确认窗口，底部是「导出六线猫专用谱(.lxm)」。"
+            />
+            <figcaption>这里下载的是下次还可以继续改的原谱。</figcaption>
+          </figure>
+          <h2>重新打开练习谱</h2>
+          <ol>
+            <li>
+              从「文件」打开「导入曲谱」，选择刚才下载的
+              <code>.lxm</code>。也可以把文件拖到导入窗口。
+            </li>
+            <li>
+              核对预览中的曲名，点「打开曲谱」。看到之前写的空弦、休止和
+              P，就可以继续编辑了。
+            </li>
+          </ol>
+          <figure class="capture capture-detail">
+            <img
+              src="./images/import.png"
+              alt="导入窗口预览第一张练习谱，显示文件名、曲名、拍号和打开曲谱按钮。"
+            />
+            <figcaption>先核对曲名，再点「打开曲谱」。</figcaption>
+          </figure>
+          <p>
+            需要排版、发图片或打印时，参见<a
+              href="http://localhost:3000/docs/help/score-files"
+              target="_blank"
+              rel="noopener"
+              >《曲谱导入与导出》<span class="visually-hidden"
+                >（新标签页）</span
+              ></a
+            >。
+          </p>
+        </article>
+
+        <article id="ideal-example">
+          <h1 tabindex="-1">综合示例：写出《理想》第一小节的末拍</h1>
+          <p class="intro">
+            这一拍在第一小节的最右边。两个音都在第 3 弦，先弹 2
+            品，再勾到空弦。用一份新谱做一遍。
+          </p>
+          <figure class="capture capture-detail">
+            <img
+              src="./images/ideal-first-measure.webp"
+              alt="《理想》第一小节，最右侧第四拍的第 3 弦上有 2 和 0，中间用 P 相连。"
+            />
+            <figcaption>
+              对照右边的第四拍。从上往下数第三根弦，看 2 和 0 之间的 P。
+            </figcaption>
+          </figure>
+          <h2>在空谱上写出第四拍</h2>
+          <ol>
+            <li>
+              保存手上的练习谱，再新建一份 4/4
+              拍曲谱，曲名可以填「理想末拍练习」。
+            </li>
+            <li>
+              在第一小节从左往右数到第四拍，点从上往下的第 3
+              弦。打开「节奏型」，选「两个八分」，点「应用节奏型」。
+            </li>
+            <li>
+              在第 3 弦前半拍写 <kbd>2</kbd>，后半拍写 <kbd>0</kbd>。点前面的
+              2，再点工具栏上的「勾弦」。
+            </li>
+            <li>
+              打开「试听」，从头播放并用节拍器数拍。前三拍留空，数到第四拍时应该听见两个短音。退出试听，导出
+              <code>.lxm</code> 留下这份练习谱。
+            </li>
+          </ol>
+          <p class="checkpoint">
+            最后对照三个地方。它在<strong>第一小节第四拍</strong>，两个数字都在<strong
+              >第 3 弦</strong
+            >，而且 <strong>P 从 2 连到 0</strong>。
+          </p>
+        </article>
+        <nav class="chapter-pager" aria-label="相邻章节" hidden>
+          <a class="previous"><span>上一篇</span><strong></strong></a>
+          <a class="next"><span>下一篇</span><strong></strong></a>
+        </nav>
+      </main>
+    </div>
+
+    <dialog class="image-dialog" aria-labelledby="image-caption">
+      <div class="image-dialog-bar">
+        <p id="image-caption"></p>
+        <form method="dialog"><button autofocus>关闭图片</button></form>
+      </div>
+      <div
+        class="image-dialog-scroll"
+        tabindex="0"
+        role="region"
+        aria-label="原尺寸截图"
+      >
+        <img alt="" />
+      </div>
+    </dialog>
+  </body>
+</html>
