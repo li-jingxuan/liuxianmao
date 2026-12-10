@@ -1,7 +1,14 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
-import { access, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import {
+  access,
+  mkdir,
+  mkdtemp,
+  readFile,
+  rm,
+  writeFile,
+} from "node:fs/promises";
 import { createServer } from "node:http";
 import { connect } from "node:net";
 import { tmpdir } from "node:os";
@@ -343,6 +350,19 @@ test(
     const dataDir = join(await makeTempDirectory(t), "data");
     await startAndStop(dataDir);
     await access(join(dataDir, "server.sqlite"));
+    // 真实进程停机后检查文件日志，确认请求和最后一条停机日志都已写完。
+    const log = await readFile(join(dataDir, "logs", "server.log"), "utf8");
+    const entries = log
+      .trim()
+      .split("\n")
+      .map((line) => JSON.parse(line));
+    assert.ok(
+      entries.some(
+        ({ event, route, requestId }) =>
+          event === "http.request" && route === "/api/test" && requestId,
+      ),
+    );
+    assert.equal(entries.at(-1)?.event, "server.stopped");
 
     // 正常停机后写入一条持久数据，验证重新运行入口时保留原库内容。
     const first = openDatabase(dataDir);

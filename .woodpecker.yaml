@@ -60,10 +60,12 @@ steps:
         # 网站检查使用 Node 22 Alpine。把服务带到单独目录，隔离 pnpm 链接和原生依赖。
         server_workspace="$(mktemp -d)"
         cp package.json pnpm-lock.yaml pnpm-workspace.yaml .npmrc "$server_workspace/"
-        tar -c --exclude=node_modules --exclude=dist --exclude=.data apps/server | tar -x -C "$server_workspace"
+        # 在这个隔离目录先生成 Core。服务测试的 tsc 需要读取 Core 已编译的入口和类型。
+        tar -c --exclude=node_modules --exclude=dist --exclude=.data --exclude='.env*' \
+          apps/server packages/lxm-editor packages/tsconfig packages/eslint-config | tar -x -C "$server_workspace"
         cd "$server_workspace"
-        pnpm --filter @liuxianmao/server install --frozen-lockfile
-        pnpm --filter @liuxianmao/server type-check
+        pnpm --filter @liuxianmao/server... install --frozen-lockfile
+        pnpm --filter @liuxianmao/lxm-editor build
         pnpm --filter @liuxianmao/server test
 
   - name: release-to-nas

@@ -1,0 +1,80 @@
+{
+  "version": "6",
+  "dialect": "sqlite",
+  "id": "5f3681df-c08e-4364-bd14-bad353c673d0",
+  "prevId": "00000000-0000-0000-0000-000000000000",
+  "tables": {
+    "img_to_lxm_artifacts": {
+      "name": "img_to_lxm_artifacts",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "file_name": {
+          "name": "file_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "size_bytes": {
+          "name": "size_bytes",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "expires_at": {
+          "name": "expires_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "img_to_lxm_artifacts_expires_at_idx": {
+          "name": "img_to_lxm_artifacts_expires_at_idx",
+          "columns": [
+            "expires_at"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "img_to_lxm_artifacts_size_positive": {
+          "name": "img_to_lxm_artifacts_size_positive",
+          "value": "\"img_to_lxm_artifacts\".\"size_bytes\" > 0"
+        },
+        "img_to_lxm_artifacts_expires_after_creation": {
+          "name": "img_to_lxm_artifacts_expires_after_creation",
+          "value": "\"img_to_lxm_artifacts\".\"expires_at\" > \"img_to_lxm_artifacts\".\"created_at\""
+        }
+      }
+    }
+  },
+  "views": {},
+  "enums": {},
+  "_meta": {
+    "schemas": {},
+    "tables": {},
+    "columns": {}
+  },
+  "internal": {
+    "indexes": {}
+  }
+}

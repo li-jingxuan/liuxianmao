@@ -1,5 +1,13 @@
 {
   "version": "7",
   "dialect": "sqlite",
-  "entries": []
+  "entries": [
+    {
+      "idx": 0,
+      "version": "6",
+      "when": 1796926757451,
+      "tag": "0000_image_to_lxm_artifacts",
+      "breakpoints": true
+    }
+  ]
 }

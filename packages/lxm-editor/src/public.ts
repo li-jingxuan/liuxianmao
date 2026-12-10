@@ -23,6 +23,7 @@ export * from "./core/id-factory";
 export * from "./core/commands/commands";
 export { getMeasureRepeatAvailability, isMeasureRepeat, type MeasureRepeatAvailability } from "./core/document/measure-repeat";
 export * from "./core/document/loader";
+export * from "./score-file";
 export * from "./core/document/schema";
 export * from "./core/document/semantic-validation";
 export * from "./core/rhythm/time-signature-change";

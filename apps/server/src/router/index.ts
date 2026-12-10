@@ -1,19 +1,18 @@
 import Router from "@koa/router";
-import { HttpError, logRequestError } from "../middleware.ts";
+import { registerRecognitionRoutes } from "../image-to-lxmscore/routes.ts";
+import {
+  HttpError,
+  logRequestError as defaultLogRequestError,
+} from "../middleware.ts";
+import type { RouteDependencies } from "./types.ts";
 
-/** 路由所需的运行状态由服务入口提供，HTTP 测试可独立模拟数据库故障和停止接流。 */
-export interface RouteDependencies {
-  /** 运行轻量数据库查询，失败时抛出异常供就绪探针处理。 */
-  checkDatabase: () => void;
-  /** 每次请求时读取当前接流状态，停机后会立即返回 false。 */
-  isAccepting: () => boolean;
-}
-
-/** 为每个应用实例创建路由器，集中注册存活、就绪和联调用的三个 GET 接口。 */
-export function createRouter({
-  checkDatabase,
-  isAccepting,
-}: RouteDependencies) {
+/** 存活、就绪和业务路由共用同一个路由器，统一处理请求方法和错误响应。 */
+export function createRouter(options: RouteDependencies): Router {
+  const {
+    checkDatabase,
+    isAccepting,
+    logRequestError = defaultLogRequestError,
+  } = options;
   const router = new Router();
 
   // 存活探针只验证进程能否提供 HTTP 响应。禁用缓存，监控每次都读取当前进程的状态。
@@ -46,5 +45,6 @@ export function createRouter({
     ctx.body = { message: "ok" };
   });
 
+  registerRecognitionRoutes(router, options);
   return router;
 }

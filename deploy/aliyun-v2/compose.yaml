@@ -26,7 +26,7 @@ services:
       retries: 3
       start_period: 20s
   server:
-    # 独立验收，部署服务器基础框架时才启用此服务。
+    # 官网发布脚本明确启用本服务。单独启动 web 时可省略此 profile 和密钥。
     profiles: [server]
     image: liuxianmao-server:${IMAGE_TAG:-local}
     build:
@@ -35,14 +35,18 @@ services:
     restart: unless-stopped
     stop_grace_period: 20s
     ports:
-      - "127.0.0.1:3100:3100"
+      # Nginx 固定访问宿主机回环的 3100；容器端口随仓库根 .env 的 PORT 调整。
+      - "127.0.0.1:3100:${PORT:-3100}"
     environment:
-      DATA_DIR: /var/lib/liuxianmao
+      PORT: "${PORT:-3100}"
+      # 密钥仅注入 server 运行环境。由 server 启动时校验，避免未启用 profile 时插值失败。
+      API_KEY: "${API_KEY:-}"
+      DATA_DIR: "${DATA_DIR:-/var/lib/liuxianmao}"
     volumes:
-      # 由部署人员预建并授权给镜像中的 node 用户，缺失时直接报错。
+      # 在宿主机预建同名绝对路径并授权给镜像的 node 用户。缺失时直接报错，避免误挂空目录。
       - type: bind
-        source: /var/lib/liuxianmao
-        target: /var/lib/liuxianmao
+        source: "${DATA_DIR:-/var/lib/liuxianmao}"
+        target: "${DATA_DIR:-/var/lib/liuxianmao}"
         bind:
           create_host_path: false
     healthcheck:
@@ -51,7 +55,7 @@ services:
           "CMD",
           "node",
           "-e",
-          "fetch('http://127.0.0.1:3100/readyz').then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))",
+          "fetch('http://127.0.0.1:' + process.env.PORT + '/readyz').then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))",
         ]
       interval: 10s
       timeout: 5s

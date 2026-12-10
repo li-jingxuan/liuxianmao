@@ -19,8 +19,9 @@ else
 fi
 
 cd "$repo_dir"
-# 用本次提交号标记镜像；首页健康检查通过后才报告部署成功。
+# 从仓库根目录执行，让 Compose 读取此处的 .env，且仅向 server 注入指定变量。
+# 用本次提交号标记镜像；官网首页和识谱服务的就绪检查都通过后才报告成功。
 IMAGE_TAG="$(git rev-parse --short HEAD)"
 export IMAGE_TAG
-docker compose -f deploy/aliyun-v2/compose.yaml up -d --build --wait --wait-timeout 90
-echo "website 部署成功，分支 ${branch}，版本 $IMAGE_TAG"
+docker compose -f deploy/aliyun-v2/compose.yaml --profile server up -d --build --wait --wait-timeout 90
+echo "website 和识谱服务部署成功，分支 ${branch}，版本 $IMAGE_TAG"

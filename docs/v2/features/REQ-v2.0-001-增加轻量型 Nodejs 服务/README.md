@@ -2,39 +2,91 @@
 
 前端上传一张六线谱图片。后端调用支持图片输入的 LLM，提取谱面内容，写成六线猫编辑器可打开的 `.lxm`，生成成功后直接返回下载链接。多张连续谱页沿用同一个接口，一次最多 5 张，按上传顺序合成一份曲谱。
 
-本专题交付识谱业务的后端技术方案。服务运行于 004 提供的 `apps/server`，识谱路由、模型调用、曲谱校验和临时文件归 001。002 提供使用场景，前端技术方案待定。[004 基础框架](../REQ-v2.0-004-轻量服务器基础框架/README.md) · [002 设计稿](<../REQ-v2.0-002-支持传入图片六线谱，翻译成 .lxm 曲谱/prototype/index.html>) · [飞书需求](https://pcnhehlhivqu.feishu.cn/wiki/UEivw1G7Liuaqnk20d1cqCoxnHb?sheet=YI8cBH&range=A2:J3)
+本专题交付识谱后端。服务运行于 004 提供的 `apps/server`，识谱路由、模型调用、曲谱校验和临时文件归 001。官网编辑器接线属于 002。 [004 基础框架](../REQ-v2.0-004-轻量服务器基础框架/README.md) · [002 设计稿](<../REQ-v2.0-002-支持传入图片六线谱，翻译成 .lxm 曲谱/prototype/index.html>) · [飞书需求](https://pcnhehlhivqu.feishu.cn/wiki/UEivw1G7Liuaqnk20d1cqCoxnHb?sheet=YI8cBH&range=A2:J3)
+
+## 首版范围
+
+首版先跑通上传 1–5 张谱图、逐页识别、按顺序合成一份 `.lxm`、在编辑器中打开和凭链接下载。官网用 SSE 看进度，命令行用 JSON 联调。基本检查覆盖图片格式和大小、请求超时以及成品能否导入。每页调用模型一次，失败时告诉用户是哪一页出了问题，换图后重新提交整批。
+
+自动纠错、细粒度配额、复杂跨页衔接和异常退出后的孤立文件扫描留待后续。遇到无法合并的谱页时返回错误，整批通过检查后才提供下载链接。
+
+## 目录结构与职责
+
+识谱代码位于 `apps/server/src/image-to-lxmscore/`，沿用 004 的服务入口、路由和数据库。
+
+```text
+仓库根目录/
+├── .env                              # 本地运行配置，包含 PORT、API_KEY、DATA_DIR
+└── apps/server/
+    ├── src/
+    │   ├── server.ts                 # 启动服务，停机时取消正在处理的识谱请求
+    │   ├── config.ts                 # 读取端口、模型密钥和数据目录设置
+    │   ├── logger.ts                 # 设置 Pino 文件日志和开发终端日志
+    │   ├── middleware.ts             # 给请求分配 ID，记录结果和耗时
+    │   ├── router/
+    │   │   └── index.ts              # 注册识谱接口和已有的健康检查接口
+    │   ├── db/
+    │   │   └── schema.ts             # 定义数据库里记录生成文件的表
+    │   └── image-to-lxmscore/
+    │       ├── routes.ts             # 处理识谱和下载请求，向前端发送进度或结果
+    │       ├── upload.ts             # 接收并检查图片，按上传顺序编号
+    │       ├── recognize.ts          # 按顺序识别每一页，合成整谱并保存
+    │       ├── model.ts              # 用 Vercel AI SDK Core 把图片发给模型，取回谱面数据
+    │       ├── model-schema.ts       # 约定模型返回哪些谱面字段
+    │       ├── score.ts              # 把多页合成一份 .lxm，检查文件能否导入编辑器
+    │       └── artifacts.ts          # 保存文件、按链接查找文件、清理过期文件
+    ├── drizzle/                      # 新增文件记录表所需的数据库变更
+    └── test/
+        └── score-recognition.test.ts # 用模拟模型测试上传、进度和下载
+```
+
+官网用 SSE 看逐页进度，命令行用 JSON 一次拿到结果。两种方式走同一套识谱流程。测试可以用模拟结果代替真实模型调用，曲谱文件沿用现有 Core 的校验能力。 [Core 公共入口](../../../../packages/lxm-editor/src/public.ts)
+
+`model-types.ts` 从 Zod 校验规则推导模型返回类型。`types.ts` 定义上传图片、进度和转换结果，由识谱流程和路由共用。曲谱类型沿用 Core 的 `ILXMDocument`，数据库记录类型由 Drizzle 表定义推导。
+
+识谱文件由服务存放在 `DATA_DIR` 下。本地默认是 `apps/server/.data/`，生产使用容器挂载的数据卷。
+
+```text
+DATA_DIR/
+├── server.sqlite                     # 数据库，记录文件名、大小和过期时间等
+├── logs/
+│   └── server.log                    # 服务和 HTTP 请求日志，每行一条 JSON
+└── img-to-lxm/                        # 服务的私有文件目录
+    ├── tmp/                          # 暂存通过预检、等待发布的 .lxm 文件
+    └── files/                        # 保存可下载的 .lxm 文件
+```
 
 ## 第一个业务接口
 
-**`POST /api/score-recognition`**。输入为 `multipart/form-data`，唯一业务字段 `images` 是上传的文件，可重复。传一张即识别一张。传多张时，服务以 multipart 中的文件顺序分配页号，从 1 开始。模型及密钥由后端配置。
+**`POST /api/score-recognition`**。输入为 `multipart/form-data`，唯一业务字段 `images` 是上传的文件，可重复。传一张即识别一张。传多张时，服务以 multipart 中的文件顺序分配页号，从 1 开始。命令行联调使用 JSON 响应，官网编辑器首发使用同一路径的 SSE 响应。
 
-以下是实施后的联调示例，`page-1.jpg`、`page-2.jpg` 为调用方本地文件。只传第一项即可测试单页。
+从仓库根运行 `pnpm exec turbo run dev --filter=@liuxianmao/server` 后，可用下面的命令提交本地图片。只传第一项即可测试单页，改用 `Accept: text/event-stream` 和 `curl -N` 可实时查看进度。
 
 ```sh
-curl -c cookies.txt -H 'Accept: application/json' \
+curl -H 'Accept: application/json' \
   -F 'images=@page-1.jpg;type=image/jpeg' \
   -F 'images=@page-2.jpg;type=image/jpeg' \
   http://127.0.0.1:3100/api/score-recognition
 ```
 
-服务在本次请求内完成模型调用与文件生成。整谱已通过导入预检且可下载后才响应 `200 OK`。`fileName` 是建议的下载文件名，`expiresAt` 为 UTC 过期时刻，`downloadUrl` 是可直接拼接官网 origin 使用的同源 URL。调用方无需申请任务、轮询状态或另行申请下载地址。
+服务在本次请求内完成模型调用与文件生成。JSON 模式下，整谱通过导入预检且可下载后才响应 `200 OK`。`fileName` 是建议的下载文件名，`expiresAt` 为 UTC 过期时刻，`downloadUrl` 是可直接拼接官网 origin 使用的同源 URL。调用方无需申请任务、轮询状态或另行申请下载地址。
 
 ```json
 {
   "fileName": "跳转练习.lxm",
-  "downloadUrl": "/api/score-recognition/files/r_7SU9y3mbJpK2vDaG.lxm",
+  "downloadUrl": "/api/score-recognition/files/9a8adf7e13b23988bd25cb6ce8056f61.lxm",
   "expiresAt": "2026-12-08T10:30:00Z",
   "pageCount": 2
 }
 ```
 
-打开返回的 URL 即可下载（命令行示例使用 `curl -b cookies.txt -OJ` 加上带 origin 的地址）。这是已生成文件的只读资源，由 Koa 校验归属和有效期后送出，返回 `application/json; charset=utf-8`、`Content-Disposition: attachment`（含安全文件名）和 `Cache-Control: private, no-store`。同一浏览器会话内可重复读取相同字节。首次成功响应自动签发会话 Cookie，已有有效会话则复用；无需额外会话接口。线上 Cookie 使用 `Secure`、`HttpOnly`、`SameSite=Strict`，本地联调用回环地址。资源名采用高熵随机标识，文件保存在 004 的私有目录。
+持有链接即可在有效期内重复下载相同字节。命令行可用 `curl -OJ` 加上带 origin 的下载地址。Koa 按链接中的随机 ID 查找产物并校验有效期，返回 `application/json; charset=utf-8`、`Content-Disposition: attachment`（含文件名）和 `Cache-Control: private, no-store`。服务访问日志使用下载路由模板，Nginx 在取件路径关闭日志输出。
 
-**与 002 联调的边界。** 行末下载和编辑器预览均可读取这份整谱。「下载全部」只需封装同一份 `.lxm` 一次，打包位置与前端接线待定。首个交付按上述 JSON 响应验收。为承接此前确认的逐页 SSE，同一路径可在进度联调时按 `Accept: text/event-stream` 协商流式响应：`page` 事件含 `pageNumber` 和阶段（`recognizing`、`converting`、`succeeded`、`failed`），失败页附原因；`completed` 事件使用与 JSON 成功响应相同的文件字段，`failed` 事件使用下文的错误体。终态事件仅发一次，整批通过前不发链接。流模式在发响应头时建立或复用会话，入流前的请求错误仍返回 HTTP 错误。这样进度交付不增加任务 API。
+**与 002 联调的边界。** 官网编辑器通过 `fetch` 提交同一个 `POST`，携带 `Accept: text/event-stream` 并读取 SSE 响应流。`page` 事件含 `pageNumber` 和阶段（`recognizing`、`converting`、`succeeded`、`failed`），失败页附原因。整批成功后发送 `completed`，字段与 JSON 成功响应一致。入流前的请求错误返回 HTTP 错误，入流后的整批失败发送 `failed`，数据使用下文的错误体。每条完整响应流只发送一个终态事件。行末下载、整谱预览和 ZIP 均使用同一链接，前端打包与编辑器接线留在 002。
 
-### 失败、重试和时限
+### 失败和时限
 
-图片类型和规模在发生模型计费前检查。首版拟接受静态 PNG、JPEG、WebP，每图 ≤10 MiB、≤2,000 万像素，文件数 1–5。任一页为非六线谱、裁切严重或无法可靠辨认时，返回具体页号及原因；整批失败不发布文件。用户可按反馈换图并重新提交整批。
+服务在调用模型前检查图片。首版接受 1–5 张可解码的静态 PNG、JPEG 或 WebP，每张最多 10 MiB 和 2500 万像素，含上传表单的请求体最多 52 MiB。图片留在内存中，服务同时最多处理两批。发现非六线谱、裁切严重或无法辨认的图片时，返回页号和原因。用户可以换图后重新提交整批。
 
 ```json
 {
@@ -54,49 +106,86 @@ curl -c cookies.txt -H 'Accept: application/json' \
 
 | HTTP 状态             | 调用方可依赖的语义                                                                                                         |
 | --------------------- | -------------------------------------------------------------------------------------------------------------------------- |
-| `400` / `413` / `415` | 缺图或页数超限、超出字节或像素预算、格式不支持或文件无法解码。可定位的错误附 1 起始页号                                    |
+| `400` / `413` / `415` | 缺图或页数超限、文件或请求体过大、格式不支持或文件无法解码。可定位的错误附 1 起始页号                                      |
 | `422`                 | `UNRECOGNIZABLE_PAGES` 附问题页列表。图像属于六线谱但候选整谱未通过校验时返回 `INVALID_SCORE`，只在可确定来源时附页号      |
-| `429` / `503`         | 达到请求配额或服务容量已满。适用时返回 `Retry-After`                                                                       |
+| `503`                 | 服务正忙，稍后可重新提交。                                                                                                 |
 | `502` / `504`         | 模型拒答、响应缺失或供应商故障返回 `MODEL_UNAVAILABLE`，超过总期限返回 `RECOGNITION_TIMEOUT`。前端可区分服务故障和图像问题 |
-| 下载 `404` / `410`    | 无资源或非所属会话统一 `404`。所属会话访问已过期且尚有元数据的文件返回 `410`，清理记录后返回 `404`                         |
+| 下载 `404` / `410`    | ID 无效或产物不存在时返回 `404`。产物已过期且元数据仍在时返回 `410`，清理记录后返回 `404`                                  |
 
-JSON 模式下的 POST 是一次有成本的转换，连接中断不会得到可查询任务；调用方不自动重发 POST，主动重提按新转换计费。已有 URL 的 GET 可安全重试。提议总处理期限 120 秒，模型调用与纠错共用此期限，官网代理等待时间应长于服务期限及上传预算。部署前用 1 页和 5 页实测校准；请求断开、超时或停机时向适配器传递取消信号，丢弃迟到结果并清理暂存。取消无法保证供应商不计费。
+上传检查通过后，识别和生成文件共用一个处理超时，先以 120 秒为起点，用 1 页和 5 页实测调整。客户端断开、处理超时或服务停机时，取消正在处理的识谱并清理暂存。POST 由用户主动重新提交，供应商可能对已接收的调用计费。有效链接的 GET 可以重试。
 
 ## LLM 如何识谱并写出文件
 
-| 阶段              | 谁执行                | 输入、输出及失败边界                                                                                                                                                                                                                |
-| ----------------- | --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1. 接收与编号     | Koa 路由              | 流式接收有序 `images`，核对实际文件类型、大小及解码结果，绑定页号。入口设置限流及有界并发                                                                                                                                           |
-| 2. 看图并提取谱面 | 视觉 LLM              | 发送该页图片和固定的识谱指令，要求结构化返回 `tab`、`not_tab` 或 `unreadable`。只有 `tab` 携带谱面片段。提取曲名、调弦、调号/拍号、分小节的拍、弦号、品位、时值、休止、可读的段落与演奏记号，保留来源页序。不可辨认处记录位置及原因 |
-| 3. 检查与有限纠错 | 识谱适配器 + 应用代码 | 用 Zod 检查输出形状，再检查六弦位置、品位、节奏容量和引用关系。仅可纠正的结构或转录错误允许携带原图、字段位置和失败原因再调用一次。每页至多两次模型请求，关闭 SDK 隐式重试，不对非谱图反复调用。受总期限和批次调用预算约束          |
-| 4. 生成 `.lxm`    | 曲谱 Core + 应用代码  | 按提交页序组装一份 `ILXMDocument`，生成稳定且唯一的文档内 ID、映射跨页引用。遇到无法消解的断小节、漏拍或跳转歧义，返回可追踪的错误，不能静默丢页或补写音符                                                                          |
-| 5. 验证并交付     | 服务端                | 将结果序列化为 UTF-8 `lxm-tab-score` v8，对**最终字节**执行现有编辑器等价的结构、语义、规模和排版预检。通过后写入私有目录并登记有效期，返回 `downloadUrl`                                                                           |
+| 阶段              | 谁执行               | 输入、输出及失败边界                                                                                                              |
+| ----------------- | -------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| 1. 接收与编号     | Koa 路由             | 接收 `images`，检查图片格式和大小，按上传顺序编号。服务以固定并发上限控制同时处理的批次数。                                       |
+| 2. 看图并提取谱面 | `gpt-6.2-astra`      | 每页发送一次图片和识谱指令，返回 `tab`、`not_tab` 或 `unreadable`。谱页结果包含曲名、调弦、拍号和分小节的弦号、品位、时值等数据。 |
+| 3. 检查识别结果   | 识谱代码             | 用 Zod 检查返回数据，再检查弦号、品位和小节节奏。失败时报告问题页。                                                               |
+| 4. 生成 `.lxm`    | 曲谱 Core + 识谱代码 | 按提交顺序生成一份 `ILXMDocument`。遇到无法判断的小节衔接或演奏跳转时返回错误。                                                   |
+| 5. 验证并交付     | 服务端               | 将结果写成 UTF-8 `lxm-tab-score` v8。对最终文件执行与编辑器等价的导入预检，通过后保存并返回 `downloadUrl`。                       |
 
-结构化输出是模型与应用之间的契约。建议对识别片段采用小型、版本化 schema，区分谱面事实与缺失值；数据库键、文档 ID、文件路径、下载地址均在程序内生成。模型可识别和报告图像问题，不能直接发布文件。Node 可用的 Core 已导出加载、语义及布局能力；文件入口还有大小、深度、节点、小节、拍与排版预算。实施时以同一组样本验证服务端与 `inspectScoreFile` 接受相同的最终文件。[Core 公共入口](../../../../packages/lxm-editor/src/public.ts) · [现有文件预检](../../../../packages/lxm-editor-react/src/EditorShell/output/score-file.ts) · [曲谱文件基线](../../design-baseline/score-files.md)
+模型只返回识别结果，文件名、文档 ID、文件路径和下载链接由服务生成。成品沿用现有曲谱 Core 的加载和校验能力，用同一批样本确认服务端生成的文件能通过编辑器的 `inspectScoreFile`。 [Core 公共入口](../../../../packages/lxm-editor/src/public.ts) · [现有文件预检](../../../../packages/lxm-editor-react/src/EditorShell/output/score-file.ts) · [曲谱文件基线](../../design-baseline/score-files.md)
 
 ## Agent 编排选型
 
-**首版推荐 Vercel AI SDK Core + TypeScript 固定步骤。** 这里的 Agent 工作是一次受控的视觉提取，以及必要时一次纠错。Koa 直接调用 `generateText`，以图片消息传入文件，用 `Output.object({ schema })` 获取结构化结果。文件编译、校验、落盘及发链接由应用控制。模型供应商尚未指定，采用 provider 适配器便于用同一批有参考答案的谱图比较准确率、耗时和成本。实际模型需同时支持视觉输入和所用的结构化输出 schema。[图片消息](https://ai-sdk.dev/docs/foundations/prompts) · [结构化输出](https://ai-sdk.dev/docs/ai-sdk-core/generating-structured-data)
+**首版用 Vercel AI SDK Core 调用 Krill Code 的 OpenAI 官渠，模型为 `gpt-6.2-astra`。** 在 `model.ts` 用 `@ai-sdk/openai` 的 `createOpenAI` 指定 Krill 的 `baseURL` 和服务端 `API_KEY`，通过 `.responses('gpt-6.2-astra')` 创建模型。`generateText` 发送图片和识谱指令，`Output.object({ schema })` 读取结构化谱面数据，`maxRetries: 0` 保证首版每页只调用一次。 [Krill 调用教程](https://www.krill-code.com/app/tutorial?channel=Openai+%E5%AE%98%E6%B8%A0&client=api-code) · [Krill 官渠状态](https://www.krill-code.com/status) · [AI SDK OpenAI 接入](https://ai-sdk.dev/providers/ai-sdk-providers/openai)
+
+官渠 Base URL 为账户所选线路加 `/codex/v1`，例如国内极速线路的 `https://api-slb.kbsfdxc.net/codex/v1`。API 代码教程展示 Chat Completions，同一官渠的 Pi 教程也列出 Responses。识谱计划走 `POST <baseURL>/responses`。真实联调先用一张授权样图验证该线路能同时接收图片并返回符合 Zod 规则的数据。 [Krill 调用教程](https://www.krill-code.com/app/tutorial?channel=Openai+%E5%AE%98%E6%B8%A0&client=api-code)
 
 | 候选               | 用于本需求的做法                                                                              | 何时值得采用                                                                                                                                                                                         |
 | ------------------ | --------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Vercel AI SDK Core | `generateText` 配合图片、Zod schema、`abortSignal` 与显式 `maxRetries`，应用掌握分支和预算    | 当前推荐。供应商待选，流程短，能直接作为 Koa 依赖使用。[调用参数](https://ai-sdk.dev/docs/reference/ai-sdk-core/generate-text)                                                                       |
+| Vercel AI SDK Core | `generateText` 配合图片、Zod schema 和 `abortSignal`                                          | 首版采用。可直接在现有 Koa 服务中调用，并通过自定义地址接入 Krill。 [调用参数](https://ai-sdk.dev/docs/reference/ai-sdk-core/generate-text)                                                          |
 | LangChain JS       | 多模态消息配合 `model.withStructuredOutput(schema).invoke(...)`，可直接调用，不必引入工具循环 | 若后续已有 LangChain 模型集成或需复用其链路，此方案也能实现相同契约。具体 provider 的图片及结构化能力仍需实测。[模型接口](https://docs.langchain.com/oss/javascript/langchain/models)                |
 | LangGraph JS       | `StateGraph` 的节点承载识别、验证与修复，条件边决定继续或终止                                 | 若明确需要中断后恢复、人工复核或长时多分支流程，再考虑图状态、检查点和恢复测试的额外成本。[工作流与 Agent](https://docs.langchain.com/oss/javascript/langgraph/workflows-agents)                     |
 | 供应商原生 SDK     | 例如 OpenAI `responses.parse()` 配合 `input_image` 和 Zod 输出约束                            | 供应商已锁定时直接集成最短，跨供应商则需要自行统一图片、错误与响应格式。[Node SDK](https://github.com/openai/openai-node) · [结构化输出](https://platform.openai.com/docs/guides/structured-outputs) |
 
-框架选型没有决定使用哪家 LLM。真实联调前确认供应商、原图处理授权与区域、费用和时延预算。密钥由服务端配置。使用固定图片与模拟适配器可先跑通整个文件交付过程。
+先用固定图片和模拟模型跑通从上传到下载，再用真实模型检查转录质量和耗时。
+
+## 运行配置与官网接入
+
+本地从仓库根 `.env` 加载运行时配置。`PORT` 和 `DATA_DIR` 沿用 004，`API_KEY` 由服务端读取并传给 Krill 客户端。本地省略 `API_KEY` 时仍可检查基础服务，识谱请求返回 `503 MODEL_UNAVAILABLE`。容器启动须提供非空密钥，密钥只在运行时注入 `server`。测试使用模拟模型。 [004 配置与部署](../REQ-v2.0-004-轻量服务器基础框架/README.md#配置与本地启动)
+
+官网的 Nginx 将 `/api/score-recognition` 和 `/api/score-recognition/files/` 转发到宿主机回环 `127.0.0.1:3100`。上传、SSE 和取件共用官网 HTTPS 地址。代理请求体上限为 52 MiB，识谱路径禁用上传与响应缓冲，代理读取超时为 150 秒。 [004 部署接点](../REQ-v2.0-004-轻量服务器基础框架/README.md#仓库部署接点)
+
+### 服务日志
+
+服务启动时创建 `DATA_DIR/logs/`。现有 Koa 中间件负责收集请求信息，和服务启动、停机、识谱错误共用一个 `pino` 实例，逐行追加 JSON 到 `DATA_DIR/logs/server.log`。沿用 `X-Request-Id` 关联请求和错误。 [Pino 文件输出](https://github.com/pinojs/pino/blob/main/docs/api.md#pinodestinationopts--destination)
+
+请求结束或断开时记录一次，字段包括请求 ID、方法、路由模板、状态和耗时。错误记录阶段和错误码。密钥、请求头和请求体、谱图、模型原始输出及完整下载链接均从日志中排除。首版用一个日志文件，轮转和集中采集留待后续。
+
+本地 `dev` 启用 `koa-logger`，在终端查看请求进入和结束。通过自定义输出展示请求方法、响应状态和耗时，省略原始 URL。这些终端记录只写到控制台，文件日志仍由 Pino 统一写入。 [koa-logger 文档](https://github.com/koajs/logger#use-custom-transporter)
 
 ## 存储、回收及验收
 
-004 提供 SQLite 连接、迁移与私有目录。001 用 Drizzle 定义一张产物表即可：随机 ID、会话摘要、私有存储键、安全文件名、字节数、创建及过期时间。建议成品保留 30 分钟。先在私有卷写临时文件并原子更名，元数据提交成功后才返回链接。写入或登记失败时清文件。每次请求结束清理原图和中间片段，启动及定时扫描兜底处理进程意外退出、孤立和过期文件。下载时先校验所有权及有效期，原图和中间文件不进入日志、公开下载目录或备份。
+### 产物表 `img_to_lxm_artifacts`
 
-| 验收输入或操作                                       | 通过条件                                                                                                                               |
-| ---------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
-| 一张清晰六线谱                                       | 发送一次 POST 得到 `200` 和可用链接；取回的文件能通过 `inspectScoreFile` 并在当前编辑器打开                                            |
-| 五张带不同小节标记的连续谱页                         | 只交付一份文件。调换两页提交顺序后，合谱及跨页引用按新顺序处理。第六页在调用模型前拒绝                                                 |
-| 中间页为简谱或图片裁切                               | `422` 明确标出问题页，整批无链接。换图并重提后可得到完整整谱                                                                           |
-| 模型返回不符合 schema 的片段、虚构品位或非法跨页引用 | 固定样本验证模型调用预算、纠错和最终预检。校验仍失败时无产物。另与人工参考谱逐页比对音高、弦位、节奏和小节边界，单独记录真实识别准确度 |
-| 超时、断连、写库失败、访问过期或他人链接             | 不返回半成品，暂存可回收；仅所属会话可在时限内重复取件。文件下载的字节始终等于发布时校验的字节                                         |
+在 `apps/server/src/db/schema.ts` 用 Drizzle 声明，由 004 的迁移流程写入 `DATA_DIR/server.sqlite`。每次识谱成功发布一份 `.lxm` 时写入一条记录。
 
-实施顺序为先验收 004，再挂载 001 路由并用模拟模型验证上传到下载，最后以真实视觉模型和授权样本验收转录质量。本轮产出是技术方案，前端组件、状态管理、ZIP 封装和编辑器导入接线留待前端方案。
+| 字段         | SQLite 类型与约束                                  | 用途                                                                            |
+| ------------ | -------------------------------------------------- | ------------------------------------------------------------------------------- |
+| `id`         | `TEXT PRIMARY KEY NOT NULL`                        | 服务端生成的高熵随机 ID，作为下载 URL 标识和磁盘文件名的一部分。                |
+| `file_name`  | `TEXT NOT NULL`                                    | 净化后的显示文件名，用于成功响应和下载的 `Content-Disposition`。                |
+| `size_bytes` | `INTEGER NOT NULL CHECK (size_bytes > 0)`          | 通过预检并落盘的 `.lxm` 字节数。                                                |
+| `created_at` | `INTEGER NOT NULL`                                 | 产物发布时间，使用 Unix 毫秒。                                                  |
+| `expires_at` | `INTEGER NOT NULL CHECK (expires_at > created_at)` | 到期时间，使用 Unix 毫秒，首版建议为发布后 30 分钟。API 将其格式化为 UTC 时间。 |
+
+磁盘路径固定为 `DATA_DIR/img-to-lxm/files/<id>.lxm`，由服务端校验 ID 格式后拼出。下载按主键查询并校验 `expires_at`，有效期内可凭同一链接重复取件。为 `expires_at` 建索引，供定时回收分批查询。
+
+### 发布与回收
+
+通过预检的 `.lxm` 先写入同一数据卷的 `DATA_DIR/img-to-lxm/tmp/`，原子更名到 `files/` 后写入元数据。数据库提交成功后才返回链接，登记失败时删除刚写入的成品。原图和识别片段仅在请求期间留在内存中。
+
+链接在发布后 30 分钟到期。服务启动时和运行中每分钟回收过期成品，先删文件，再删对应记录。文件已不存在时可直接清理记录，删除遇到其他错误时留给下一次重试。
+
+### 验收场景
+
+| 验收输入或操作                       | 通过条件                                                                                                                                             |
+| ------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 一张清晰六线谱                       | 使用真实模型识别，返回可用链接，下载的 `.lxm` 能在编辑器打开。                                                                                       |
+| 五张连续谱页                         | 通过官网 HTTPS 上传后收到逐页 SSE，按上传顺序合成一份整谱，通过 `completed` 返回下载链接。第六页在调用模型前拒绝。                                   |
+| 中间页为简谱、裁切严重或模型结果无效 | JSON 或 SSE 错误能指出问题页或曲谱错误。替换图片并重提后可得到完整整谱。                                                                             |
+| 超时、断连或写库失败                 | 请求结束时清理暂存，产物登记成功后才返回链接。                                                                                                       |
+| 用另一浏览器打开下载链接             | 有效期内可取回同一份文件，过期后无法下载。                                                                                                           |
+| 检查服务日志                         | 每个 HTTP 请求在 `DATA_DIR/logs/server.log` 里只有一条访问记录，错误可按请求 ID 找到。`dev` 终端可看到请求进入和结束，终端和文件均排除完整下载链接。 |
+
+`pnpm exec turbo run test --filter=@liuxianmao/server` 使用模拟模型验收上传、SSE、编辑器预检、下载和回收。真实联调使用 Krill 验证一页和五页的转录质量与耗时，再通过官网入口联调 002。

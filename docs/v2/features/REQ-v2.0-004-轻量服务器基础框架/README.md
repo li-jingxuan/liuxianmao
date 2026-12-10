@@ -20,11 +20,12 @@ apps/server/
 │   ├── server.ts             # 组装应用，直接运行时负责启动和停机
 │   ├── config.ts             # 解析并校验 PORT 和 DATA_DIR，确定监听地址和数据路径
 │   ├── middleware.ts         # 请求 ID 与访问日志、统一错误响应
+│   ├── logger.ts             # 将日志写入文件，设置开发终端输出
 │   ├── router/
 │   │   └── index.ts          # 注册 /healthz、/readyz 和 /api/test
 │   └── db/
 │       ├── connection.ts     # 打开、配置和关闭进程持有的 SQLite 连接
-│       ├── schema.ts         # 迁移生成入口，首版可为空
+│       ├── schema.ts         # 定义识谱产物记录表，供迁移工具生成 SQL
 │       └── migrate.ts        # 检查数据库版本并在监听端口前应用待执行的迁移
 ├── test/                     # 覆盖请求与错误响应、真实临时库迁移、进程启动及停机
 └── dist/                     # 构建产物，启动入口为 dist/server.js
@@ -36,25 +37,30 @@ apps/server/
 
 ```text
 DATA_DIR/
-└── server.sqlite             # 服务数据库，SQLite 在同目录按需创建 -wal 和 -shm 文件
+├── server.sqlite             # 服务数据库，SQLite 在同目录按需创建 -wal 和 -shm 文件
+└── logs/
+    └── server.log            # Pino 写入的服务和访问日志
 ```
 
 ### 配置与本地启动
 
-004 首版只读取下列两个环境变量。新增环境变量前，先确认使用场景、默认行为和部署影响。
+本地 `dev` 和 `start` 从仓库根 `.env` 加载配置，已导出的进程环境优先。导入 `createApp()` 的测试使用显式入参，部署容器从 Compose 接收环境变量。`.env` 排除在 Git 和镜像构建上下文之外。 [启动脚本](../../../../apps/server/package.json) · [Git 排除项](../../../../.gitignore) · [镜像构建排除项](../../../../.dockerignore)
 
-| 变量       | 默认值                      | 校验与部署约定                                                                    |
-| ---------- | --------------------------- | --------------------------------------------------------------------------------- |
-| `PORT`     | `3100`                      | 可覆盖监听端口，须为 1–65535 的整数。部署覆盖时，容器端口映射和探针地址同步调整。 |
-| `DATA_DIR` | 开发用 `apps/server/.data/` | 相对路径以服务包目录为基准。容器启动时须显式传入可读写的绝对挂载路径。            |
+| 变量       | 默认值                      | 校验与部署约定                                                                     |
+| ---------- | --------------------------- | ---------------------------------------------------------------------------------- |
+| `PORT`     | `3100`                      | 须为 1–65535 的整数。容器监听和探针跟随该值，Nginx 始终转发到宿主机回环的 `3100`。 |
+| `DATA_DIR` | 开发用 `apps/server/.data/` | 本地相对路径以 `apps/server` 为基准。容器需显式传入可读写的绝对挂载路径。          |
+| `API_KEY`  | 无                          | 容器启动和本地真实模型联调需要非空值。本地可省略以单独验收基础框架。               |
+
+本地只验收基础框架时，可省略 `.env` 并使用默认值。需要显式设置时，仓库根 `.env` 可填写 `PORT=3100` 和 `DATA_DIR=.data`。真实识谱联调另行填入 `API_KEY`，仅由服务端模型适配器读取。 [001 运行配置](<../REQ-v2.0-001-增加轻量型 Nodejs 服务/README.md#运行配置与官网接入>)
 
 本地启动绑定 `127.0.0.1`，容器用 `node dist/server.js --container` 启动并绑定 `0.0.0.0`。日志级别固定为 `info`。测试通过入参提供临时数据目录和应用配置。
 
 在仓库根目录使用 Node 24 与 pnpm 9.15.9。`dev` 监听源码变化并重新启动，启动时会应用已提交的迁移。`build` 使用 `tsc`，发布包包含 `dist/` 和 `drizzle/`。`start` 由 Node 执行 `dist/server.js`。迁移和数据路径以服务包目录为基准。
 
 ```sh
-pnpm --filter @liuxianmao/server install --frozen-lockfile
-pnpm --filter @liuxianmao/server dev
+pnpm install --frozen-lockfile
+pnpm exec turbo run dev --filter=@liuxianmao/server
 # 在另一终端检查
 curl -fsS http://127.0.0.1:3100/readyz
 curl -fsS http://127.0.0.1:3100/api/test
@@ -64,15 +70,17 @@ curl -fsS http://127.0.0.1:3100/api/test
 
 ## 首版中间件
 
-首版只引入一个第三方中间件包 `@koa/router`。三个 GET 路由集中注册在 `src/router/index.ts`，`server.ts` 使用 `router.routes()` 分发请求，使用 `router.allowedMethods()` 处理 `OPTIONS` 和不允许的请求方法。统一错误响应保留 `405` 的 `Allow` 响应头。 [Koa Router 文档](https://github.com/koajs/router#routerallowedmethods)
+当前框架使用 `@koa/router`。三个 GET 路由集中注册在 `src/router/index.ts`，`server.ts` 使用 `router.routes()` 分发请求，使用 `router.allowedMethods()` 处理 `OPTIONS` 和不允许的请求方法。统一错误响应保留 `405` 的 `Allow` 响应头。 [Koa Router 文档](https://github.com/koajs/router#routerallowedmethods)
 
 - **CORS 暂缓。** 两个探针供进程监控使用，当前没有浏览器跨来源调用场景。出现此类调用时，再确认允许的来源和启用范围。
-- **JSON 请求体解析暂缓。** 当前路由均为 `GET`，无需读取请求体。Koa 可以把响应对象序列化为 JSON。后续确需接收 JSON 请求时，再按路由挂载 `@koa/bodyparser` 并指定类型和字节上限。 [Koa 响应文档](https://github.com/koajs/koa/blob/v3.3.0/docs/api/response.md) · [Koa Body Parser 文档](https://github.com/koajs/bodyparser#options)
+- **上传表单。** 识谱路由直接读取 `multipart/form-data`，其他基础路由无需解析请求体。 [001 API](<../REQ-v2.0-001-增加轻量型 Nodejs 服务/README.md#第一个业务接口>)
 
 `middleware.ts` 自行实现两项公共行为。注册顺序为请求 ID 与访问日志 → 统一错误响应 → 路由 → 方法检查。
 
 1. **请求 ID 与访问日志。** 生成请求 ID，写入 `ctx.state` 和响应头 `X-Request-Id`。响应完成或连接提前关闭时只记录一条结构化访问日志，含方法、路由模板、状态、耗时、结束原因和请求 ID。未匹配路径用固定占位符，提前断连单独标记。
 2. **统一错误响应。** 等路由和方法检查结束后，统一格式化 `404` 和 `405`。已知异常映射为公开状态、错误码和提示，未知异常返回 `500 INTERNAL_ERROR`。响应头已发送时记录异常并结束流。日志只保留脱敏后的错误信息，排除查询串、请求体、凭据和本地文件路径。
+
+现有中间件收集请求信息，使用 `pino` 将访问日志和服务日志统一写到 `DATA_DIR/logs/server.log`。继续用 `X-Request-Id` 关联访问日志和错误。本地 `dev` 通过 `koa-logger` 在终端显示请求进入和结束。 [001 服务日志](<../REQ-v2.0-001-增加轻量型 Nodejs 服务/README.md#服务日志>)
 
 ## SQLite 连接、迁移与持久化
 
@@ -86,11 +94,15 @@ curl -fsS http://127.0.0.1:3100/api/test
 
 `GET /healthz` 固定返回 `200 {"status":"ok"}`，用于检查进程能否响应。`GET /readyz` 在迁移完成、服务处于接流状态且数据库轻量查询成功时返回 `200 {"status":"ready"}`，其余可响应情形返回 `503 {"status":"unavailable"}`。启动准备期端口尚未监听。探针返回 `Cache-Control: no-store`，只在服务内网或回环地址开放。
 
-首次收到 `SIGTERM` 或 `SIGINT` 时标记退出，先撤销就绪，再调用 HTTP server 的 `close()` 停止接收连接。等待在途请求结束，关闭数据库连接后退出。拟设 15 秒退出期限，超时切断剩余连接，记录强制退出并以非零状态终止。重复信号共用同一关闭过程，部署侧终止宽限期应长于进程期限。
+首次收到 `SIGTERM` 或 `SIGINT` 时标记退出，先撤销就绪，再调用 HTTP server 的 `close()` 停止接收连接。001 接入时，在撤销就绪后立即通知识谱适配器取消在途调用并清理暂存。HTTP 请求排空后关闭数据库连接。退出期限为 15 秒，超时切断剩余连接，记录强制退出并以非零状态终止。重复信号共用同一关闭过程，部署侧终止宽限期应长于进程期限。
 
 ## 仓库部署接点
 
-`server.Dockerfile` 在 Node 24 Bookworm slim 中安装依赖、构建和检查 SQLite 原生模块。运行镜像包含编译产物、迁移和生产依赖，使用 `node` 用户启动。Compose 将 `server` 配置为独立的可选服务，宿主机端口映射为 `127.0.0.1:3100:3100`，健康检查请求 `/readyz`，停止宽限期为 20 秒。部署前由宿主机预建 `/var/lib/liuxianmao`，授权给镜像内的 `node` 用户（UID/GID 1000），用于挂载 `DATA_DIR`。 [服务镜像](../../../../deploy/aliyun-v2/server.Dockerfile) · [Compose](../../../../deploy/aliyun-v2/compose.yaml)
+`server.Dockerfile` 在 Node 24 Bookworm slim 中构建服务，并检查 SQLite 和图片解码能否在运行镜像中加载。运行镜像包含编译产物、迁移和生产依赖，使用 `node` 用户启动。Compose 将 `server` 发布到宿主机回环端口 `3100`，通过容器内 `/readyz` 检查就绪，停止宽限期为 20 秒。部署前由宿主机预建 `/var/lib/liuxianmao`，授权给镜像内的 `node` 用户（UID/GID 1000），用于挂载 `DATA_DIR`。 [服务镜像](../../../../deploy/aliyun-v2/server.Dockerfile) · [Compose](../../../../deploy/aliyun-v2/compose.yaml)
+
+官网部署脚本启用 `server` profile，等待 `web` 和 `server` 就绪。Compose 从部署仓库根 `.env` 或进程环境读取配置，并在 `server.environment` 注入 `PORT`、`DATA_DIR`、`API_KEY`。`DATA_DIR` 默认是 `/var/lib/liuxianmao`，覆盖时同一个绝对路径用作宿主机目录和容器挂载目标。密钥仅随 `server` 启动注入。Nginx 将识谱和取件路径转发到 `server` 的宿主机回环端口，通用入口继续转发到 Next.js。 [部署脚本](../../../../deploy/aliyun-v2/deploy.sh) · [Nginx](../../../../deploy/aliyun-v2/nginx.conf) · [001 代理约定](<../REQ-v2.0-001-增加轻量型 Nodejs 服务/README.md#运行配置与官网接入>)
+
+001 引入曲谱 Core 工作区依赖时，服务镜像和 `server-checks` 同步纳入所需工作区包的安装与构建。发布镜像需验证可加载 Core 和 SQLite 驱动，并携带 001 的数据库迁移。
 
 Woodpecker 的 `server-checks` 使用 Node 24 和独立的依赖安装目录，运行服务包类型检查、构建与验收测试。 [CI 配置](../../../../.woodpecker.yaml)
 
@@ -103,3 +115,4 @@ Woodpecker 的 `server-checks` 使用 Node 24 和独立的依赖安装目录，�
 | 事务和并发   | 用第二个连接持有写锁，验证有界等待和 `503`；释放锁后写入恢复。事务中途抛错整笔回滚，验证外键约束生效。                                                                                                      |
 | HTTP 和日志  | 验证未知路径返回 404，向探针发送不允许的方法返回 405 和 `Allow`。在测试应用中装配相同中间件，触发受控异常、未知异常和连接中断，按请求 ID 核对响应与结束日志，确认日志无请求体、凭据或本地文件路径。         |
 | 停机和就绪   | 用子进程运行服务，保留一个慢请求并发出终止信号。验证撤销就绪、停止接流、短请求能排空、超时连接会断开，重启后可打开同一数据库。                                                                              |
+| 001 配置接入 | 从仓库根 `.env` 覆盖本地端口与数据目录，验证进程环境优先及缺少 `.env` 时基础框架可启动。启用真实适配器时缺少密钥须在接流前报错。通过 Compose 覆盖端口后，容器探针和官网转发均可用。                         |

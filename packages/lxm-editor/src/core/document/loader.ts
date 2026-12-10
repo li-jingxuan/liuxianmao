@@ -212,3 +212,20 @@ export const loadDocument = (json: string): DocumentLoadResult => {
     document: parsedDocument.data,
   };
 };
+
+/** 编辑器会话和文件预检共用单轨边界，Core 的通用加载器仍可读取多轨文档。 */
+export const loadSingleTrackDocument = (input: unknown): DocumentLoadResult => {
+  let result: DocumentLoadResult;
+  try {
+    result = loadDocument(
+      typeof input === "string" ? input : JSON.stringify(input),
+    );
+  } catch {
+    return { ok: false, errors: ["文档无法序列化为 JSON。"] };
+  }
+  if (!result.ok) return result;
+  const tracks = result.document.score.tracks;
+  if (tracks.length !== 1 || tracks[0]!.measures.length === 0)
+    return { ok: false, errors: ["当前编辑器仅支持包含小节的单轨六线谱。"] };
+  return result;
+};

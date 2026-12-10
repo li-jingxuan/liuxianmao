@@ -1,21 +1,34 @@
+// @env node
 import { isAbsolute, resolve } from "node:path";
+import { loadEnvFile } from "node:process";
 import { fileURLToPath } from "node:url";
 
 // src/ 和 dist/ 都在服务包根目录下。以文件位置为基准，从工作区或容器启动时都能找到同一个数据目录。
 const packageDirectory = fileURLToPath(new URL("../", import.meta.url));
 
+/** 从哪个目录启动都读取仓库根的 .env，已注入的环境变量优先。没有 .env 时仍可启动本地框架。 */
+export function loadLocalEnvironment(): void {
+  try {
+    loadEnvFile(resolve(packageDirectory, "../../.env"));
+  } catch (error) {
+    if (!(error instanceof Error && "code" in error && error.code === "ENOENT"))
+      throw error;
+  }
+}
+
 /**
  * 在打开数据库和监听端口前校验启动配置。调用方显式传入环境变量和参数，
- * 测试可以独立验证默认值和错误分支。服务只读取 PORT 和 DATA_DIR。
+ * 测试可以独立验证默认值和错误分支。视觉模型的密钥由启动入口检查。
  */
 export function readConfig(
   env: Partial<Record<"PORT" | "DATA_DIR", string>>,
   args: readonly string[],
 ) {
-  // 仅显式的容器参数允许绑定所有网卡。拼错或额外的参数会导致启动失败。
+  // 仅显式的容器参数允许绑定所有网卡，本地开发模式也只监听回环地址。
   const isContainer = args.length === 1 && args[0] === "--container";
-  if (args.length > 0 && !isContainer) {
-    throw new Error("启动只接受 --container 参数。");
+  const isDevelopment = args.length === 1 && args[0] === "--dev";
+  if (args.length > 0 && !isContainer && !isDevelopment) {
+    throw new Error("启动只接受 --container 或 --dev 参数。");
   }
 
   // 只对缺省值使用默认端口。校验原始字符串，排除空值、小数和科学记数等写法。
