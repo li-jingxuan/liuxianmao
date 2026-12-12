@@ -7,7 +7,7 @@
     "drizzle"
   ],
   "engines": {
-    "node": "24.x"
+    "node": ">=24.7.0 <25"
   },
   "scripts": {
     "dev": "node --watch src/server.ts --dev",
@@ -19,6 +19,9 @@
   },
   "dependencies": {
     "@ai-sdk/openai": "^4.0.133",
+    "@alicloud/dm20151123": "1.11.1",
+    "@alicloud/dypnsapi20170525": "3.0.0",
+    "@alicloud/openapi-core": "^1.0.10",
     "@koa/router": "^15.7.1",
     "@liuxianmao/lxm-editor": "workspace:^",
     "ai": "^7.1.4",

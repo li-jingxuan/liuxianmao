@@ -1,91 +1,99 @@
 # REQ-v2.0-006 注册登录服务端技术方案
 
-六线猫使用手机号或邮箱验证码注册和登录。用户第一次验证通过时创建账号，再次验证同一手机号或邮箱时进入原账号。已登录的用户可以验证并绑定另一种联系方式，绑定后两个入口都能登录到同一个账号。
+六线猫支持中国大陆手机号或邮箱登录。验证码正确时，已有账号直接登录，未注册的联系方式自动注册并登录。登录后可首次设置密码，以后用同一手机号或邮箱加密码登录，也可继续用验证码登录。
 
-首版先接通阿里云短信认证，再接阿里云邮件推送。两条通道共用注册、绑定和登录态逻辑。方案只覆盖服务端 API，复用现有的 Koa、SQLite 和 Drizzle。 [服务端基础框架](../REQ-v2.0-004-轻量服务器基础框架/README.md)
+例如，手机注册后再用新邮箱验码登录，会得到独立的邮箱账号。额外绑定和账号合并留到后续个人中心。忘记密码可用验证码登录，首版不提供密码修改或重置。
+
+服务端复用[现有 Koa 框架](../REQ-v2.0-004-轻量服务器基础框架/README.md)，先接阿里云短信认证，再接邮件推送。
 
 ## 表结构
 
-四张表落在现有 `server.sqlite`，用 Drizzle 生成迁移。表内时间统一存 Unix 毫秒。 [现有表定义](../../../../apps/server/src/db/schema.ts)
+在[现有表定义](../../../../apps/server/src/db/schema.ts)中增加三张表，用 Drizzle 生成 SQLite 迁移，写入 `server.sqlite`。时间统一存 Unix 毫秒。
 
 ### `auth_users` 账号
 
-| 字段         | 类型与约束      | 用途          |
-| ------------ | --------------- | ------------- |
-| `id`         | `TEXT`，主键    | 六线猫账号 ID |
-| `created_at` | `INTEGER`，必填 | 注册时间      |
+| 字段                                        | 类型与约束                 | 用途                                                  |
+| ------------------------------------------- | -------------------------- | ----------------------------------------------------- |
+| `id`                                        | `TEXT`，主键               | 账号 ID                                               |
+| `username`、`avatar_url`                    | `TEXT`，可空               | 预留展示名和头像，不参与登录                          |
+| `phone`、`email`                            | `TEXT`，各自可空、分别唯一 | 已验证的手机号、邮箱，至少一项非空                    |
+| `password_hash`                             | `TEXT`，可空               | 未设置时为 `NULL`，设置后只存带随机盐的 Argon2id 哈希 |
+| `created_at`、`updated_at`、`last_login_at` | `INTEGER`，必填            | 注册、最近更新、最近成功登录时间                      |
 
-### `auth_identities` 已验证的联系方式
-
-| 字段            | 类型与约束                         | 用途                                  |
-| --------------- | ---------------------------------- | ------------------------------------- |
-| `user_id`       | `TEXT`，必填，关联 `auth_users.id` | 所属账号                              |
-| `kind`          | `TEXT`，必填，`phone` 或 `email`   | 联系方式类型                          |
-| `value_hash`    | `TEXT`，必填                       | 标准化联系方式的摘要，用来查账号      |
-| `display_value` | `TEXT`，必填                       | 给 API 返回的脱敏值，如 `138****0000` |
-| `verified_at`   | `INTEGER`，必填                    | 验证绑定时间                          |
-
-用 `(kind, value_hash)` 作联合主键，保证一个手机号或邮箱只属于一个账号。对 `(user_id, kind)` 加唯一约束，首版每个账号可绑定一个手机号和一个邮箱。
+发码和登录统一校验格式，手机号转为 `+86` 格式，邮箱去首尾空白并转小写。缺失项存 `NULL`，用 `CHECK (phone IS NOT NULL OR email IS NOT NULL)` 约束账号。
 
 ### `auth_verification_requests` 验证码请求
 
-| 字段                       | 类型与约束                               | 用途                                                |
-| -------------------------- | ---------------------------------------- | --------------------------------------------------- |
-| `id`                       | `TEXT`，主键，服务端随机生成             | 本次发码的请求 ID，短信也用它关联阿里云发码和验码   |
-| `kind`、`target_hash`      | `TEXT`，均必填                           | 渠道及收件地址或号码的摘要                          |
-| `purpose`                  | `TEXT`，必填，`login` 或 `bind`          | 验证后登录或绑定                                    |
-| `user_id`                  | `TEXT`，绑定时必填并关联 `auth_users.id` | 发起绑定的账号                                      |
-| `code_hash`                | `TEXT`，可空                             | 邮箱验证码摘要                                      |
-| `status`                   | `TEXT`，必填                             | `sending` 正在发送，`ready` 可验证，`closed` 已结束 |
-| `attempt_count`            | `INTEGER`，默认 `0`                      | 本次请求已提交的核验次数                            |
-| `created_at`、`expires_at` | `INTEGER`，均必填                        | 发起时间及过期时间                                  |
+| 字段                       | 类型与约束                | 用途                                              |
+| -------------------------- | ------------------------- | ------------------------------------------------- |
+| `id`                       | `TEXT`，主键              | 服务端随机生成的发码请求 ID                       |
+| `kind`、`target`           | `TEXT`，必填              | `phone` 或 `email`，以及标准化后的联系方式        |
+| `code_hash`                | `TEXT`，仅邮件必填        | 请求 ID 和验证码的带密钥摘要                      |
+| `status`                   | `TEXT`，必填              | `sending` 发送中，`ready` 可验证，`closed` 已结束 |
+| `attempt_count`            | `INTEGER`，必填，默认 `0` | 已确认的错码次数                                  |
+| `created_at`、`expires_at` | `INTEGER`，必填           | 发起时间和过期时间                                |
 
-手机号码统一成 `+86` 格式，邮箱去除首尾空白并统一大小写。联系方式和邮箱验证码均用服务端密钥计算摘要，验证码摘要包含请求 ID。因此客户端验码时要再提交一遍联系方式，数据库只需保存摘要和脱敏展示值。
+`phone`、`email` 和 `target` 直接存明文，便于查询和去重，数据库或备份泄露时会暴露完整联系方式。限制两者的访问权限，接口只展示脱敏值，定期删除过期验证码请求和会话。
 
 ### `auth_sessions` 登录会话
 
-| 字段         | 类型与约束                         | 用途                         |
-| ------------ | ---------------------------------- | ---------------------------- |
-| `token_hash` | `TEXT`，主键                       | 随机会话值的摘要             |
-| `user_id`    | `TEXT`，必填，关联 `auth_users.id` | 登录账号                     |
-| `expires_at` | `INTEGER`，必填                    | 会话过期时间，首版建议 30 天 |
+| 字段         | 类型与约束                         | 用途                     |
+| ------------ | ---------------------------------- | ------------------------ |
+| `token_hash` | `TEXT`，主键                       | 随机会话值的摘要         |
+| `user_id`    | `TEXT`，必填，关联 `auth_users.id` | 登录账号                 |
+| `expires_at` | `INTEGER`，必填                    | 登录成功后固定 30 天到期 |
 
-退出时删除当前会话。验证时直接检查记录的到期时间，过期请求和会话可以批量清理。
+每次登录创建独立会话。鉴权时检查到期时间，访问和设置密码都不续期。退出只删除当前会话。
 
-## API 与实现流程
+## 服务端 API
 
-| 接口                                                     | 提交内容                                | 成功结果                                                         |
-| -------------------------------------------------------- | --------------------------------------- | ---------------------------------------------------------------- |
-| `POST /api/auth/verification-requests`                   | `kind`、`value`，`purpose` 默认 `login` | `201`，返回 `requestId`、`expiresAt`、`resendAfter`              |
-| `POST /api/auth/verification-requests/:requestId/verify` | `value`、`code`，六位验证码用字符串传递 | `200`，返回账号 ID 和脱敏后的联系方式。登录时同时下发会话 Cookie |
-| `GET /api/auth/me`                                       | 会话 Cookie                             | `200`，返回相同的账号信息。没有有效会话时返回 `401`              |
-| `POST /api/auth/logout`                                  | 会话 Cookie                             | `204`，删除当前会话并清除 Cookie，重复退出也可成功               |
+请求体用 `application/json`。`kind` 和 `target` 也可换为 `{"kind":"email","target":"me@example.com"}`。`expiresAt` 为 Unix 毫秒，`resendAfter` 为剩余冷却秒数。六位验证码按字符串传递。
 
-1. **发送验证码。** 校验手机号或邮箱格式，再按联系方式和 IP 检查发送频率。对同一个目标，60 秒后才允许重发。服务端先写 `sending` 记录并关闭旧请求，再调用阿里云。验证码自发起发送起最多有效 5 分钟，阿里云受理后才把记录改为 `ready`。发送失败则关闭本次请求，返回 `502`。已注册和未注册的用户收到相同格式的发码响应。
-2. **核验验证码。** 检查请求为 `ready` 且未过期，并确认提交的联系方式和本次请求一致。每个请求可核验 5 次，用完需重新发码。手机号交给阿里云核验，邮箱在服务端比对摘要。错误、过期和已使用统一返回 `400`。触发发送频率限制时返回 `429` 和可重试时间。
-3. **注册或登录。** 核验通过后，在一次数据库事务里关闭请求、按联系方式查找或创建账号、写入会话。关闭时再次检查请求仍然可用，保证同一验证码只能完成一次操作。提交成功后才写 Cookie。发送和核验按同一联系方式串行处理，调用阿里云期间无需持有数据库事务。
-4. **绑定另一种方式。** 已登录用户用 `purpose=bind` 发码。发码和验码时都检查登录状态，核验必须由发起绑定的账号完成。核验通过后把联系方式绑定到该账号，继续使用当前会话。已经绑定到本账号时直接返回成功。已属于别的账号，或本账号已有同类型的不同联系方式时，关闭本次请求并返回 `409`。
+| 接口                          | 用途                   | 请求示例                                                                                   | 成功响应                                                              |
+| ----------------------------- | ---------------------- | ------------------------------------------------------------------------------------------ | --------------------------------------------------------------------- |
+| `POST /api/auth/send-code`    | 发送登录验证码         | `{"kind":"phone","target":"13800000000"}`                                                  | `201` `{"requestId":"r1","expiresAt":1800000300000,"resendAfter":60}` |
+| `POST /api/auth/login`        | 验码登录，首次自动注册 | `{"method":"code","requestId":"r1","code":"012345"}`                                       | `200` 用户信息，写入会话 Cookie                                       |
+| `POST /api/auth/set-password` | 首次设置密码           | 会话 Cookie 和 `{"password":"ExamplePass2026"}`                                            | `200` `{"hasPassword":true}`                                          |
+| `POST /api/auth/login`        | 已有账号密码登录       | `{"method":"password","kind":"phone","target":"13800000000","password":"ExamplePass2026"}` | `200` 用户信息，写入会话 Cookie                                       |
+| `GET /api/auth/me`            | 只查询当前用户         | 会话 Cookie，无请求体                                                                      | `200` 用户信息                                                        |
+| `POST /api/auth/logout`       | 退出当前会话           | 会话 Cookie，无请求体                                                                      | 清除 Cookie，重复退出也返回 `204`，无响应体                           |
 
-Nginx 将官网 HTTPS 下的 `/api/auth/` 转发到现有 Koa 服务。会话 Cookie 设置 `HttpOnly`、`Secure` 和 `SameSite=Lax`，修改状态的浏览器请求检查官网来源，认证响应禁用缓存。IP 限频取 Nginx 覆盖写入的客户端地址。短信再设一个全站日发送上限，控制试运行费用。服务日志保留请求 ID 和调用结果，联系方式、验证码、Cookie 和密钥不入日志。 [现有路由入口](../../../../apps/server/src/router/index.ts) · [Nginx 配置](../../../../deploy/aliyun-v2/nginx.conf)
+两种登录和 `/me` 返回相同结构，例如 `{"id":"u1","phone":"138****0000","email":null,"hasPassword":false}`。`hasPassword` 表示是否已设置密码。`/me` 和 `/set-password` 缺少有效会话时返回 `401`。
+
+## 处理规则
+
+登录必须明确指定 `method` 为 `code` 或 `password`，缺失或非法返回 `400`。发码和登录按联系方式、IP 限频，短信另设全站日上限。限频返回 `429` 和 `resendAfter`，不调用阿里云，也不影响旧码。
+
+1. **发码。** 同一目标的发码和验码串行处理，调用阿里云时不占用数据库事务。通过检查后关闭旧请求，写入 `sending`。有效期 5 分钟、冷却 60 秒，均从发起时计算。仅阿里云受理成功后改为 `ready`，响应不区分是否注册。发送失败关闭新请求，返回 `502` 和 `resendAfter`，不恢复旧码，冷却继续。
+2. **验证码登录。** 按 `requestId` 读取 `kind` 和 `target`，只核验未过期的 `ready` 请求。无效请求或错码返回 `400`，第 5 次错码关闭请求。阿里云核验超时或结果不明返回 `502`，不计错、不关闭、不登录。验码通过后，在登录事务中仅对仍有效的请求执行 `ready` 到 `closed` 的条件更新。未更新到记录返回 `400`，成功才按目标查找或创建账号。
+3. **首次设置密码。** 账号只取自会话。密码须为 8 至 128 个字符，不能全为空白，否则返回 `400`。仅在 `password_hash IS NULL` 时写入哈希并更新 `updated_at`。重复或并发设置只有首次成功，已设置返回 `409`，保留原密码和会话。
+4. **密码登录。** 按联系方式查已有账号并校验密码。账号不存在、未设密码或密码错误统一返回 `401` `{"error":"账号或密码错误"}`，不注册、不发码。
+
+两种登录均在同一 SQLite 事务内更新 `last_login_at`、`updated_at` 并创建会话。写入失败则整体回滚，包括本次验证码请求的关闭和新账号创建。提交成功后才下发 Cookie。
+
+## 官网 HTTPS 接入
+
+在 [Nginx 配置](../../../../deploy/aliyun-v2/nginx.conf) 中为 `/api/auth/` 增加到 [Koa 路由](../../../../apps/server/src/router/index.ts) 的转发，覆盖写入 `X-Forwarded-Proto` 和 `X-Forwarded-For`。确保 Koa 只接受可信代理转发后，在 [服务入口](../../../../apps/server/src/server.ts) 开启 `app.proxy`，让 Koa 识别外部 HTTPS 并使用代理传入的客户端 IP 限频。
+
+会话 Cookie 设置 `HttpOnly`、`Secure`、`SameSite=Lax` 和 `Path=/api/auth`，与会话同时到期，退出时按原路径清除。修改状态的浏览器请求检查官网来源，认证响应禁用缓存。密码及其哈希绝不回传或记入日志。日志只记请求 ID 和结果，不记联系方式、验证码、Cookie 或密钥。
 
 ## 阿里云接入
 
 ### 短信认证
 
-个人实名认证账号可在「号码认证服务」开通「短信认证」，使用控制台提供的预置签名和验证码模板。六线猫服务端通过阿里云 Node.js SDK 调用两个接口。首版只发中国大陆号码。 [个人开发者接入指南](https://help.aliyun.com/zh/pnvs/use-cases/sms-verify-for-individual-developers)
-
-- **发送。** 调用 `SendSmsVerifyCode`，传手机号、预置签名及模板。用 `##code##` 占位，让阿里云生成六位数字码，设置 `ValidTime=300`、`DuplicatePolicy=1`，重发时使旧码失效。将本地请求 ID 作为 `OutId`，设置 `ReturnVerifyCode=false`。 [发送接口](https://help.aliyun.com/zh/pnvs/developer-reference/api-dypnsapi-2017-05-25-sendsmsverifycode)
-- **核验。** 调用 `CheckSmsVerifyCode`，传同一手机号、`OutId` 和用户提交的验证码。如配置了方案名，两次调用使用同一个值。阿里云返回 `Model.VerifyResult=PASS` 才算验码通过。`OutId` 用于关联调用，能否核验本次请求由本地的状态、有效期和联系方式检查决定。 [核验接口](https://help.aliyun.com/zh/pnvs/developer-reference/api-dypnsapi-2017-05-25-checksmsverifycode)
+按[个人开发者指南](https://help.aliyun.com/zh/pnvs/use-cases/sms-verify-for-individual-developers)开通短信认证，用预置签名和模板调用 [SendSmsVerifyCode](https://help.aliyun.com/zh/pnvs/developer-reference/api-dypnsapi-2017-05-25-sendsmsverifycode)。阿里云生成六位数字码，有效期 300 秒，重发使旧码失效。用请求 ID 作为 `OutId` 关联发码和 [CheckSmsVerifyCode](https://help.aliyun.com/zh/pnvs/developer-reference/api-dypnsapi-2017-05-25-checksmsverifycode) 核验，仅 `Model.VerifyResult=PASS` 算通过。
 
 ### 邮件推送
 
-在 DirectMail 控制台配置发信域名和发信地址，按控制台提示完成 DNS 验证。服务端随机生成六位验证码，保存摘要，再调用 `SingleSendMail` 发出一封事务邮件，正文只写六线猫、验证码和有效时间。验码由六线猫服务端完成。 [发信配置](https://help.aliyun.com/zh/direct-mail/getting-started/simplified-procedure-of-configuring-email-delivery) · [单封发送接口](https://help.aliyun.com/zh/direct-mail/api-dm-2015-11-23-singlesendmail)
+在 DirectMail 完成[发信域名、地址和 DNS 配置](https://help.aliyun.com/zh/direct-mail/getting-started/simplified-procedure-of-configuring-email-delivery)。服务端安全随机生成六位数字码，保存摘要，用 [SingleSendMail](https://help.aliyun.com/zh/direct-mail/api-dm-2015-11-23-singlesendmail) 发送验证码和有效期，验码时比对摘要。
 
-阿里云访问凭据、短信签名和模板、邮件发信地址及摘要密钥通过服务端运行配置注入。为阿里云调用授予所需接口权限即可。短信每月计费用量不超过 1,000 条时按 ¥0.06/条，核验免费。邮件按量 ¥2/千封。 [短信定价](https://help.aliyun.com/zh/pnvs/product-overview/product-pricing) · [邮件计费](https://help.aliyun.com/zh/direct-mail/billing-methods)
+服务端运行配置注入阿里云凭据、短信签名和模板、发信地址及邮件验证码摘要密钥。凭据仅授予所需接口权限。费用见[短信定价](https://help.aliyun.com/zh/pnvs/product-overview/product-pricing)和[邮件计费](https://help.aliyun.com/zh/direct-mail/billing-methods)。
 
-## 验收
+## API 验收
 
-- 手机号首次验码创建账号，再次验码取得同一账号。邮箱走相同流程，绑定后两种方式取得同一账号。
-- 旧码、过期码和已使用的码均无法登录。并发提交同一正确验证码只成功一次。发送过快时服务端不会再次调用阿里云。
-- 试绑另一个账号已占用的联系方式时返回冲突。退出后 `/api/auth/me` 返回 `401`。
-- 用真实号码和邮箱各走一次发送与核验，确认预置短信签名、邮件送达及部署后的会话 Cookie。
+- 官网 HTTPS 下用真实手机和邮箱分别收码。未受理或未验码成功不建账号，首次验码登录得到独立账号，再次登录回到各自原账号。登录和 `/me` 返回一致，联系方式脱敏，初始 `hasPassword` 为 `false`。
+- 60 秒内重发返回 `429`，旧码仍有效。冷却后重发使旧码失效，即使发送失败返回 `502` 也不恢复，仍需等待本次冷却。
+- 核验超时不计错，第 5 次错码、过期或已用后均不能登录。并发提交同一正确码只创建一个会话，会话写入失败时请求关闭和新账号创建一并回滚。
+- 无会话设置密码返回 `401`，不合规返回 `400`，首次成功后 `/me` 显示 `hasPassword` 为 `true`。重复设置返回 `409`。手机和邮箱账号分别用原密码或验证码登录均能回到各自账号。
+- 未注册、未设密码、密码错误均返回相同的 `401`，不新增账号或会话。确认库内只存密码哈希，响应和日志均无密码或哈希。
+- 确认 `Secure` Cookie 可回传。重复退出均返回 `204`，随后 `/me` 返回 `401`，其他会话不受影响。登录满 30 天即失效，期间访问或设置密码不续期。

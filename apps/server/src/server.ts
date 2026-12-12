@@ -4,6 +4,9 @@ import { createServer } from 'node:http'
 import { fileURLToPath } from 'node:url'
 import { sql } from 'drizzle-orm'
 import Koa from 'koa'
+import { createAuth } from './auth/service.ts'
+import { aliyunChannels } from './auth/channels.ts'
+import { proxyAddress } from './auth/routes.ts'
 import { loadLocalEnvironment, readConfig } from './config.ts'
 import { shutdownTimeoutMs } from './constants.ts'
 import { openDatabase } from './db/connection.ts'
@@ -22,6 +25,22 @@ import type { AppOptions } from './server-types.ts'
  */
 export function createApp(options: AppOptions): Koa {
   const app = new Koa()
+  if (options.trustedProxy) {
+    app.proxy = true
+    app.maxIpsCount = 1
+    // 在任何中间件读取 ctx.ip 或 ctx.secure 前丢弃非代理连接的转发头。
+    app.use((ctx, next) => {
+      if (ctx.req.socket.remoteAddress !== options.trustedProxy) {
+        for (const name of [
+          'x-forwarded-for',
+          'x-forwarded-host',
+          'x-forwarded-proto'
+        ])
+          delete ctx.req.headers[name]
+      }
+      return next()
+    })
+  }
   const { requestLog, errorResponse, logRequestError } =
     createLoggingMiddleware(options.logger)
   const router = createRouter({ ...options, logRequestError })
@@ -53,6 +72,7 @@ async function startServer(): Promise<void> {
   let database: ReturnType<typeof openDatabase> | undefined
   let server: ReturnType<typeof createServer>
   let artifacts: Awaited<ReturnType<typeof createArtifactStore>>
+  let auth: ReturnType<typeof createAuth>
   const stopping = new AbortController()
   // 路由通过闭包读取最新状态。启动完成后置为 true，收到停机信号时立即清零。
   let accepting = false
@@ -66,8 +86,15 @@ async function startServer(): Promise<void> {
     const { db } = database
     // 只有迁移成功后才开始监听，避免并发请求读到尚未就绪的 schema。
     runMigrations(database)
+    auth = createAuth(
+      db,
+      aliyunChannels(process.env),
+      Number(process.env.AUTH_SMS_DAILY_LIMIT || 100)
+    )
     artifacts = await createArtifactStore(dataDirectory, db, logger)
     const app = createApp({
+      auth,
+      trustedProxy: container ? proxyAddress() : '127.0.0.1',
       checkDatabase: () => {
         db.get(sql`SELECT 1`)
       },
@@ -107,6 +134,11 @@ async function startServer(): Promise<void> {
   let cleanup: Promise<void> | undefined
   function cleanupArtifacts(): void {
     if (cleanup) return
+    try {
+      auth.cleanup()
+    } catch {
+      logger.write('error', 'auth.cleanup_failed')
+    }
     cleanup = artifacts
       .cleanupExpired()
       .catch(() => {

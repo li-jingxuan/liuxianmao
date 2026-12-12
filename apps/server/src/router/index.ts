@@ -1,4 +1,5 @@
 import Router from '@koa/router'
+import { registerAuthRoutes } from '../auth/routes.ts'
 import { registerRecognitionRoutes } from '../image-to-lxmscore/routes.ts'
 import {
   HttpError,
@@ -45,6 +46,7 @@ export function createRouter(options: RouteDependencies): Router {
     ctx.body = { message: 'ok' }
   })
 
+  registerAuthRoutes(router, options)
   registerRecognitionRoutes(router, options)
   return router
 }
