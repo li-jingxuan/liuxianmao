@@ -46,9 +46,7 @@
       "indexes": {
         "img_to_lxm_artifacts_expires_at_idx": {
           "name": "img_to_lxm_artifacts_expires_at_idx",
-          "columns": [
-            "expires_at"
-          ],
+          "columns": ["expires_at"],
           "isUnique": false
         }
       },

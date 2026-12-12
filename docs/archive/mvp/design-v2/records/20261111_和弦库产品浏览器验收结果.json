@@ -70,11 +70,7 @@
       "status": "passed"
     }
   ],
-  "screenshots": [
-    "catalog.png",
-    "custom.png",
-    "settings.png"
-  ],
+  "screenshots": ["catalog.png", "custom.png", "settings.png"],
   "catalogResponses": [
     {
       "url": "http://127.0.0.1:59246/assets/chords/manifest.json",

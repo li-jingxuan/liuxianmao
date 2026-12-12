@@ -39,8 +39,8 @@ v5 在这一基线上增加吉他技巧闭环：
 | 单音标记 | `naturalHarmonic`、`artificialHarmonic` | Note                  | 品位数字两侧 `< >` 与 `[ ]`      |
 | 单音标记 | `tapping`                               | Note                  | 音符上方 `T`                     |
 | 单音标记 | `trill`                                 | Note + 辅助 fret      | `tr`、辅助品位和短波浪线         |
-| 整拍标记 | `strum`                                 | Beat + 连续弦范围      | 和弦中心直线扫弦方向记号         |
-| 整拍标记 | `arpeggio`                              | Beat + 连续弦范围      | 和弦中心波浪线及上行/下行箭头    |
+| 整拍标记 | `strum`                                 | Beat + 连续弦范围     | 和弦中心直线扫弦方向记号         |
+| 整拍标记 | `arpeggio`                              | Beat + 连续弦范围     | 和弦中心波浪线及上行/下行箭头    |
 | 整拍标记 | `pickStroke`                            | Beat                  | 音符上方拨片上拨/下拨符号        |
 | 区间标记 | `palmMute`                              | 起始 Beat + 结束 Beat | 上方 `P.M.` 与延续虚线           |
 | 区间标记 | `letRing`                               | 起始 Beat + 结束 Beat | 上方 `let ring` 与延续虚线       |
@@ -136,17 +136,17 @@ type ILXMTupletRatio =
   | { actual: 4; normal: 3 }
   | { actual: 5; normal: 4 }
   | { actual: 5; normal: 3 }
-  | { actual: 6; normal: 4 };
+  | { actual: 6; normal: 4 }
 
 interface ILXMTuplet {
-  id: string;
-  beatIds: string[];
-  ratio: ILXMTupletRatio;
+  id: string
+  beatIds: string[]
+  ratio: ILXMTupletRatio
 }
 
 interface ILXMMeasure {
   // 既有字段保持
-  tuplets: ILXMTuplet[];
+  tuplets: ILXMTuplet[]
 }
 ```
 
@@ -156,20 +156,20 @@ interface ILXMMeasure {
 
 ```ts
 type ILXMSetTupletCommand = {
-  type: "tuplet.set";
-  trackId: string;
-  measureId: string;
-  startBeatId: string;
-  endBeatId: string;
-  ratio: ILXMTuplet["ratio"];
-};
+  type: 'tuplet.set'
+  trackId: string
+  measureId: string
+  startBeatId: string
+  endBeatId: string
+  ratio: ILXMTuplet['ratio']
+}
 
 type ILXMRemoveTupletCommand = {
-  type: "tuplet.remove";
-  trackId: string;
-  measureId: string;
-  tupletId: string;
-};
+  type: 'tuplet.remove'
+  trackId: string
+  measureId: string
+  tupletId: string
+}
 ```
 
 命令内部展开连续 Beat、重算 group 与后续 Beat tick、验证容量并原子提交。`beat.setRhythm` 若只修改 group 中一个成员会破坏 group，首版应返回 `BEAT_IN_TUPLET`，由整组编辑入口处理；`measure.copy` 复制 group 并重建 tuplet/Beat 引用；拍号缩容若无法保留整个 group 则拒绝。
@@ -184,80 +184,80 @@ layout 在 rhythm lane 输出数字与可选括号：连续连梁已清楚覆盖
 
 ```ts
 export const LXM_TECHNIQUE_TYPES = [
-  "hammerOn",
-  "pullOff",
-  "slideUp",
-  "slideDown",
-  "bend",
-  "vibrato",
-  "naturalHarmonic",
-  "artificialHarmonic",
-  "palmMute",
-  "tie",
-  "tapping",
-  "trill",
-  "strum",
-  "arpeggio",
-  "pickStroke",
-  "letRing",
-] as const;
+  'hammerOn',
+  'pullOff',
+  'slideUp',
+  'slideDown',
+  'bend',
+  'vibrato',
+  'naturalHarmonic',
+  'artificialHarmonic',
+  'palmMute',
+  'tie',
+  'tapping',
+  'trill',
+  'strum',
+  'arpeggio',
+  'pickStroke',
+  'letRing'
+] as const
 
 type ILXMTechnique =
   | {
-      id: string;
-      type: "bend";
-      fromNoteId: string;
-      semitones: 2;
+      id: string
+      type: 'bend'
+      fromNoteId: string
+      semitones: 2
     }
   | {
-      id: string;
-      type: "vibrato" | "naturalHarmonic" | "artificialHarmonic" | "tapping";
-      fromNoteId: string;
+      id: string
+      type: 'vibrato' | 'naturalHarmonic' | 'artificialHarmonic' | 'tapping'
+      fromNoteId: string
     }
   | {
-      id: string;
-      type: "trill";
-      fromNoteId: string;
-      auxiliaryFret: number;
+      id: string
+      type: 'trill'
+      fromNoteId: string
+      auxiliaryFret: number
     }
   | {
-      id: string;
-      type: "hammerOn" | "pullOff" | "slideUp" | "slideDown" | "tie";
-      fromNoteId: string;
-      toNoteId: string;
+      id: string
+      type: 'hammerOn' | 'pullOff' | 'slideUp' | 'slideDown' | 'tie'
+      fromNoteId: string
+      toNoteId: string
     }
   | {
-      id: string;
-      type: "strum";
-      beatId: string;
-      minString: number;
-      maxString: number;
-      stroke: "down" | "up";
+      id: string
+      type: 'strum'
+      beatId: string
+      minString: number
+      maxString: number
+      stroke: 'down' | 'up'
     }
   | {
-      id: string;
-      type: "arpeggio";
-      beatId: string;
-      minString: number;
-      maxString: number;
-      direction: "ascending" | "descending";
+      id: string
+      type: 'arpeggio'
+      beatId: string
+      minString: number
+      maxString: number
+      direction: 'ascending' | 'descending'
     }
   | {
-      id: string;
-      type: "pickStroke";
-      beatId: string;
-      stroke: "down" | "up";
+      id: string
+      type: 'pickStroke'
+      beatId: string
+      stroke: 'down' | 'up'
     }
   | {
-      id: string;
-      type: "palmMute" | "letRing";
-      fromBeatId: string;
-      toBeatId: string;
-    };
+      id: string
+      type: 'palmMute' | 'letRing'
+      fromBeatId: string
+      toBeatId: string
+    }
 
 interface ILXMTrack {
   // 既有字段保持
-  techniques: ILXMTechnique[];
+  techniques: ILXMTechnique[]
 }
 ```
 
@@ -287,34 +287,34 @@ interface ILXMTrack {
 
 ```ts
 enum LXMScoreCommandEnum {
-  AddTechnique = "technique.add",
-  UpdateTechnique = "technique.update",
-  RemoveTechnique = "technique.remove",
+  AddTechnique = 'technique.add',
+  UpdateTechnique = 'technique.update',
+  RemoveTechnique = 'technique.remove'
 }
 
 type DistributiveOmit<T, K extends PropertyKey> = T extends unknown
   ? Omit<T, K>
-  : never;
+  : never
 
-type ILXMTechniqueDraft = DistributiveOmit<ILXMTechnique, "id">;
+type ILXMTechniqueDraft = DistributiveOmit<ILXMTechnique, 'id'>
 
 interface ILXMAddTechniqueCommand {
-  type: LXMScoreCommandEnum.AddTechnique;
-  trackId: string;
-  technique: ILXMTechniqueDraft;
+  type: LXMScoreCommandEnum.AddTechnique
+  trackId: string
+  technique: ILXMTechniqueDraft
 }
 
 interface ILXMUpdateTechniqueCommand {
-  type: LXMScoreCommandEnum.UpdateTechnique;
-  trackId: string;
-  techniqueId: string;
-  technique: ILXMTechniqueDraft;
+  type: LXMScoreCommandEnum.UpdateTechnique
+  trackId: string
+  techniqueId: string
+  technique: ILXMTechniqueDraft
 }
 
 interface ILXMRemoveTechniqueCommand {
-  type: LXMScoreCommandEnum.RemoveTechnique;
-  trackId: string;
-  techniqueId: string;
+  type: LXMScoreCommandEnum.RemoveTechnique
+  trackId: string
+  techniqueId: string
 }
 ```
 
@@ -351,15 +351,15 @@ interface ILXMRemoveTechniqueCommand {
 ```ts
 type ILXMScoreCommandErrorCode =
   | ExistingErrorCode
-  | "TECHNIQUE_NOT_FOUND"
-  | "TECHNIQUE_NOTE_NOT_FOUND"
-  | "TECHNIQUE_BEAT_NOT_FOUND"
-  | "TECHNIQUE_TARGET_INVALID"
-  | "TECHNIQUE_NOTES_NOT_ORDERED"
-  | "TECHNIQUE_REQUIRES_SAME_STRING"
-  | "TECHNIQUE_REQUIRES_SAME_PITCH"
-  | "TECHNIQUE_DIRECTION_MISMATCH"
-  | "TECHNIQUE_CONFLICT";
+  | 'TECHNIQUE_NOT_FOUND'
+  | 'TECHNIQUE_NOTE_NOT_FOUND'
+  | 'TECHNIQUE_BEAT_NOT_FOUND'
+  | 'TECHNIQUE_TARGET_INVALID'
+  | 'TECHNIQUE_NOTES_NOT_ORDERED'
+  | 'TECHNIQUE_REQUIRES_SAME_STRING'
+  | 'TECHNIQUE_REQUIRES_SAME_PITCH'
+  | 'TECHNIQUE_DIRECTION_MISMATCH'
+  | 'TECHNIQUE_CONFLICT'
 ```
 
 所有失败保持 document、revision、历史和当前 selection 不变。
@@ -438,30 +438,30 @@ loader 遇到悬挂引用或非法关系必须失败；layout 不静默跳过非
 系统级输出最适合表达跨小节技巧：
 
 ```ts
-type ILXMTechniqueContinuation = "none" | "fromPrevious" | "toNext" | "both";
+type ILXMTechniqueContinuation = 'none' | 'fromPrevious' | 'toNext' | 'both'
 
 interface ILXMTechniquePathLayout {
-  d: string;
-  strokeWidth: number;
-  dashArray?: string;
-  markerEnd?: "arrow";
+  d: string
+  strokeWidth: number
+  dashArray?: string
+  markerEnd?: 'arrow'
 }
 
 interface ILXMTechniqueSegmentLayout {
-  techniqueId: string;
-  type: ILXMTechnique["type"];
-  systemIndex: number;
-  segmentIndex: number;
-  continuation: ILXMTechniqueContinuation;
-  lane: number;
-  path: ILXMTechniquePathLayout | null;
-  texts: ILXMTextLayout[];
+  techniqueId: string
+  type: ILXMTechnique['type']
+  systemIndex: number
+  segmentIndex: number
+  continuation: ILXMTechniqueContinuation
+  lane: number
+  path: ILXMTechniquePathLayout | null
+  texts: ILXMTextLayout[]
 }
 
 interface ILXMSystemLayout {
   // 既有字段保持
-  techniques: ILXMTechniqueSegmentLayout[];
-  techniqueLaneCount: number;
+  techniques: ILXMTechniqueSegmentLayout[]
+  techniqueLaneCount: number
 }
 ```
 

@@ -86,20 +86,20 @@ apps/website/
 扩展现有类型和常量：
 
 ```ts
-export const LXM_BEAT_KINDS = ["notes", "rest"] as const;
+export const LXM_BEAT_KINDS = ['notes', 'rest'] as const
 
-export type ILXMBeatKind = (typeof LXM_BEAT_KINDS)[number];
+export type ILXMBeatKind = (typeof LXM_BEAT_KINDS)[number]
 ```
 
 `ILXMBeat` 不新增额外字段，仍复用 `rhythm` 与 `tick`：
 
 ```ts
 interface ILXMBeat {
-  id: string;
-  tick: number;
-  rhythm: ILXMRhythm;
-  kind: "notes" | "rest";
-  notes: ILXMNote[];
+  id: string
+  tick: number
+  rhythm: ILXMRhythm
+  kind: 'notes' | 'rest'
+  notes: ILXMNote[]
 }
 ```
 
@@ -116,21 +116,21 @@ interface ILXMBeat {
 
 ```ts
 type ILXMSemanticValidationIssueCode =
-  | "INVALID_RHYTHM"
-  | "BEAT_TICK_NOT_CONTIGUOUS"
-  | "MEASURE_CAPACITY_MISMATCH"
-  | "REST_HAS_NOTES"
-  | "DUPLICATE_NOTE_STRING"
-  | "DUPLICATE_ENTITY_ID"
-  | "INVALID_CHORD_TICK";
+  | 'INVALID_RHYTHM'
+  | 'BEAT_TICK_NOT_CONTIGUOUS'
+  | 'MEASURE_CAPACITY_MISMATCH'
+  | 'REST_HAS_NOTES'
+  | 'DUPLICATE_NOTE_STRING'
+  | 'DUPLICATE_ENTITY_ID'
+  | 'INVALID_CHORD_TICK'
 
 type ILXMSemanticValidationResult =
   | { ok: true }
-  | { ok: false; issues: ILXMSemanticValidationIssue[] };
+  | { ok: false; issues: ILXMSemanticValidationIssue[] }
 
 function validateDocumentSemantics(
-  document: ILXMDocument,
-): ILXMSemanticValidationResult;
+  document: ILXMDocument
+): ILXMSemanticValidationResult
 ```
 
 校验顺序：先调用 `LXMDocumentSchema.safeParse`，结构失败时不进入语义计算；结构成功后再逐轨道、逐小节检查：
@@ -154,45 +154,45 @@ type ILXMScoreCommand =
   | ILXMSetNoteCommand
   | ILXMRemoveNoteCommand
   | {
-      type: "beat.setRhythm";
-      trackId: string;
-      measureId: string;
-      beatId: string;
-      rhythm: ILXMRhythm;
+      type: 'beat.setRhythm'
+      trackId: string
+      measureId: string
+      beatId: string
+      rhythm: ILXMRhythm
     }
   | {
-      type: "beat.setKind";
-      trackId: string;
-      measureId: string;
-      beatId: string;
-      kind: ILXMBeatKind;
+      type: 'beat.setKind'
+      trackId: string
+      measureId: string
+      beatId: string
+      kind: ILXMBeatKind
     }
   | {
-      type: "measure.insert";
-      trackId: string;
-      afterMeasureId?: string;
+      type: 'measure.insert'
+      trackId: string
+      afterMeasureId?: string
     }
   | {
-      type: "measure.copy";
-      trackId: string;
-      measureId: string;
+      type: 'measure.copy'
+      trackId: string
+      measureId: string
     }
   | {
-      type: "measure.remove";
-      trackId: string;
-      measureId: string;
-    };
+      type: 'measure.remove'
+      trackId: string
+      measureId: string
+    }
 ```
 
 所有命令仍使用判别联合返回值。新增错误码至少包括：
 
 ```ts
 type ILXMScoreCommandErrorCode =
-  | "INVALID_RHYTHM"
-  | "MEASURE_OVERFLOW"
-  | "RHYTHM_NOT_REPRESENTABLE"
-  | "CANNOT_REMOVE_LAST_MEASURE"
-  | "SEMANTIC_VALIDATION_FAILED";
+  | 'INVALID_RHYTHM'
+  | 'MEASURE_OVERFLOW'
+  | 'RHYTHM_NOT_REPRESENTABLE'
+  | 'CANNOT_REMOVE_LAST_MEASURE'
+  | 'SEMANTIC_VALIDATION_FAILED'
 ```
 
 ### 5.2 节奏与休止命令规则
@@ -238,10 +238,10 @@ type ILXMScoreCommandErrorCode =
 
 ```ts
 interface ILXMIdFactory {
-  createMeasureId(): string;
-  createBeatId(): string;
-  createNoteId(): string;
-  createChordSymbolId(): string;
+  createMeasureId(): string
+  createBeatId(): string
+  createNoteId(): string
+  createChordSymbolId(): string
 }
 ```
 
@@ -255,18 +255,18 @@ interface ILXMIdFactory {
 
 ```ts
 interface ILXMRestLayout {
-  id: string;
-  beatId: string;
-  measureId: string;
-  rhythm: ILXMRhythm;
-  x: number;
-  y: number;
-  glyph: string;
+  id: string
+  beatId: string
+  measureId: string
+  rhythm: ILXMRhythm
+  x: number
+  y: number
+  glyph: string
 }
 
 interface ILXMMeasureLayout {
   // 既有字段
-  restMarks: ILXMRestLayout[];
+  restMarks: ILXMRestLayout[]
 }
 ```
 

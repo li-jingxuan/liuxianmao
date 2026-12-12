@@ -6,10 +6,10 @@
 
 核心布局的实际输出为：
 
-| System | 小节固有宽度 | System 实际宽度 | 距离目标宽度的空余 |
-| --- | --- | ---: | ---: |
-| 第一行 | `295.2 + 314.4 + 308 + 249.2` | `1166.8` | `213.2` |
-| 第二行 | `317.6 + 324 + 323.2 + 330` | `1294.8` | `85.2` |
+| System | 小节固有宽度                  | System 实际宽度 | 距离目标宽度的空余 |
+| ------ | ----------------------------- | --------------: | -----------------: |
+| 第一行 | `295.2 + 314.4 + 308 + 249.2` |        `1166.8` |            `213.2` |
+| 第二行 | `317.6 + 324 + 323.2 + 330`   |        `1294.8` |             `85.2` |
 
 这不是 SVG 或 CSS 缩放造成的视觉误差。`buildLayout` 在进入页面渲染前已经输出了两个不同的 System 宽度。
 
@@ -61,8 +61,8 @@ MVP v3 暂不增加“末行不拉伸”等页面配置。若后续产品明确�
 buildLayout(document, {
   x: 0,
   y: 0,
-  systemWidth: 1380,
-});
+  systemWidth: 1380
+})
 ```
 
 React 不需要知道剩余空间、缩放比例或小节分配结果。`buildLayout` 保持为整谱布局的唯一外部 seam，使行宽分配、坐标生成和命中修复都集中在核心 layout 模块内。
@@ -79,11 +79,11 @@ React 不需要知道剩余空间、缩放比例或小节分配结果。`buildLa
 
 ```ts
 interface ILXMLayoutMeasureContext {
-  index: number;
-  systemIndex: number;
-  x: number;
-  y: number;
-  assignedWidth?: number;
+  index: number
+  systemIndex: number
+  x: number
+  y: number
+  assignedWidth?: number
 }
 ```
 

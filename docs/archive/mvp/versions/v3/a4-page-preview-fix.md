@@ -5,7 +5,7 @@
 当前页面把谱面直接放在可滚动的编辑器容器中，页面没有“纸张”这一层视觉与尺寸约束。同时，`EditorShell` 使用：
 
 ```ts
-const MVP_V2_SYSTEM_WIDTH = 345 * 4;
+const MVP_V2_SYSTEM_WIDTH = 345 * 4
 ```
 
 即 `systemWidth = 1380`。SVG 又使用 layout 返回的宽高作为自身 `width`、`height`，因此谱面按 1380 个逻辑单位原尺寸渲染。结果是：
@@ -67,7 +67,7 @@ const MVP_V2_SYSTEM_WIDTH = 345 * 4;
 核心 layout 使用无单位的 SVG 逻辑坐标，因此本阶段取整定义：
 
 ```ts
-const A4_CONTENT_WIDTH = 680;
+const A4_CONTENT_WIDTH = 680
 ```
 
 `680` 是页面预览和核心断行之间的显式契约，不应继续用“小节估算宽度 × 固定小节数”表达。每行实际容纳几个小节应由既有 `layoutSystems` 根据小节固有宽度决定。
@@ -92,7 +92,7 @@ const A4_CONTENT_WIDTH = 680;
   <EditorFeedback />
 
   <div className={styles.pageViewport}>
-    <main className={styles.paper} aria-label="A4 乐谱页面">
+    <main className={styles.paper} aria-label='A4 乐谱页面'>
       <svg className={styles.scoreSvg} />
     </main>
   </div>
@@ -113,17 +113,17 @@ const A4_CONTENT_WIDTH = 680;
 页面调用修改为：
 
 ```ts
-const A4_CONTENT_WIDTH = 680;
+const A4_CONTENT_WIDTH = 680
 
 const lxmLayout = useMemo<ILXMLayout | null>(() => {
-  if (!document) return null;
+  if (!document) return null
 
   return buildLayout(document, {
     x: 0,
     y: 0,
-    systemWidth: A4_CONTENT_WIDTH,
-  });
-}, [document]);
+    systemWidth: A4_CONTENT_WIDTH
+  })
+}, [document])
 ```
 
 要求：

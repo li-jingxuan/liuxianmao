@@ -1,60 +1,60 @@
-"use client";
-import Link from "next/link";
-import { Alert } from "antd";
-import { LearningButton as Button } from "./LearningButton";
-import { useEffect, useMemo, useRef, useState } from "react";
+'use client'
+import Link from 'next/link'
+import { Alert } from 'antd'
+import { LearningButton as Button } from './LearningButton'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import type {
   Exercise,
-  GuitarAdvancedData,
-} from "../../lib/guitar-advanced/model";
+  GuitarAdvancedData
+} from '../../lib/guitar-advanced/model'
 import {
   formatExerciseAnswer,
-  gradeExercise,
-} from "../../lib/guitar-advanced/grading";
-import { getNextTarget } from "../../lib/guitar-advanced/progress";
-import { useGuitarAdvancedStore } from "../../stores/guitar-advanced-store";
-import { prepareExerciseMaterials } from "./score-presentation";
-import { PreparedScoreView } from "./GuitarScoreExample";
+  gradeExercise
+} from '../../lib/guitar-advanced/grading'
+import { getNextTarget } from '../../lib/guitar-advanced/progress'
+import { useGuitarAdvancedStore } from '../../stores/guitar-advanced-store'
+import { prepareExerciseMaterials } from './score-presentation'
+import { PreparedScoreView } from './GuitarScoreExample'
 import {
   ExerciseAnswerInput,
-  initialExerciseAnswer,
-} from "./ExerciseAnswerInput";
-import styles from "./LearningUi.module.scss";
+  initialExerciseAnswer
+} from './ExerciseAnswerInput'
+import styles from './LearningUi.module.scss'
 /** 草稿仅在组件内；store 成功接受提交后才展示答案和解析。 */
 export const PracticeQuestion = ({
   exercise,
-  data,
+  data
 }: {
-  exercise: Exercise;
-  data: GuitarAdvancedData;
+  exercise: Exercise
+  data: GuitarAdvancedData
 }) => {
-  const [draft, setDraft] = useState(() => initialExerciseAnswer(exercise));
+  const [draft, setDraft] = useState(() => initialExerciseAnswer(exercise))
   const [error, setError] = useState<string | null>(null),
-    [retry, setRetry] = useState(0);
-  const heading = useRef<HTMLHeadingElement>(null);
+    [retry, setRetry] = useState(0)
+  const heading = useRef<HTMLHeadingElement>(null)
   const progress = useGuitarAdvancedStore((s) => s.progress),
     submit = useGuitarAdvancedStore((s) => s.submitExercise),
     reset = useGuitarAdvancedStore((s) => s.resetExerciseAttempt),
-    visit = useGuitarAdvancedStore((s) => s.setLastVisited);
+    visit = useGuitarAdvancedStore((s) => s.setLastVisited)
   useEffect(() => {
-    visit({ kind: "exercise", id: exercise.id });
-  }, [exercise.id, visit]);
+    visit({ kind: 'exercise', id: exercise.id })
+  }, [exercise.id, visit])
   const materials = useMemo(() => {
-    void retry;
-    return prepareExerciseMaterials(exercise, data);
-  }, [exercise, data, retry]);
+    void retry
+    return prepareExerciseMaterials(exercise, data)
+  }, [exercise, data, retry])
   const result = progress.exerciseResults[exercise.id],
-    answer = result?.answer ?? draft;
+    answer = result?.answer ?? draft
   const canSubmit =
-    materials.ready && gradeExercise(exercise, draft, "validation").ok;
-  const moduleItem = data.modules.find((m) => m.id === exercise.moduleId)!;
+    materials.ready && gradeExercise(exercise, draft, 'validation').ok
+  const moduleItem = data.modules.find((m) => m.id === exercise.moduleId)!
   const next = getNextTarget(data, progress, {
-    kind: "exercise",
-    id: exercise.id,
-  });
+    kind: 'exercise',
+    id: exercise.id
+  })
   const stimulus = exercise.stimulusId
     ? materials.scores[exercise.stimulusId]
-    : null;
+    : null
   return (
     <div className={styles.page}>
       <Link
@@ -66,7 +66,7 @@ export const PracticeQuestion = ({
       <header className={styles.header}>
         <div>
           <span className={styles.muted}>
-            练习 {data.exercises.findIndex((e) => e.id === exercise.id) + 1}/6 ·{" "}
+            练习 {data.exercises.findIndex((e) => e.id === exercise.id) + 1}/6 ·{' '}
             {moduleItem.title}
           </span>
           <h1>{exercise.title}</h1>
@@ -77,16 +77,16 @@ export const PracticeQuestion = ({
       <div className={styles.grid}>
         <section
           className={styles.panel}
-          aria-labelledby="practice-question-title"
+          aria-labelledby='practice-question-title'
         >
-          <h2 id="practice-question-title" ref={heading} tabIndex={-1}>
+          <h2 id='practice-question-title' ref={heading} tabIndex={-1}>
             {exercise.prompt}
           </h2>
           {!materials.ready && (
             <Alert
-              type="error"
-              title="题目素材加载失败，暂不能提交"
-              description={materials.errors.join("；")}
+              type='error'
+              title='题目素材加载失败，暂不能提交'
+              description={materials.errors.join('；')}
               action={
                 <Button onClick={() => setRetry((v) => v + 1)}>重试素材</Button>
               }
@@ -107,13 +107,13 @@ export const PracticeQuestion = ({
             onChange={setDraft}
             materials={materials}
           />
-          {error && <Alert type="error" title={error} />}
+          {error && <Alert type='error' title={error} />}
           {result && (
-            <div role="status" aria-live="polite" style={{ marginTop: 20 }}>
+            <div role='status' aria-live='polite' style={{ marginTop: 20 }}>
               <Alert
                 showIcon
-                type={result.isCorrect ? "success" : "warning"}
-                title={result.isCorrect ? "回答正确" : "回答有误，仍可继续学习"}
+                type={result.isCorrect ? 'success' : 'warning'}
+                title={result.isCorrect ? '回答正确' : '回答有误，仍可继续学习'}
                 description={
                   <>
                     <p>
@@ -132,11 +132,11 @@ export const PracticeQuestion = ({
             {result ? (
               <Button
                 onClick={() => {
-                  const action = reset(exercise.id);
+                  const action = reset(exercise.id)
                   if (action.ok) {
-                    setDraft(initialExerciseAnswer(exercise));
-                    setError(null);
-                    heading.current?.focus();
+                    setDraft(initialExerciseAnswer(exercise))
+                    setError(null)
+                    heading.current?.focus()
                   }
                 }}
               >
@@ -144,25 +144,25 @@ export const PracticeQuestion = ({
               </Button>
             ) : (
               <Button
-                type="primary"
+                type='primary'
                 disabled={!canSubmit}
                 onClick={() => {
-                  const action = submit(exercise.id, draft);
+                  const action = submit(exercise.id, draft)
                   setError(
                     action.ok
                       ? null
-                      : action.reason === "alreadySubmitted"
-                        ? "当前题已提交，请先重新练习。"
-                        : "答案无效，请重新选择。",
-                  );
+                      : action.reason === 'alreadySubmitted'
+                        ? '当前题已提交，请先重新练习。'
+                        : '答案无效，请重新选择。'
+                  )
                 }}
               >
                 提交答案
               </Button>
             )}
             {result && (
-              <Button type="primary" href={next?.href ?? "/guitar-advanced"}>
-                {next ? `下一步：${next.title}` : "返回学习路径"}
+              <Button type='primary' href={next?.href ?? '/guitar-advanced'}>
+                {next ? `下一步：${next.title}` : '返回学习路径'}
               </Button>
             )}
             <Button href={`/guitar-advanced/modules/${moduleItem.id}`}>
@@ -171,11 +171,11 @@ export const PracticeQuestion = ({
           </div>
         </section>
         <aside className={`${styles.panel} ${styles.sticky}`}>
-          <h2>{result ? "答案解析" : "作答说明"}</h2>
+          <h2>{result ? '答案解析' : '作答说明'}</h2>
           <p>
             {result
               ? exercise.explanation
-              : "按题干要求完成选择或排序，提交后查看正确答案与解析。答错也会记录完成，可以重做复习。"}
+              : '按题干要求完成选择或排序，提交后查看正确答案与解析。答错也会记录完成，可以重做复习。'}
           </p>
           <h3>相关理论</h3>
           <ul className={styles.list}>
@@ -191,5 +191,5 @@ export const PracticeQuestion = ({
         </aside>
       </div>
     </div>
-  );
-};
+  )
+}

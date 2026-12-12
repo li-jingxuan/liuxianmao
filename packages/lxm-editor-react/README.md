@@ -40,24 +40,24 @@ React 包依赖同版本 Core，并从包根入口重新导出 Core 的公开 AP
 导入组件、会话工厂和样式，给嵌入编辑器的容器一个明确的高度。独占窗口的应用可传入 `fullPage`，并导入 `@liuxianmao/lxm-editor-react/page.css` 使用与 Web 相同的页面字体、颜色和浮层样式。整页模式填满视口，窗口窄于 1400px 时可横向滚动。
 
 ```tsx
-"use client";
+'use client'
 
-import { useState } from "react";
-import { createEditorSession, LxmEditor } from "@liuxianmao/lxm-editor-react";
-import "@liuxianmao/lxm-editor-react/styles.css";
+import { useState } from 'react'
+import { createEditorSession, LxmEditor } from '@liuxianmao/lxm-editor-react'
+import '@liuxianmao/lxm-editor-react/styles.css'
 
 export function ScoreWorkspace({ initialScore }: { initialScore?: unknown }) {
   const [session] = useState(() =>
     createEditorSession(initialScore, {
-      onError: ({ message }) => console.error(message),
-    }),
-  );
+      onError: ({ message }) => console.error(message)
+    })
+  )
 
   return (
-    <div style={{ height: "100dvh", minHeight: 0 }}>
+    <div style={{ height: '100dvh', minHeight: 0 }}>
       <LxmEditor session={session} />
     </div>
-  );
+  )
 }
 ```
 
@@ -83,16 +83,16 @@ export function ScoreWorkspace({ initialScore }: { initialScore?: unknown }) {
 应用可以在 `change` 时保存已提交的快照。快照引用在文档变化前保持稳定，可以直接用 `useSyncExternalStore` 读取，例如在编辑器外显示曲名。
 
 ```tsx
-import { useSyncExternalStore } from "react";
-import type { EditorSession } from "@liuxianmao/lxm-editor-react";
+import { useSyncExternalStore } from 'react'
+import type { EditorSession } from '@liuxianmao/lxm-editor-react'
 
 export function ScoreTitle({ session }: { session: EditorSession }) {
   const score = useSyncExternalStore(
-    (notify) => session.on("change", notify),
+    (notify) => session.on('change', notify),
     session.getDocument,
-    session.getDocument,
-  );
-  return <h1>{score?.score.title || "未命名曲谱"}</h1>;
+    session.getDocument
+  )
+  return <h1>{score?.score.title || '未命名曲谱'}</h1>
 }
 ```
 
@@ -108,12 +108,12 @@ export function ScoreTitle({ session }: { session: EditorSession }) {
 import {
   LxmEditor,
   LXMScoreCommandEnum,
-  type EditorSession,
-} from "@liuxianmao/lxm-editor-react";
+  type EditorSession
+} from '@liuxianmao/lxm-editor-react'
 
 export function CustomScoreEditor({ session }: { session: EditorSession }) {
   return (
-    <div style={{ height: "100dvh" }}>
+    <div style={{ height: '100dvh' }}>
       <LxmEditor
         session={session}
         toolbar={({
@@ -126,45 +126,45 @@ export function CustomScoreEditor({ session }: { session: EditorSession }) {
           undo,
           redo,
           sidebarCollapsed,
-          toggleSidebar,
+          toggleSidebar
         }) => {
-          const track = document?.score.tracks[0];
-          const lastMeasure = track?.measures.at(-1);
+          const track = document?.score.tracks[0]
+          const lastMeasure = track?.measures.at(-1)
           return (
             <>
               <button
-                type="button"
+                type='button'
                 disabled={readOnly || blocked || !lastMeasure}
                 onClick={() => {
-                  if (!track || !lastMeasure) return;
+                  if (!track || !lastMeasure) return
                   void execute({
                     type: LXMScoreCommandEnum.InsertMeasure,
                     trackId: track.id,
-                    afterMeasureId: lastMeasure.id,
-                  });
+                    afterMeasureId: lastMeasure.id
+                  })
                 }}
               >
                 追加空小节
               </button>
-              <button type="button" disabled={!canUndo} onClick={undo}>
+              <button type='button' disabled={!canUndo} onClick={undo}>
                 撤销
               </button>
-              <button type="button" disabled={!canRedo} onClick={redo}>
+              <button type='button' disabled={!canRedo} onClick={redo}>
                 重做
               </button>
               <button
-                type="button"
+                type='button'
                 aria-expanded={!sidebarCollapsed}
                 onClick={toggleSidebar}
               >
                 属性
               </button>
             </>
-          );
+          )
         }}
       />
     </div>
-  );
+  )
 }
 ```
 
@@ -175,37 +175,37 @@ export function CustomScoreEditor({ session }: { session: EditorSession }) {
 ```tsx
 import {
   LxmEditorFileActions,
-  type EditorSession,
-} from "@liuxianmao/lxm-editor-react";
+  type EditorSession
+} from '@liuxianmao/lxm-editor-react'
 
 export function HomeScoreActions({
   session,
-  openEditor,
+  openEditor
 }: {
-  session: EditorSession;
-  openEditor: () => void;
+  session: EditorSession
+  openEditor: () => void
 }) {
   return (
     <LxmEditorFileActions session={session} onReplacement={openEditor}>
       {({ newScore, importScore, notice }) => (
         <>
           <button
-            type="button"
+            type='button'
             onClick={(event) => newScore(event.currentTarget)}
           >
             新建曲谱
           </button>
           <button
-            type="button"
+            type='button'
             onClick={(event) => importScore(event.currentTarget)}
           >
             导入曲谱
           </button>
-          {notice && <p role="status">{notice}</p>}
+          {notice && <p role='status'>{notice}</p>}
         </>
       )}
     </LxmEditorFileActions>
-  );
+  )
 }
 ```
 
@@ -214,18 +214,18 @@ export function HomeScoreActions({
 每个同时挂载的编辑工作区使用独立会话。这样，两份谱各自维护文档、选区、草稿、剪贴板和撤销历史，谱面快捷键作用于当前交互的工作区。
 
 ```tsx
-import { useState } from "react";
-import { createEditorSession, LxmEditor } from "@liuxianmao/lxm-editor-react";
+import { useState } from 'react'
+import { createEditorSession, LxmEditor } from '@liuxianmao/lxm-editor-react'
 
 export function CompareScores({
   left,
-  right,
+  right
 }: {
-  left: unknown;
-  right: unknown;
+  left: unknown
+  right: unknown
 }) {
-  const [leftSession] = useState(() => createEditorSession(left));
-  const [rightSession] = useState(() => createEditorSession(right));
+  const [leftSession] = useState(() => createEditorSession(left))
+  const [rightSession] = useState(() => createEditorSession(right))
   return (
     <>
       <div style={{ height: 480 }}>
@@ -235,7 +235,7 @@ export function CompareScores({
         <LxmEditor session={rightSession} />
       </div>
     </>
-  );
+  )
 }
 ```
 

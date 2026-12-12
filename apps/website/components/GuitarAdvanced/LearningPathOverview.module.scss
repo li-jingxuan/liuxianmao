@@ -165,7 +165,7 @@
   background: #fff;
 }
 
-.moduleCard[data-status="即将开放"] {
+.moduleCard[data-status='即将开放'] {
   background: #fbfcfe;
 }
 
@@ -183,17 +183,17 @@
   font-size: 11px;
 }
 
-.statusTag[data-tone="blue"] {
+.statusTag[data-tone='blue'] {
   background: #f0f7ff;
   color: #285be0;
 }
 
-.statusTag[data-tone="green"] {
+.statusTag[data-tone='green'] {
   background: #eaf7f0;
   color: #19734f;
 }
 
-.statusTag[data-tone="muted"] {
+.statusTag[data-tone='muted'] {
   background: #f4f6fa;
   color: #a3adbc;
 }

@@ -89,11 +89,11 @@ ILXMLayout
 
 ```ts
 interface ActiveCursor {
-  trackId: string;
-  systemIndex: number;
-  measureId: string;
-  beatId: string;
-  string: number;
+  trackId: string
+  systemIndex: number
+  measureId: string
+  beatId: string
+  string: number
 }
 ```
 
@@ -119,13 +119,13 @@ interface ActiveCursor {
 ```ts
 type ScoreCommand =
   | {
-      type: "note.set";
-      measureId: string;
-      beatId: string;
-      string: number;
-      fret: number;
+      type: 'note.set'
+      measureId: string
+      beatId: string
+      string: number
+      fret: number
     }
-  | { type: "note.remove"; measureId: string; beatId: string; string: number };
+  | { type: 'note.remove'; measureId: string; beatId: string; string: number }
 ```
 
 行为规则：

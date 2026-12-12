@@ -1,11 +1,11 @@
-import type { ILXMLayoutDensity, ILXMLayoutPurpose } from "../layout-types";
+import type { ILXMLayoutDensity, ILXMLayoutPurpose } from '../layout-types'
 
 /** 编辑净空与成品净空只改变投影，不进入音乐时间、文档和历史。 */
 export const numberedLayoutProfile = (
-  purpose: ILXMLayoutPurpose = "presentation",
-  density: ILXMLayoutDensity = "comfortable",
+  purpose: ILXMLayoutPurpose = 'presentation',
+  density: ILXMLayoutDensity = 'comfortable'
 ) =>
-  purpose === "editing"
+  purpose === 'editing'
     ? {
         purpose,
         glyphGap: 4,
@@ -17,14 +17,14 @@ export const numberedLayoutProfile = (
         tieHeight: [2.5, 4] as const,
         slurHeight: [3.5, 5.5] as const,
         widths:
-          density === "compact"
+          density === 'compact'
             ? {
                 whole: 32,
                 half: 26,
                 quarter: 22,
                 eighth: 16,
                 sixteenth: 12,
-                thirtySecond: 11,
+                thirtySecond: 11
               }
             : {
                 whole: 40,
@@ -32,8 +32,8 @@ export const numberedLayoutProfile = (
                 quarter: 26,
                 eighth: 24,
                 sixteenth: 22,
-                thirtySecond: 20,
-              },
+                thirtySecond: 20
+              }
       }
     : {
         purpose,
@@ -46,14 +46,14 @@ export const numberedLayoutProfile = (
         tieHeight: [2, 3.5] as const,
         slurHeight: [3, 5] as const,
         widths:
-          density === "compact"
+          density === 'compact'
             ? {
                 whole: 28,
                 half: 22,
                 quarter: 20,
                 eighth: 16,
                 sixteenth: 12,
-                thirtySecond: 11,
+                thirtySecond: 11
               }
             : {
                 whole: 32,
@@ -61,7 +61,7 @@ export const numberedLayoutProfile = (
                 quarter: 20,
                 eighth: 18,
                 sixteenth: 16,
-                thirtySecond: 15,
-              },
-      };
-export type NumberedLayoutProfile = ReturnType<typeof numberedLayoutProfile>;
+                thirtySecond: 15
+              }
+      }
+export type NumberedLayoutProfile = ReturnType<typeof numberedLayoutProfile>

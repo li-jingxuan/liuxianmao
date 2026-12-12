@@ -17980,17 +17980,13 @@
                 "id": "repeat-ending-794-1",
                 "startMeasureId": "measure-362-1",
                 "endMeasureId": "measure-365-1",
-                "passes": [
-                  1
-                ]
+                "passes": [1]
               },
               {
                 "id": "repeat-ending-795-1",
                 "startMeasureId": "measure-395-1",
                 "endMeasureId": "measure-408-1",
-                "passes": [
-                  2
-                ]
+                "passes": [2]
               }
             ]
           }

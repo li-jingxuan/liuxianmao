@@ -17,8 +17,8 @@ MVP v4 已支持点击、拖动和键盘操作形成 `Beat × String` 的 TAB �
 
 ```ts
 interface ILXMBeatLayout {
-  x: number;
-  width: number;
+  x: number
+  width: number
 }
 ```
 
@@ -93,15 +93,15 @@ Beat ●──────────┐
 
 ```ts
 interface ILXMBeatCellBounds {
-  left: number;
-  right: number;
-  width: number;
+  left: number
+  right: number
+  width: number
 }
 
 function getBeatCellBounds(
   measure: ILXMMeasureLayout,
-  beatId: string,
-): ILXMBeatCellBounds | null;
+  beatId: string
+): ILXMBeatCellBounds | null
 ```
 
 该函数只消费最终 `ILXMMeasureLayout`，不得读取 document tick、页面尺寸、DOM 或 React 状态。
@@ -141,7 +141,7 @@ right = measure.x + measure.width
 最终统一计算：
 
 ```ts
-width = right - left;
+width = right - left
 ```
 
 首尾使用 measure 边界，保证小节左右区域没有无法点击的盲区，也避免选框越过小节线。对于等间距的内部 Beat，时间锚点恰好位于选框水平中心；对于不等间距节奏，边界仍服从“距离最近的 Beat”规则，并确保相邻单元格连续且不重叠。
@@ -178,14 +178,14 @@ width: beat.width,
 改为：
 
 ```ts
-const bounds = getBeatCellBounds(measure, beat.id);
-if (!bounds) return null;
+const bounds = getBeatCellBounds(measure, beat.id)
+if (!bounds) return null
 
 return {
   // 其他稳定业务字段保持不变
   x: bounds.left,
-  width: bounds.width,
-};
+  width: bounds.width
+}
 ```
 
 垂直边界继续复用 `getStringCellBounds`，本 fix 不改变弦方向的单元格高度。
@@ -195,14 +195,14 @@ return {
 `getBeatSpan` 继续筛选当前 measure 中被选中的 Beat，但水平范围改为：
 
 ```ts
-const firstBounds = getBeatCellBounds(measure, first.id);
-const lastBounds = getBeatCellBounds(measure, last.id);
+const firstBounds = getBeatCellBounds(measure, first.id)
+const lastBounds = getBeatCellBounds(measure, last.id)
 
 return {
   beats,
   x: firstBounds.left,
-  width: lastBounds.right - firstBounds.left,
-};
+  width: lastBounds.right - firstBounds.left
+}
 ```
 
 这样单格、横向范围和二维矩形使用同一套水平边界。跨 measure/system 时，每个片段分别根据所属 measure 的首尾 Beat 计算，不跨小节线或换行连接。

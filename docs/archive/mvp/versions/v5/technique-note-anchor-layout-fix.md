@@ -75,35 +75,35 @@ technique area 顶部，因此技巧与 staff 的距离包含了完整 technique
 
 ```ts
 interface ILXMRect {
-  x: number;
-  y: number;
-  width: number;
-  height: number;
+  x: number
+  y: number
+  width: number
+  height: number
 }
 
 interface ILXMTechniqueAnchorGeometry {
-  x1: number;
-  y1: number;
+  x1: number
+  y1: number
   /** 单音技巧可以省略第二锚点。 */
-  x2?: number;
-  y2?: number;
+  x2?: number
+  y2?: number
 }
 
 interface ILXMTechniqueGeometryPlan {
-  anchors: ILXMTechniqueAnchorGeometry;
-  path: ILXMTechniquePathLayout | null;
-  texts: ILXMTextLayout[];
+  anchors: ILXMTechniqueAnchorGeometry
+  path: ILXMTechniquePathLayout | null
+  texts: ILXMTextLayout[]
   /** stroke、文字、箭头等全部可见内容的确定性包围框。 */
-  visualBounds: ILXMRect;
+  visualBounds: ILXMRect
   /** visualBounds 加碰撞净空，供 lane 分配使用。 */
-  collisionBounds: ILXMRect;
+  collisionBounds: ILXMRect
 }
 
 interface ILXMTechniqueCandidate {
   // 保留既有字段
   /** 区间技巧必须保存当前 segment 实际覆盖的 Beat，不能只保留首尾 X。 */
-  coveredBeatIds: string[];
-  naturalPlan: ILXMTechniqueGeometryPlan;
+  coveredBeatIds: string[]
+  naturalPlan: ILXMTechniqueGeometryPlan
 }
 ```
 
@@ -117,14 +117,14 @@ interface ILXMTechniqueCandidate {
 在 `layout-constants.ts` 中新增并集中维护：
 
 ```ts
-export const LXM_TECHNIQUE_NOTE_CLEARANCE_Y = 5;
-export const LXM_FRET_TEXT_FONT_SIZE = 12;
-export const LXM_FRET_TEXT_HALO_WIDTH = 2.5;
-export const LXM_TECHNIQUE_FRET_GAP_X = 2;
-export const LXM_TECHNIQUE_CURVE_HEIGHT = 8;
-export const LXM_TECHNIQUE_COLLISION_PADDING = 2;
-export const LXM_TECHNIQUE_ARROW_WIDTH = 5;
-export const LXM_TECHNIQUE_ARROW_HEIGHT = 5;
+export const LXM_TECHNIQUE_NOTE_CLEARANCE_Y = 5
+export const LXM_FRET_TEXT_FONT_SIZE = 12
+export const LXM_FRET_TEXT_HALO_WIDTH = 2.5
+export const LXM_TECHNIQUE_FRET_GAP_X = 2
+export const LXM_TECHNIQUE_CURVE_HEIGHT = 8
+export const LXM_TECHNIQUE_COLLISION_PADDING = 2
+export const LXM_TECHNIQUE_ARROW_WIDTH = 5
+export const LXM_TECHNIQUE_ARROW_HEIGHT = 5
 ```
 
 具体数值以浏览器视觉验收为准，但不得继续散落 `- 4`、`+ 3`、`- 8` 等无法说明
@@ -142,7 +142,7 @@ SVG marker 也属于几何契约。bend、strum、arpeggio 使用的箭头尺寸
 const getFretTextHalfWidth = (note: ILXMNoteLayout): number =>
   estimateFretTextWidth(note.fretText, LXM_FRET_TEXT_FONT_SIZE) / 2 +
   LXM_FRET_TEXT_HALO_WIDTH +
-  LXM_TECHNIQUE_FRET_GAP_X;
+  LXM_TECHNIQUE_FRET_GAP_X
 ```
 
 首版可以使用按字符数和目标字体校准的保守估算；若未来引入字体度量表，函数 interface
@@ -155,7 +155,7 @@ const getFretTextHalfWidth = (note: ILXMNoteLayout): number =>
 ```ts
 const naturalBaselineY =
   Math.min(...anchorNotes.map((note) => note.y)) -
-  LXM_TECHNIQUE_NOTE_CLEARANCE_Y;
+  LXM_TECHNIQUE_NOTE_CLEARANCE_Y
 ```
 
 当前连接技巧要求同弦，因此同 system 的起止 Note 通常具有相同 Y。仍使用
@@ -164,8 +164,7 @@ const naturalBaselineY =
 最终基线为：
 
 ```ts
-const finalBaselineY =
-  naturalBaselineY - lane * LXM_TECHNIQUE_LANE_HEIGHT;
+const finalBaselineY = naturalBaselineY - lane * LXM_TECHNIQUE_LANE_HEIGHT
 ```
 
 因此 lane 0 最接近音符，lane 1、2 依次向上远离 staff。
@@ -303,8 +302,8 @@ trill 和 pickStroke 属于 `noteLocal`，允许进入弦间区域；palm mute�
 ```ts
 const topExtension = Math.max(
   0,
-  baseSystem.y + LXM_TECHNIQUE_AREA_PADDING_TOP - minTechniqueVisualY,
-);
+  baseSystem.y + LXM_TECHNIQUE_AREA_PADDING_TOP - minTechniqueVisualY
+)
 ```
 
 同一个 system 内 staff 和技巧 plan 接受相同的后续平移，因此它们的相对距离保持不变。

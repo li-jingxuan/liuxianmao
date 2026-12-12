@@ -93,7 +93,7 @@
       border-color: #ccd5e3;
       border-radius: 5px;
 
-      &[aria-pressed="true"] {
+      &[aria-pressed='true'] {
         color: #285be0;
         background: #edf3ff;
         border-color: #8ba8eb;
@@ -268,7 +268,7 @@
     }
 
     &::after {
-      content: "";
+      content: '';
       flex: none;
       width: 6px;
       height: 6px;
@@ -328,7 +328,7 @@
     font-size: 13px;
   }
 
-  [data-settings-group="label"] {
+  [data-settings-group='label'] {
     padding-top: 17px;
     border-top: 1px solid #e6ebf3;
   }

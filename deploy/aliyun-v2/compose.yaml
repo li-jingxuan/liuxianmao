@@ -41,6 +41,7 @@ services:
       PORT: "${PORT:-3100}"
       # 密钥仅注入 server 运行环境。由 server 启动时校验，避免未启用 profile 时插值失败。
       API_KEY: "${API_KEY:-}"
+      MODEL: "${MODEL:-}"
       DATA_DIR: "${DATA_DIR:-/var/lib/liuxianmao}"
     volumes:
       # 在宿主机预建同名绝对路径并授权给镜像的 node 用户。缺失时直接报错，避免误挂空目录。

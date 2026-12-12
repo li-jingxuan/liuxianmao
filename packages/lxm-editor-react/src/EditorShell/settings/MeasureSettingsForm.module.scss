@@ -29,7 +29,9 @@
   align-items: center;
   gap: 6px;
 
-  h3 { margin: 0; }
+  h3 {
+    margin: 0;
+  }
 }
 
 .labelHelp {
@@ -50,11 +52,18 @@
     gap: 12px;
     align-items: start;
   }
-  .insertionRow > :global(.ant-form-item) { margin-bottom: 0; }
+  .insertionRow > :global(.ant-form-item) {
+    margin-bottom: 0;
+  }
 }
 .copyRange {
   min-width: 0;
-  > span { display: block; margin-bottom: 8px; font-size: 12px; line-height: 22px; }
+  > span {
+    display: block;
+    margin-bottom: 8px;
+    font-size: 12px;
+    line-height: 22px;
+  }
 }
 .rangeInputs {
   display: grid;
@@ -62,19 +71,32 @@
   gap: 8px;
   align-items: center;
 
-  > span { color: #626e82; text-align: center; }
+  > span {
+    color: #626e82;
+    text-align: center;
+  }
 }
 .rangeField {
   display: flex;
   min-width: 0;
   align-items: center;
-  :global(.ant-select) { flex: 1; min-width: 0; }
+  :global(.ant-select) {
+    flex: 1;
+    min-width: 0;
+  }
 }
 .insertionRow {
   display: flex;
   gap: 12px;
   align-items: flex-end;
 
-  > :global(.ant-form-item) { flex: 1; min-width: 0; }
+  > :global(.ant-form-item) {
+    flex: 1;
+    min-width: 0;
+  }
 }
-.copyConfirm { flex: none; height: 37px; padding-inline: 16px; }
+.copyConfirm {
+  flex: none;
+  height: 37px;
+  padding-inline: 16px;
+}

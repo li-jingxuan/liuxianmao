@@ -44,7 +44,7 @@
 
 .presets button,
 .display button {
-  &[aria-pressed="true"] {
+  &[aria-pressed='true'] {
     color: var(--accent);
     border-color: var(--accent);
     background: var(--accent-soft, #edf3ff);
@@ -60,7 +60,12 @@
   padding: 8px 10px;
   border-radius: 8px;
   background: #f3f6fa;
-  > button { flex: none; height: auto; padding: 0; font-size: 12px; }
+  > button {
+    flex: none;
+    height: auto;
+    padding: 0;
+    font-size: 12px;
+  }
 
   > svg {
     flex: 0 0 68px;
@@ -74,7 +79,12 @@
     font-size: 13px;
     font-weight: 600;
   }
-  button { height: auto; padding: 4px 0 0; font-size: 12px; color: #2457eb; }
+  button {
+    height: auto;
+    padding: 4px 0 0;
+    font-size: 12px;
+    color: #2457eb;
+  }
 }
 
 .tuning {
@@ -129,4 +139,15 @@
   // 气泡从 hidden 变为 visible 时，不能让输入的 all 过渡延迟可聚焦状态。
   transition-property: border-color, box-shadow, background-color, color;
 }
-.nameRow { display: flex; align-items: center; gap: 8px; > input { min-width: 0; } > button { flex: none; height: 32px; } }
+.nameRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  > input {
+    min-width: 0;
+  }
+  > button {
+    flex: none;
+    height: 32px;
+  }
+}

@@ -88,15 +88,15 @@ v4 不增加多 Beat rhythm/rest 命令。选区包含多个 Beat 时，页面�
 
 ```ts
 interface ILXMTabCellReference {
-  trackId: string;
-  measureId: string;
-  beatId: string;
-  string: number;
+  trackId: string
+  measureId: string
+  beatId: string
+  string: number
 }
 
 interface ILXMTabCellSelection {
-  anchor: ILXMTabCellReference;
-  focus: ILXMTabCellReference;
+  anchor: ILXMTabCellReference
+  focus: ILXMTabCellReference
 }
 ```
 
@@ -118,25 +118,25 @@ interface ILXMTabCellSelection {
 
 ```ts
 interface ILXMOrderedBeat {
-  trackId: string;
-  measureId: string;
-  measureIndex: number;
-  beatId: string;
-  beatIndex: number;
+  trackId: string
+  measureId: string
+  measureIndex: number
+  beatId: string
+  beatIndex: number
 }
 
 interface ILXMResolvedTabCellRange {
-  trackId: string;
-  beats: ILXMOrderedBeat[];
-  startString: number;
-  endString: number;
-  cellCount: number;
+  trackId: string
+  beats: ILXMOrderedBeat[]
+  startString: number
+  endString: number
+  cellCount: number
 }
 
 function resolveTabCellSelection(
   document: ILXMDocument,
-  selection: ILXMTabCellSelection,
-): ILXMResolveTabCellSelectionResult;
+  selection: ILXMTabCellSelection
+): ILXMResolveTabCellSelectionResult
 ```
 
 Beat 排序固定为 `track.measures` 数组顺序，再按 beat `tick` 升序。范围解析使用端点在该顺序中的最小/最大索引以及弦号最小/最大值，因此正向、反向和对角拖动得到同一个规范矩形。
@@ -179,28 +179,28 @@ v4 不定义 Cmd/Ctrl+A、C、X、V。快捷键仅在编辑器拥有焦点，且
 
 ```ts
 interface ILXMTabCellRange {
-  trackId: string;
+  trackId: string
   anchor: {
-    measureId: string;
-    beatId: string;
-    string: number;
-  };
+    measureId: string
+    beatId: string
+    string: number
+  }
   focus: {
-    measureId: string;
-    beatId: string;
-    string: number;
-  };
+    measureId: string
+    beatId: string
+    string: number
+  }
 }
 
 interface ILXMSetNotesInRectCommand {
-  type: "note.setRect";
-  range: ILXMTabCellRange;
-  fret: number;
+  type: 'note.setRect'
+  range: ILXMTabCellRange
+  fret: number
 }
 
 interface ILXMRemoveNotesInRectCommand {
-  type: "note.removeRect";
-  range: ILXMTabCellRange;
+  type: 'note.removeRect'
+  range: ILXMTabCellRange
 }
 ```
 
@@ -236,8 +236,8 @@ interface ILXMRemoveNotesInRectCommand {
 ```ts
 type ILXMScoreCommandErrorCode =
   | ExistingErrorCode
-  | "INVALID_TAB_CELL_RANGE"
-  | "TAB_CELL_RANGE_TOO_LARGE";
+  | 'INVALID_TAB_CELL_RANGE'
+  | 'TAB_CELL_RANGE_TOO_LARGE'
 ```
 
 为避免一次误选造成主线程长时间阻塞，首版限制矩形最多 512 个单元格。超限、目标失效或任一参数非法时整次失败，document、revision、选区和历史均保持不变。
@@ -267,15 +267,15 @@ type ILXMScoreCommandErrorCode =
 
 ```ts
 interface EditorStore {
-  document: ILXMDocument;
-  selection: ILXMTabCellSelection | null;
-  errorMessage: string | null;
-  execute(command: ILXMScoreCommand): void;
-  setSelection(selection: ILXMTabCellSelection | null): void;
-  undo(): void;
-  redo(): void;
-  canUndo: boolean;
-  canRedo: boolean;
+  document: ILXMDocument
+  selection: ILXMTabCellSelection | null
+  errorMessage: string | null
+  execute(command: ILXMScoreCommand): void
+  setSelection(selection: ILXMTabCellSelection | null): void
+  undo(): void
+  redo(): void
+  canUndo: boolean
+  canRedo: boolean
 }
 ```
 
@@ -283,10 +283,10 @@ interface EditorStore {
 
 ```ts
 type ILXMApplyScoreCommandSuccess = {
-  ok: true;
-  changed: boolean;
-  document: ILXMDocument;
-};
+  ok: true
+  changed: boolean
+  document: ILXMDocument
+}
 ```
 
 - `changed: false` 返回原 document 引用且不增加 revision；
@@ -353,26 +353,26 @@ apps/website/
 
 ```ts
 interface ILXMTabCellSelectionRect {
-  systemIndex: number;
-  measureId: string;
-  beatIds: string[];
-  startString: number;
-  endString: number;
-  x: number;
-  y: number;
-  width: number;
-  height: number;
+  systemIndex: number
+  measureId: string
+  beatIds: string[]
+  startString: number
+  endString: number
+  x: number
+  y: number
+  width: number
+  height: number
 }
 
 function layoutTabCellSelection(
   layout: ILXMLayout,
-  selection: ILXMResolvedTabCellRange,
-): ILXMTabCellSelectionRect[];
+  selection: ILXMResolvedTabCellRange
+): ILXMTabCellSelectionRect[]
 
 function layoutTabCellCaret(
   layout: ILXMLayout,
-  focus: ILXMTabCellReference,
-): ILXMTabCellCaretLayout | null;
+  focus: ILXMTabCellReference
+): ILXMTabCellCaretLayout | null
 ```
 
 - 每个 measure/system 生成独立矩形，不能跨换行连接；

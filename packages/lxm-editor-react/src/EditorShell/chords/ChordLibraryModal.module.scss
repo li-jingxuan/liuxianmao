@@ -160,7 +160,7 @@
     font-weight: 500;
     line-height: 1.25;
   }
-  &[aria-pressed="true"] {
+  &[aria-pressed='true'] {
     border-color: var(--library-blue);
     color: var(--library-blue);
     background: #eef3ff;
@@ -243,13 +243,30 @@
 }
 .tonalityBrowser {
   grid-column: 1;
-  display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; flex: none;
-  font-size: 12px; color: var(--library-sub);
-  :global(.ant-select) { min-width: 86px; }
-  button { padding-inline: 0; font-size: 12px; }
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 14px;
+  flex: none;
+  font-size: 12px;
+  color: var(--library-sub);
+  :global(.ant-select) {
+    min-width: 86px;
+  }
+  button {
+    padding-inline: 0;
+    font-size: 12px;
+  }
 }
-.detail > div:has(> svg) { max-width: 100%; justify-self: center; }
-.segmented, .filters { flex-shrink: 0; }
+.detail > div:has(> svg) {
+  max-width: 100%;
+  justify-self: center;
+}
+.segmented,
+.filters {
+  flex-shrink: 0;
+}
 .tag {
   font-size: 0.78rem;
   border-radius: 4px;
@@ -281,12 +298,12 @@
     font-size: 0.76rem;
     line-height: 1.7;
   }
-  &[aria-current="true"] {
+  &[aria-current='true'] {
     border: 1px solid var(--library-blue);
     border-radius: 6px;
     background: #eef3ff;
   }
-  &[aria-pressed="true"] {
+  &[aria-pressed='true'] {
     border-color: var(--library-blue);
     color: var(--library-blue);
     background: #eef3ff;

@@ -1,8 +1,7 @@
-
 // 编辑谱面的缩放容器与交互标记；成品打印分页由 score-print.module.scss 管理。
 /** TAB 与拍号是乐谱正文，打印时保留；这里只集中设置文字的视觉重量。 */
 .tabLabel {
-  font-family: Georgia, "Times New Roman", serif;
+  font-family: Georgia, 'Times New Roman', serif;
   font-weight: 400;
   // 细白描边只清理穿过字形的弦线，仍能看出六线谱在 TAB 谱号区域连续延伸。
   paint-order: stroke fill;
@@ -11,7 +10,7 @@
 }
 
 .timeSignatureLayer {
-  font-family: Georgia, "Times New Roman", serif;
+  font-family: Georgia, 'Times New Roman', serif;
   font-weight: 400;
 }
 
@@ -41,10 +40,20 @@
 }
 
 .playbackCursor {
-  rect { fill: #2454bc; fill-opacity: 0.13; }
-  line { stroke: #2454bc; stroke-width: 2; }
-  &[data-paused] { opacity: 0.58; }
-  @media print { display: none; }
+  rect {
+    fill: #2454bc;
+    fill-opacity: 0.13;
+  }
+  line {
+    stroke: #2454bc;
+    stroke-width: 2;
+  }
+  &[data-paused] {
+    opacity: 0.58;
+  }
+  @media print {
+    display: none;
+  }
 }
 
 .scoreTail,
@@ -113,7 +122,6 @@
   overscroll-behavior: contain;
   overflow-anchor: none;
   background: var(--panel-muted);
-
 }
 
 .scoreStage {
@@ -164,7 +172,7 @@
     paint-order: stroke;
   }
 
-  [data-active="true"] {
+  [data-active='true'] {
     fill: #2864e3;
   }
 }
@@ -231,7 +239,7 @@
   }
 
   // 琶音使用波线路径的描边扩大点选区域，避免 SVG 将开放曲线两端连起来命中整块填充区。
-  path[data-strum-hit="arrow"] {
+  path[data-strum-hit='arrow'] {
     fill: none;
   }
 

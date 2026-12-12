@@ -83,12 +83,12 @@ ILXMDocument
 
 ```ts
 interface ILXMMeasure {
-  id: string;
-  timeSignature: ILXMTimeSignature;
+  id: string
+  timeSignature: ILXMTimeSignature
   /** 该小节之后的结构边界。 */
-  barline: ILXMBarlineType;
-  chordSymbols: ILXMChordSymbol[];
-  beats: ILXMBeat[];
+  barline: ILXMBarlineType
+  chordSymbols: ILXMChordSymbol[]
+  beats: ILXMBeat[]
 }
 ```
 
@@ -103,18 +103,18 @@ interface ILXMMeasure {
 第一小节之前没有前置 measure，无法复用 `measure.barline`。在 track 增加专用字段：
 
 ```ts
-export const LXM_TRACK_START_BARLINE_TYPES = ["none", "repeatStart"] as const;
+export const LXM_TRACK_START_BARLINE_TYPES = ['none', 'repeatStart'] as const
 
-type ILXMTrackStartBarlineType = (typeof LXM_TRACK_START_BARLINE_TYPES)[number];
+type ILXMTrackStartBarlineType = (typeof LXM_TRACK_START_BARLINE_TYPES)[number]
 
 interface ILXMTrack {
-  id: string;
-  name: string;
-  instrument: ILXMInstrumentType;
-  tuning: ILXMTuning;
+  id: string
+  name: string
+  instrument: ILXMInstrumentType
+  tuning: ILXMTuning
   /** 只描述第一小节之前的边界。 */
-  startBarline: ILXMTrackStartBarlineType;
-  measures: ILXMMeasure[];
+  startBarline: ILXMTrackStartBarlineType
+  measures: ILXMMeasure[]
 }
 ```
 
@@ -129,19 +129,19 @@ interface ILXMTrack {
 ```ts
 type ILXMBarlineBoundaryReference =
   | {
-      kind: "trackStart";
+      kind: 'trackStart'
     }
   | {
-      kind: "afterMeasure";
-      measureId: string;
-    };
+      kind: 'afterMeasure'
+      measureId: string
+    }
 
 type ILXMSetBarlineBoundaryCommand = {
-  type: "barline.setBoundary";
-  trackId: string;
-  boundary: ILXMBarlineBoundaryReference;
-  barline: ILXMTrackStartBarlineType | ILXMBarlineType;
-};
+  type: 'barline.setBoundary'
+  trackId: string
+  boundary: ILXMBarlineBoundaryReference
+  barline: ILXMTrackStartBarlineType | ILXMBarlineType
+}
 ```
 
 命令 Module 隐藏以下 implementation：
@@ -158,8 +158,8 @@ type ILXMSetBarlineBoundaryCommand = {
 ```ts
 type ILXMScoreCommandErrorCode =
   | ExistingErrorCode
-  | "BARLINE_BOUNDARY_NOT_FOUND"
-  | "INVALID_BARLINE_FOR_BOUNDARY";
+  | 'BARLINE_BOUNDARY_NOT_FOUND'
+  | 'INVALID_BARLINE_FOR_BOUNDARY'
 ```
 
 ### 3.4 小节增删复制规则
@@ -184,40 +184,40 @@ type ILXMScoreCommandErrorCode =
 
 ```ts
 interface ILXMTextLayout {
-  text: string;
-  x: number;
-  y: number;
-  fontSize: number;
-  textAnchor: "start" | "middle" | "end";
+  text: string
+  x: number
+  y: number
+  fontSize: number
+  textAnchor: 'start' | 'middle' | 'end'
 }
 
 interface ILXMSystemHeaderLayout {
-  width: number;
+  width: number
   /** 六线谱内纵向排列的 T、A、B。 */
-  tabLetters: ILXMTextLayout[];
+  tabLetters: ILXMTextLayout[]
   /** 从 system 左边缘延伸到第一小节的六根弦线。 */
-  strings: ILXMStringLineLayout[];
+  strings: ILXMStringLineLayout[]
   /** 谱首或跨 system 反复边界投影出的行首小节线。 */
-  leadingBarline: ILXMBarlineLayout | null;
+  leadingBarline: ILXMBarlineLayout | null
   /** 当前 system 中六线谱正文的真实起点。 */
-  staffX: number;
+  staffX: number
 }
 
 interface ILXMTimeSignatureLayout {
-  measureId: string;
-  numerator: ILXMTextLayout;
-  denominator: ILXMTextLayout;
-  width: number;
+  measureId: string
+  numerator: ILXMTextLayout
+  denominator: ILXMTextLayout
+  width: number
 }
 
 interface ILXMSystemLayout {
   // 既有字段保持
-  header: ILXMSystemHeaderLayout;
+  header: ILXMSystemHeaderLayout
 }
 
 interface ILXMMeasureLayout {
   // 既有字段保持
-  timeSignature: ILXMTimeSignatureLayout | null;
+  timeSignature: ILXMTimeSignatureLayout | null
 }
 ```
 

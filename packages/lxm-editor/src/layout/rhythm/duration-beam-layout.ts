@@ -7,22 +7,22 @@ import {
   ILXMBeatLayout,
   ILXMDurationMarkLayout,
   ILXMNoteLayout,
-  ILXMStringLineLayout,
-} from "../layout-types";
-import { createMeasureRhythmContext } from "../../core/rhythm/tuplet";
-import { isPureTabContinuationBeat } from "../../core/rhythm/tab-continuation";
-import { getDurationFlagTop } from "./rhythm-bounds";
-import { arraySortByKey } from "../layout-helpers";
+  ILXMStringLineLayout
+} from '../layout-types'
+import { createMeasureRhythmContext } from '../../core/rhythm/tuplet'
+import { isPureTabContinuationBeat } from '../../core/rhythm/tab-continuation'
+import { getDurationFlagTop } from './rhythm-bounds'
+import { arraySortByKey } from '../layout-helpers'
 import {
   ILXMBeat,
   ILXMMeasure,
   ILXMRhythm,
-  ILXMRhythmBase,
-} from "../../core/types";
+  ILXMRhythmBase
+} from '../../core/types'
 import {
   getMeasureDurationTicks,
-  getTimeSignatureBeatGroupTicks,
-} from "../../core/rhythm/rhythm";
+  getTimeSignatureBeatGroupTicks
+} from '../../core/rhythm/rhythm'
 import {
   LXM_DURATION_FLAG_FONT_SIZE,
   LXM_DURATION_FLAG_OFFSET_X,
@@ -39,12 +39,12 @@ import {
   LXM_DURATION_SUSTAIN_MIN_WIDTH,
   LXM_DURATION_SUSTAIN_OFFSET_Y,
   LXM_DURATION_SUSTAIN_THICKNESS,
-  LXM_DURATION_SUSTAIN_WIDTH,
-} from "../layout-constants";
+  LXM_DURATION_SUSTAIN_WIDTH
+} from '../layout-constants'
 
 interface ILXMDurationBeamLayoutResult {
-  beamSegments: ILXMBeamSegmentLayout[];
-  durationMarks: ILXMDurationMarkLayout[];
+  beamSegments: ILXMBeamSegmentLayout[]
+  durationMarks: ILXMDurationMarkLayout[]
 }
 
 // 每一个时值所需的连梁数量
@@ -54,8 +54,8 @@ const LXM_RHYTHM_BEAM_LEVEL: Record<ILXMRhythmBase, number> = {
   quarter: 0,
   eighth: 1,
   sixteenth: 2,
-  thirtySecond: 3,
-};
+  thirtySecond: 3
+}
 
 /**
  * TAB 数字不能像五线谱音符头一样直接切换空心/实心，因此在第六弦下方的独立
@@ -63,13 +63,13 @@ const LXM_RHYTHM_BEAM_LEVEL: Record<ILXMRhythmBase, number> = {
  * 再由 beamLevel 对应的连梁或旗帜继续区分。
  */
 const LXM_DURATION_HEAD_GLYPH: Record<ILXMRhythmBase, string> = {
-  whole: "\uE0A2",
-  half: "\uE0A3",
-  quarter: "\uE0A4",
-  eighth: "\uE0A4",
-  sixteenth: "\uE0A4",
-  thirtySecond: "\uE0A4",
-};
+  whole: '\uE0A2',
+  half: '\uE0A3',
+  quarter: '\uE0A4',
+  eighth: '\uE0A4',
+  sixteenth: '\uE0A4',
+  thirtySecond: '\uE0A4'
+}
 
 /** 一个基础时值包含的四分音符单位数；短于四分时不生成延续占位线。 */
 const LXM_RHYTHM_QUARTER_UNIT_COUNT: Record<ILXMRhythmBase, number> = {
@@ -78,26 +78,26 @@ const LXM_RHYTHM_QUARTER_UNIT_COUNT: Record<ILXMRhythmBase, number> = {
   quarter: 1,
   eighth: 0,
   sixteenth: 0,
-  thirtySecond: 0,
-};
+  thirtySecond: 0
+}
 
 /** 孤立短时值使用一个已经包含完整层数的向下 composite flag。 */
 const LXM_DURATION_FLAG_GLYPH: Partial<Record<ILXMRhythmBase, string>> = {
-  eighth: "\uE241",
-  sixteenth: "\uE243",
-  thirtySecond: "\uE245",
-};
+  eighth: '\uE241',
+  sixteenth: '\uE243',
+  thirtySecond: '\uE245'
+}
 
 // 多层连梁之间的纵向距离。
-export const LXM_DURATION_BEAM_LEVEL_GAP = 5;
+export const LXM_DURATION_BEAM_LEVEL_GAP = 5
 // 连梁横条厚度。
-export const LXM_DURATION_BEAM_THICKNESS = 1.5;
+export const LXM_DURATION_BEAM_THICKNESS = 1.5
 // partial beam 的默认短横线长度。
 // 窄列按相邻符干间距限制长度，不能越过同组邻音。
-export const LXM_DURATION_PARTIAL_BEAM_LENGTH = 12;
+export const LXM_DURATION_PARTIAL_BEAM_LENGTH = 12
 // 第一个附点相对符干的水平偏移，以及多附点之间的水平间距。
-export const LXM_DURATION_DOT_OFFSET_X = 2.5;
-export const LXM_DURATION_DOT_GAP_X = 2.5;
+export const LXM_DURATION_DOT_OFFSET_X = 2.5
+export const LXM_DURATION_DOT_GAP_X = 2.5
 
 /**
  * 1. 需要计算当前 timeSignature 下的 tick 总和（4/4拍 = 960tick）
@@ -112,9 +112,9 @@ export const LXM_DURATION_DOT_GAP_X = 2.5;
  */
 export const groupContiguousMarks = (
   measure: ILXMMeasure,
-  markByBeatId: Map<string, ILXMDurationMarkLayout>,
+  markByBeatId: Map<string, ILXMDurationMarkLayout>
 ): ILXMDurationMarkLayout[][] => {
-  const groups: ILXMDurationMarkLayout[][] = [];
+  const groups: ILXMDurationMarkLayout[][] = []
   /*
    * 拍组和小节容量是两个不同概念。3/4 与 6/8 都有 2880 tick 的小节容量，但
    * 3/4 应按三个四分音符分组，6/8 应按两个附点四分音符分组。这里消费显式数组
@@ -124,60 +124,60 @@ export const groupContiguousMarks = (
    * 宁可少断一次连梁，也不能凭分子分母猜测不对称拍子的音乐重音。
    */
   const beatGroupTicks = getTimeSignatureBeatGroupTicks(
-    measure.timeSignature,
-  ) ?? [getMeasureDurationTicks(measure)];
-  let accumulatedTicks = 0;
+    measure.timeSignature
+  ) ?? [getMeasureDurationTicks(measure)]
+  let accumulatedTicks = 0
   const beatGroupEndTicks = beatGroupTicks.map((ticks) => {
-    accumulatedTicks += ticks;
-    return accumulatedTicks;
-  });
+    accumulatedTicks += ticks
+    return accumulatedTicks
+  })
   const getGroupIndex = (tick: number): number => {
-    const index = beatGroupEndTicks.findIndex((endTick) => tick < endTick);
-    return index < 0 ? beatGroupEndTicks.length : index;
-  };
+    const index = beatGroupEndTicks.findIndex((endTick) => tick < endTick)
+    return index < 0 ? beatGroupEndTicks.length : index
+  }
 
-  const context = createMeasureRhythmContext(measure);
-  let previousTupletId: string | undefined;
-  let currentGroup: ILXMDurationMarkLayout[] = [];
-  let previousBeatEndTick: number | null = null;
-  let previousBeatEndGroupIndex: number | null = null;
-  let previousBeatCrossesGroupBoundary = false;
+  const context = createMeasureRhythmContext(measure)
+  let previousTupletId: string | undefined
+  let currentGroup: ILXMDurationMarkLayout[] = []
+  let previousBeatEndTick: number | null = null
+  let previousBeatEndGroupIndex: number | null = null
+  let previousBeatCrossesGroupBoundary = false
 
   /** 刷新当前连梁分组 */
   const flushCurrentGroup = () => {
     if (currentGroup.length > 0) {
-      groups.push(currentGroup);
-      currentGroup = [];
+      groups.push(currentGroup)
+      currentGroup = []
     }
-  };
+  }
 
-  for (const beat of arraySortByKey<ILXMBeat>([...measure.beats], "tick")) {
-    const mark = markByBeatId.get(beat.id);
-    const tupletId = context.tupletByBeatId.get(beat.id)?.id;
-    const rhythmTicksResult = context.getBeatDurationTicks(beat);
+  for (const beat of arraySortByKey<ILXMBeat>([...measure.beats], 'tick')) {
+    const mark = markByBeatId.get(beat.id)
+    const tupletId = context.tupletByBeatId.get(beat.id)?.id
+    const rhythmTicksResult = context.getBeatDurationTicks(beat)
 
     if (!rhythmTicksResult.ok) {
-      throw new Error(`rhythm tick is invalid! beat id: ${beat.id}`);
+      throw new Error(`rhythm tick is invalid! beat id: ${beat.id}`)
     }
 
     // 当前 beat 开始 tick
-    const beatStartTick = beat.tick;
+    const beatStartTick = beat.tick
     // 当前 beat 结束 tick
-    const beatEndTick = beat.tick + rhythmTicksResult.ticks;
+    const beatEndTick = beat.tick + rhythmTicksResult.ticks
     // 当前 beat 开始拍组索引
-    const beatStartGroupIndex = getGroupIndex(beatStartTick);
+    const beatStartGroupIndex = getGroupIndex(beatStartTick)
     // 当前 beat 结束拍组索引
-    const beatEndGroupIndex = getGroupIndex(beatEndTick - 1);
+    const beatEndGroupIndex = getGroupIndex(beatEndTick - 1)
     // 当前 beat 是否跨拍组边界
-    const beatCrossesGroupBoundary = beatStartGroupIndex !== beatEndGroupIndex;
+    const beatCrossesGroupBoundary = beatStartGroupIndex !== beatEndGroupIndex
 
     if (!mark || mark.beamLevel <= 0) {
-      flushCurrentGroup();
-      previousBeatEndTick = null;
-      previousBeatEndGroupIndex = null;
-      previousBeatCrossesGroupBoundary = false;
-      previousTupletId = undefined;
-      continue;
+      flushCurrentGroup()
+      previousBeatEndTick = null
+      previousBeatEndGroupIndex = null
+      previousBeatCrossesGroupBoundary = false
+      previousTupletId = undefined
+      continue
     }
 
     /**
@@ -194,20 +194,20 @@ export const groupContiguousMarks = (
           (previousBeatCrossesGroupBoundary ||
             previousBeatEndGroupIndex !== beatStartGroupIndex)))
     ) {
-      flushCurrentGroup();
+      flushCurrentGroup()
     }
 
-    currentGroup.push(mark);
-    previousTupletId = tupletId;
-    previousBeatEndTick = beatEndTick;
-    previousBeatEndGroupIndex = beatEndGroupIndex;
-    previousBeatCrossesGroupBoundary = beatCrossesGroupBoundary;
+    currentGroup.push(mark)
+    previousTupletId = tupletId
+    previousBeatEndTick = beatEndTick
+    previousBeatEndGroupIndex = beatEndGroupIndex
+    previousBeatCrossesGroupBoundary = beatCrossesGroupBoundary
   }
 
-  flushCurrentGroup();
+  flushCurrentGroup()
 
-  return groups;
-};
+  return groups
+}
 
 /**
  * 布局单个连梁分组内的横梁段落。
@@ -220,61 +220,56 @@ export const groupContiguousMarks = (
  */
 export const layoutBeamSegments = (
   group: ILXMDurationMarkLayout[],
-  dotCountByBeatId: Map<string, number> = new Map(),
+  dotCountByBeatId: Map<string, number> = new Map()
 ): ILXMBeamSegmentLayout[] => {
-  const beamSegments: ILXMBeamSegmentLayout[] = [];
+  const beamSegments: ILXMBeamSegmentLayout[] = []
   // 最大连梁层级
-  const maxBeamLevel = Math.max(0, ...group.map((mark) => mark.beamLevel));
+  const maxBeamLevel = Math.max(0, ...group.map((mark) => mark.beamLevel))
 
   // 按 level 逐层按顺序扫描
   for (let level = 1; level <= maxBeamLevel; level += 1) {
-    let levelMarks: ILXMDurationMarkLayout[] = [];
+    let levelMarks: ILXMDurationMarkLayout[] = []
 
     /** 根据当前 level 的连续命中区段生成 shared 或 partial beam。 */
     const flushLevelMarks = () => {
       // 如果连续命中 mark 数量大于等于 2 时，生成共享连梁
       if (levelMarks.length >= 2) {
-        const firstMark = levelMarks[0]!;
-        const lastMark = levelMarks[levelMarks.length - 1]!;
+        const firstMark = levelMarks[0]!
+        const lastMark = levelMarks[levelMarks.length - 1]!
 
         beamSegments.push({
-          kind: "shared",
+          kind: 'shared',
           measureId: firstMark.measureId,
           beatIds: levelMarks.map((mark) => mark.beatId),
           level,
           x1: firstMark.stemX,
           x2: lastMark.stemX,
           y: firstMark.beamY - (level - 1) * LXM_DURATION_BEAM_LEVEL_GAP,
-          thickness: LXM_DURATION_BEAM_THICKNESS,
-        });
+          thickness: LXM_DURATION_BEAM_THICKNESS
+        })
       } else if (levelMarks.length === 1) {
-        const mark = levelMarks[0]!;
-        const markIndex = group.findIndex(
-          (item) => item.beatId === mark.beatId,
-        );
-        const hasLeftNeighbor = markIndex > 0;
-        const hasRightNeighbor = markIndex >= 0 && markIndex < group.length - 1;
+        const mark = levelMarks[0]!
+        const markIndex = group.findIndex((item) => item.beatId === mark.beatId)
+        const hasLeftNeighbor = markIndex > 0
+        const hasRightNeighbor = markIndex >= 0 && markIndex < group.length - 1
 
         if (hasLeftNeighbor || hasRightNeighbor) {
-          const direction = hasLeftNeighbor ? "left" : "right";
-          const neighbor = group[hasLeftNeighbor ? markIndex - 1 : markIndex + 1]!;
+          const direction = hasLeftNeighbor ? 'left' : 'right'
+          const neighbor =
+            group[hasLeftNeighbor ? markIndex - 1 : markIndex + 1]!
           // 短梁只伸向同组邻音，最多占两根符干间距的一半；共享梁仍完整连接。
           // 因此 compact 窄列与小节/行尾都不会把短梁画出拍组的符干范围。
           const partialLength = Math.min(
             LXM_DURATION_PARTIAL_BEAM_LENGTH,
-            Math.abs(mark.stemX - neighbor.stemX) / 2,
-          );
+            Math.abs(mark.stemX - neighbor.stemX) / 2
+          )
           const x1 =
-            direction === "left"
-              ? mark.stemX - partialLength
-              : mark.stemX;
+            direction === 'left' ? mark.stemX - partialLength : mark.stemX
           const x2 =
-            direction === "left"
-              ? mark.stemX
-              : mark.stemX + partialLength;
+            direction === 'left' ? mark.stemX : mark.stemX + partialLength
 
           beamSegments.push({
-            kind: "partial",
+            kind: 'partial',
             measureId: mark.measureId,
             beatIds: [mark.beatId],
             level,
@@ -282,40 +277,40 @@ export const layoutBeamSegments = (
             x1,
             x2,
             y: mark.beamY - (level - 1) * LXM_DURATION_BEAM_LEVEL_GAP,
-            thickness: LXM_DURATION_BEAM_THICKNESS,
-          });
+            thickness: LXM_DURATION_BEAM_THICKNESS
+          })
         }
       }
 
-      levelMarks = [];
-    };
+      levelMarks = []
+    }
 
     for (const mark of group) {
-      const dotCount = dotCountByBeatId.get(mark.beatId) ?? 0;
-      const canJoinCurrentLevel = mark.beamLevel >= level;
+      const dotCount = dotCountByBeatId.get(mark.beatId) ?? 0
+      const canJoinCurrentLevel = mark.beamLevel >= level
       // 当前 level > 1并且有附点, 就需要打断当前连梁
-      const shouldBreakSharedByDot = level > 1 && dotCount > 0;
+      const shouldBreakSharedByDot = level > 1 && dotCount > 0
 
       // 当前 level 连梁已经处理完，或者当前 level 连梁需要打断
       if (!canJoinCurrentLevel || shouldBreakSharedByDot) {
-        flushLevelMarks();
+        flushLevelMarks()
 
         if (canJoinCurrentLevel && shouldBreakSharedByDot) {
-          levelMarks.push(mark);
-          flushLevelMarks();
+          levelMarks.push(mark)
+          flushLevelMarks()
         }
 
-        continue;
+        continue
       }
 
-      levelMarks.push(mark);
+      levelMarks.push(mark)
     }
 
-    flushLevelMarks();
+    flushLevelMarks()
   }
 
-  return beamSegments;
-};
+  return beamSegments
+}
 
 /**
  * 根据 rhythm lane 最高图形生成附点中心坐标。
@@ -327,18 +322,18 @@ const buildDurationDotAnchors = (
   stemX: number,
   beamY: number,
   beamLevel: number,
-  rhythm: ILXMRhythm,
+  rhythm: ILXMRhythm
 ) => {
   const topRhythmY =
     beamLevel > 0
       ? beamY - (beamLevel - 1) * LXM_DURATION_BEAM_LEVEL_GAP
-      : beamY;
+      : beamY
 
   return Array.from({ length: rhythm.dots }, (_, index) => ({
     x: stemX + LXM_DURATION_DOT_OFFSET_X + index * LXM_DURATION_DOT_GAP_X,
-    y: topRhythmY - LXM_DURATION_DOT_CLEARANCE_Y,
-  }));
-};
+    y: topRhythmY - LXM_DURATION_DOT_CLEARANCE_Y
+  }))
+}
 
 /**
  * 把长时值的 beat slot 等分为四分音符单位，并在起音后的每个单位中央放置
@@ -348,27 +343,26 @@ const buildDurationSustainMarks = (
   beatLayout: ILXMBeatLayout,
   rhythmBase: ILXMRhythmBase,
   staffCenterY: number,
-  sustainAnchors?: number[],
+  sustainAnchors?: number[]
 ) => {
-  const totalQuarterUnits = LXM_RHYTHM_QUARTER_UNIT_COUNT[rhythmBase];
-  if (totalQuarterUnits <= 1) return [];
+  const totalQuarterUnits = LXM_RHYTHM_QUARTER_UNIT_COUNT[rhythmBase]
+  if (totalQuarterUnits <= 1) return []
 
-  const unitWidth = beatLayout.width / totalQuarterUnits;
-  const availableWidth =
-    unitWidth - LXM_DURATION_SUSTAIN_HORIZONTAL_PADDING * 2;
+  const unitWidth = beatLayout.width / totalQuarterUnits
+  const availableWidth = unitWidth - LXM_DURATION_SUSTAIN_HORIZONTAL_PADDING * 2
 
   if (availableWidth < LXM_DURATION_SUSTAIN_MIN_WIDTH) {
     throw new Error(
-      `时值占位单元宽度不足：beatId=${beatLayout.id}, availableWidth=${availableWidth}`,
-    );
+      `时值占位单元宽度不足：beatId=${beatLayout.id}, availableWidth=${availableWidth}`
+    )
   }
 
-  const lineWidth = Math.min(LXM_DURATION_SUSTAIN_WIDTH, availableWidth);
+  const lineWidth = Math.min(LXM_DURATION_SUSTAIN_WIDTH, availableWidth)
 
   return Array.from({ length: totalQuarterUnits - 1 }, (_, index) => {
-    const unitIndex = index + 1;
+    const unitIndex = index + 1
     const unitCenterX =
-      sustainAnchors?.[index] ?? beatLayout.x + unitWidth * (unitIndex + 0.5);
+      sustainAnchors?.[index] ?? beatLayout.x + unitWidth * (unitIndex + 0.5)
 
     return {
       unitIndex,
@@ -377,10 +371,10 @@ const buildDurationSustainMarks = (
       // 长时值占位线位于第一弦与第六弦之间的视觉中线。偏移常量只用于
       // 浏览器像素级校准，不能再把占位线带回下方的 rhythm lane。
       y: staffCenterY + LXM_DURATION_SUSTAIN_OFFSET_Y,
-      thickness: LXM_DURATION_SUSTAIN_THICKNESS,
-    };
-  });
-};
+      thickness: LXM_DURATION_SUSTAIN_THICKNESS
+    }
+  })
+}
 
 /** 构建节奏头、符干、附点和连梁层级所共享的基础 mark。 */
 export const buildDurationMark = (
@@ -392,27 +386,27 @@ export const buildDurationMark = (
   beatLayoutMap: Map<string, ILXMBeatLayout>,
   noteLayoutsByBeatId: Map<string, ILXMNoteLayout[]>,
   sustainByBeatId?: ReadonlyMap<string, number[]>,
-  getChordTraversalBottomY?: (beatId: string) => number | undefined,
+  getChordTraversalBottomY?: (beatId: string) => number | undefined
 ): ILXMDurationMarkLayout[] =>
   sourceBeats.map((beat) => {
-    const currentBeat = beatLayoutMap.get(beat.id);
+    const currentBeat = beatLayoutMap.get(beat.id)
     if (!currentBeat) {
-      throw new Error(`beatLayoutMap is empty! beat id: ${beat.id}`);
+      throw new Error(`beatLayoutMap is empty! beat id: ${beat.id}`)
     }
-    const beatNotes = noteLayoutsByBeatId.get(beat.id);
-    const traversalBottomY = getChordTraversalBottomY?.(beat.id);
+    const beatNotes = noteLayoutsByBeatId.get(beat.id)
+    const traversalBottomY = getChordTraversalBottomY?.(beat.id)
     if (!beatNotes?.length && traversalBottomY === undefined) {
       throw new Error(
-        `时值布局缺少音符坐标：measureId=${measureId}, beatId=${beat.id}`,
-      );
+        `时值布局缺少音符坐标：measureId=${measureId}, beatId=${beat.id}`
+      )
     }
     const lowestY = Math.max(
       traversalBottomY ?? -Infinity,
-      ...(beatNotes?.map((note) => note.y) ?? []),
-    );
+      ...(beatNotes?.map((note) => note.y) ?? [])
+    )
 
     // 计算 beamLevel
-    const beamLevel = LXM_RHYTHM_BEAM_LEVEL[beat.rhythm.base];
+    const beamLevel = LXM_RHYTHM_BEAM_LEVEL[beat.rhythm.base]
 
     return {
       beatId: beat.id,
@@ -421,7 +415,7 @@ export const buildDurationMark = (
         glyph: LXM_DURATION_HEAD_GLYPH[beat.rhythm.base],
         x: currentBeat.x,
         y: headY,
-        fontSize: LXM_DURATION_HEAD_FONT_SIZE,
+        fontSize: LXM_DURATION_HEAD_FONT_SIZE
       },
       stemVisible: true,
       // 符干与 TAB 共享时间锚点，起点位于最低品位或扫弦/琶音图形下方。
@@ -430,13 +424,13 @@ export const buildDurationMark = (
       stemY2: beamBaseY,
       // 连梁的 Y 坐标（往上排列，这里与 符干 的 Y 坐标是相同的）
       beamY: beamBaseY,
-      beamLevel: beamLevel,
+      beamLevel,
       // 首个四分单位已经由符干表达，只为剩余单位建立占位数据。
       sustainMarks: buildDurationSustainMarks(
         currentBeat,
         beat.rhythm.base,
         staffCenterY,
-        sustainByBeatId?.get(beat.id),
+        sustainByBeatId?.get(beat.id)
       ),
       // 孤立 flag 在 beamSegments 完成后统一回填；此阶段只构建稳定的基础 mark。
       flag: null,
@@ -445,10 +439,10 @@ export const buildDurationMark = (
         currentBeat.x,
         beamBaseY,
         beamLevel,
-        beat.rhythm,
-      ),
-    };
-  });
+        beat.rhythm
+      )
+    }
+  })
 
 /** 布局完整时值符号：基础 mark、shared/partial beam，以及孤立 composite flag。 */
 export const layoutDurationBeams = (
@@ -457,41 +451,41 @@ export const layoutDurationBeams = (
   noteLayouts: ILXMNoteLayout[],
   strings: ILXMStringLineLayout[],
   timeAnchors?: Record<number, number>,
-  chordTraversalBottomOffsets?: ReadonlyMap<string, number>,
+  chordTraversalBottomOffsets?: ReadonlyMap<string, number>
 ): ILXMDurationBeamLayoutResult => {
   // 扫弦和琶音取代同拍休止符或空拍的可见内容，仍用源拍时值参与连梁。
   const sourceBeats = arraySortByKey<ILXMBeat>(
     [...measure.beats],
-    "tick",
+    'tick'
   ).filter(
     (beat) =>
       !isPureTabContinuationBeat(beat) &&
-      ((beat.kind === "notes" && beat.notes.length > 0) ||
-        chordTraversalBottomOffsets?.has(beat.id)),
-  );
+      ((beat.kind === 'notes' && beat.notes.length > 0) ||
+        chordTraversalBottomOffsets?.has(beat.id))
+  )
   const beatLayoutMap = new Map(
-    beatLayouts.map((layout) => [layout.id, layout]),
-  );
+    beatLayouts.map((layout) => [layout.id, layout])
+  )
   // 一次遍历建立 beat → notes 索引，避免 buildDurationMark 为每个 beat 重复扫描
   // 整个 noteLayouts 数组。索引保存最终 note.y，符干因此能连接真实渲染坐标。
   const noteLayoutsByBeatId = noteLayouts.reduce((map, note) => {
-    const beatNotes = map.get(note.beatId) ?? [];
-    beatNotes.push(note);
-    map.set(note.beatId, beatNotes);
-    return map;
-  }, new Map<string, ILXMNoteLayout[]>());
-  const firstStringLine = strings.find((line) => line.index === 1);
-  const lastStringLine = strings.find((line) => line.index === 6);
+    const beatNotes = map.get(note.beatId) ?? []
+    beatNotes.push(note)
+    map.set(note.beatId, beatNotes)
+    return map
+  }, new Map<string, ILXMNoteLayout[]>())
+  const firstStringLine = strings.find((line) => line.index === 1)
+  const lastStringLine = strings.find((line) => line.index === 6)
 
   if (!firstStringLine || !lastStringLine) {
-    throw new Error(`时值布局缺少边界弦线：measureId=${measure.id}`);
+    throw new Error(`时值布局缺少边界弦线：measureId=${measure.id}`)
   }
 
-  const headY = lastStringLine.y2 + LXM_DURATION_HEAD_OFFSET_Y;
-  const beamBaseY = lastStringLine.y2 + LXM_DURATION_MIN_BEAM_OFFSET_Y;
+  const headY = lastStringLine.y2 + LXM_DURATION_HEAD_OFFSET_Y
+  const beamBaseY = lastStringLine.y2 + LXM_DURATION_MIN_BEAM_OFFSET_Y
   // 直接使用最终弦线布局坐标，确保 System 或谱面整体发生 Y 偏移后，占位线仍
   // 位于六线谱正中间。不能只使用高度差的一半，否则会丢失谱面的起始 Y。
-  const staffCenterY = (firstStringLine.y1 + lastStringLine.y1) / 2;
+  const staffCenterY = (firstStringLine.y1 + lastStringLine.y1) / 2
   const durationMarks = buildDurationMark(
     measure.id,
     headY,
@@ -504,8 +498,8 @@ export const layoutDurationBeams = (
       ? new Map(
           sourceBeats.map((b) => {
             const d =
-              createMeasureRhythmContext(measure).getBeatDurationTicks(b);
-            const count = LXM_RHYTHM_QUARTER_UNIT_COUNT[b.rhythm.base];
+              createMeasureRhythmContext(measure).getBeatDurationTicks(b)
+            const count = LXM_RHYTHM_QUARTER_UNIT_COUNT[b.rhythm.base]
             return [
               b.id,
               Array.from(
@@ -513,42 +507,40 @@ export const layoutDurationBeams = (
                 (_, i) =>
                   timeAnchors[
                     b.tick + (d.ok ? (d.ticks / count) * (i + 1) : 0)
-                  ]!,
-              ).filter(Number.isFinite),
-            ];
-          }),
+                  ]!
+              ).filter(Number.isFinite)
+            ]
+          })
         )
       : undefined,
     (beatId) => {
-      const offset = chordTraversalBottomOffsets?.get(beatId);
-      return offset === undefined ? undefined : firstStringLine.y1 + offset;
-    },
-  );
-  const markByBeatId = new Map(
-    durationMarks.map((mark) => [mark.beatId, mark]),
-  );
-  const beamGroups = groupContiguousMarks(measure, markByBeatId);
+      const offset = chordTraversalBottomOffsets?.get(beatId)
+      return offset === undefined ? undefined : firstStringLine.y1 + offset
+    }
+  )
+  const markByBeatId = new Map(durationMarks.map((mark) => [mark.beatId, mark]))
+  const beamGroups = groupContiguousMarks(measure, markByBeatId)
 
   const dotCountByBeatId = new Map(
-    sourceBeats.map((beat) => [beat.id, beat.rhythm.dots]),
-  );
+    sourceBeats.map((beat) => [beat.id, beat.rhythm.dots])
+  )
   const beamSegments = beamGroups.flatMap((group) =>
-    layoutBeamSegments(group, dotCountByBeatId),
-  );
+    layoutBeamSegments(group, dotCountByBeatId)
+  )
   const coveredBeatIds = new Set(
-    beamSegments.flatMap((segment) => segment.beatIds),
-  );
-  const sourceBeatById = new Map(sourceBeats.map((beat) => [beat.id, beat]));
+    beamSegments.flatMap((segment) => segment.beatIds)
+  )
+  const sourceBeatById = new Map(sourceBeats.map((beat) => [beat.id, beat]))
   const marksWithFlags = durationMarks.map((mark) => {
-    const beat = sourceBeatById.get(mark.beatId);
+    const beat = sourceBeatById.get(mark.beatId)
     const flagGlyph = beat
       ? LXM_DURATION_FLAG_GLYPH[beat.rhythm.base]
-      : undefined;
+      : undefined
 
     // 当前 beam 算法会为有邻居的短时值生成 shared 或 partial segment；只有完全
     // 没有出现在任何 segment 中的短时值才是孤立音符。此处补 composite flag，
     // 避免与已经存在的连梁重复表达同一层时值。
-    if (!flagGlyph || coveredBeatIds.has(mark.beatId)) return mark;
+    if (!flagGlyph || coveredBeatIds.has(mark.beatId)) return mark
 
     return {
       ...mark,
@@ -556,63 +548,63 @@ export const layoutDurationBeams = (
         glyph: flagGlyph,
         x: mark.stemX + LXM_DURATION_FLAG_OFFSET_X,
         y: mark.stemY2 + LXM_DURATION_FLAG_OFFSET_Y,
-        fontSize: LXM_DURATION_FLAG_FONT_SIZE,
-      },
-    };
-  });
+        fontSize: LXM_DURATION_FLAG_FONT_SIZE
+      }
+    }
+  })
 
-  const result = { beamSegments, durationMarks: marksWithFlags };
+  const result = { beamSegments, durationMarks: marksWithFlags }
   return translateDurationBaseline(
     result,
-    resolveDurationBeamOffset(result) - LXM_DURATION_MIN_BEAM_OFFSET_Y,
-  );
-};
+    resolveDurationBeamOffset(result) - LXM_DURATION_MIN_BEAM_OFFSET_Y
+  )
+}
 
 /** 根据实际连梁、符尾和附点边界求解第六弦下方所需净空。 */
 export const resolveDurationBeamOffset = ({
   beamSegments,
-  durationMarks,
+  durationMarks
 }: ILXMDurationBeamLayoutResult): number => {
-  if (!durationMarks.length) return 0;
-  const baseY = durationMarks[0].beamY;
+  if (!durationMarks.length) return 0
+  const baseY = durationMarks[0].beamY
   return Math.max(
     LXM_DURATION_MIN_BEAM_OFFSET_Y,
     ...beamSegments.map(
       (beam) =>
-        LXM_DURATION_BEAM_STAFF_CLEARANCE + beam.thickness / 2 + baseY - beam.y,
+        LXM_DURATION_BEAM_STAFF_CLEARANCE + beam.thickness / 2 + baseY - beam.y
     ),
     ...durationMarks.flatMap((mark) => [
       ...(mark.flag
         ? [
             LXM_DURATION_FLAG_STAFF_CLEARANCE +
               baseY -
-              getDurationFlagTop(mark.flag),
+              getDurationFlagTop(mark.flag)
           ]
         : []),
       ...mark.dotAnchors.map(
-        (dot) => LXM_DURATION_DOT_STAFF_CLEARANCE + 2 + baseY - dot.y,
-      ),
-    ]),
-  );
-};
+        (dot) => LXM_DURATION_DOT_STAFF_CLEARANCE + 2 + baseY - dot.y
+      )
+    ])
+  )
+}
 
 /** 仅平移节奏区末端，保留连接真实音符的符干起点和谱内延续线。 */
 export const translateDurationBaseline = (
   result: ILXMDurationBeamLayoutResult,
-  dy: number,
+  dy: number
 ): ILXMDurationBeamLayoutResult => {
-  if (dy === 0) return result;
+  if (dy === 0) return result
   return {
     beamSegments: result.beamSegments.map((beam) => ({
       ...beam,
-      y: beam.y + dy,
+      y: beam.y + dy
     })),
     durationMarks: result.durationMarks.map((mark) => ({
       ...mark,
       stemY2: mark.stemY2 + dy,
       beamY: mark.beamY + dy,
       flag: mark.flag ? { ...mark.flag, y: mark.flag.y + dy } : null,
-      dotAnchors: mark.dotAnchors.map((dot) => ({ ...dot, y: dot.y + dy })),
-    })),
-  };
-};
+      dotAnchors: mark.dotAnchors.map((dot) => ({ ...dot, y: dot.y + dy }))
+    }))
+  }
+}

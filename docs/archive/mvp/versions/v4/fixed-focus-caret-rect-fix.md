@@ -79,10 +79,10 @@ MVP v4 使用两层几何表达 TAB 选区：
 
 ```ts
 /** TAB 活动输入框的固定逻辑宽度。 */
-export const LXM_TAB_FOCUS_CARET_WIDTH = 20;
+export const LXM_TAB_FOCUS_CARET_WIDTH = 20
 
 /** TAB 活动输入框的固定逻辑高度。 */
-export const LXM_TAB_FOCUS_CARET_HEIGHT = 14;
+export const LXM_TAB_FOCUS_CARET_HEIGHT = 14
 ```
 
 首版使用 `20 × 14` 个 SVG 逻辑单位：
@@ -104,22 +104,22 @@ export const LXM_TAB_FOCUS_CARET_HEIGHT = 14;
 ```ts
 function getFocusCaretRect(
   beat: ILXMBeatLayout,
-  string: ILXMStringLineLayout,
-): Pick<ILXMTabCellCaretLayout, "x" | "y" | "width" | "height"> {
+  string: ILXMStringLineLayout
+): Pick<ILXMTabCellCaretLayout, 'x' | 'y' | 'width' | 'height'> {
   return {
     x: beat.x - LXM_TAB_FOCUS_CARET_WIDTH / 2,
     y: string.y1 - LXM_TAB_FOCUS_CARET_HEIGHT / 2,
     width: LXM_TAB_FOCUS_CARET_WIDTH,
-    height: LXM_TAB_FOCUS_CARET_HEIGHT,
-  };
+    height: LXM_TAB_FOCUS_CARET_HEIGHT
+  }
 }
 ```
 
 必须保持以下不变量：
 
 ```ts
-caret.x + caret.width / 2 === beat.x;
-caret.y + caret.height / 2 === string.y1;
+caret.x + caret.width / 2 === beat.x
+caret.y + caret.height / 2 === string.y1
 ```
 
 `layoutTabCellCaret` 不再调用 `getBeatCellBounds` 或 `getStringCellBounds` 推导 caret 尺寸。它仍通过稳定的 `measureId + beatId + string` 找到最终 layout 锚点，因此重新断行或密度变化后会使用新坐标，但 Rect 尺寸保持不变。
@@ -181,16 +181,16 @@ if (first.id === last.id) {
   return {
     beats,
     x: first.x - LXM_TAB_FOCUS_CARET_WIDTH / 2,
-    width: LXM_TAB_FOCUS_CARET_WIDTH,
-  };
+    width: LXM_TAB_FOCUS_CARET_WIDTH
+  }
 }
 ```
 
 多 Beat 分支保持：
 
 ```ts
-x = firstCellBounds.left;
-width = lastCellBounds.right - firstCellBounds.left;
+x = firstCellBounds.left
+width = lastCellBounds.right - firstCellBounds.left
 ```
 
 这样单 Beat 的范围填充与固定 caret 对齐，多 Beat 仍完整表达选择范围。
@@ -202,7 +202,7 @@ width = lastCellBounds.right - firstCellBounds.left;
 `EditorShell` 原有 SVG 结构可以保持：
 
 ```tsx
-<g className={styles.selectionLayer} pointerEvents="none">
+<g className={styles.selectionLayer} pointerEvents='none'>
   {selectionRects.map((rect) => (
     <rect className={styles.selectionRange} {...rect} />
   ))}

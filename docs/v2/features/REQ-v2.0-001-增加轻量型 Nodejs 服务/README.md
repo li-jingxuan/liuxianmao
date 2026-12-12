@@ -16,8 +16,8 @@
 
 ```text
 仓库根目录/
-├── .env                              # 本地运行配置，包含 PORT、API_KEY、DATA_DIR
 └── apps/server/
+    ├── .env                          # 本地运行配置，包含 PORT、DATA_DIR、API_KEY 和 MODEL
     ├── src/
     │   ├── server.ts                 # 启动服务，停机时取消正在处理的识谱请求
     │   ├── config.ts                 # 读取端口、模型密钥和数据目录设置
@@ -112,7 +112,7 @@ curl -H 'Accept: application/json' \
 | `502` / `504`         | 模型拒答、响应缺失或供应商故障返回 `MODEL_UNAVAILABLE`，超过总期限返回 `RECOGNITION_TIMEOUT`。前端可区分服务故障和图像问题 |
 | 下载 `404` / `410`    | ID 无效或产物不存在时返回 `404`。产物已过期且元数据仍在时返回 `410`，清理记录后返回 `404`                                  |
 
-上传检查通过后，识别和生成文件共用一个处理超时，先以 120 秒为起点，用 1 页和 5 页实测调整。客户端断开、处理超时或服务停机时，取消正在处理的识谱并清理暂存。POST 由用户主动重新提交，供应商可能对已接收的调用计费。有效链接的 GET 可以重试。
+上传检查通过后，识别和生成文件共用 300 秒的处理期限。本地用 Postman 测试 JSON 时，可将 Request Timeout 设为 310000 毫秒，以覆盖处理期限和上传耗时。客户端断开、处理超时或服务停机时，取消正在处理的识谱并清理暂存。POST 由用户主动重新提交，供应商可能对已接收的调用计费。有效链接的 GET 可以重试。
 
 ## LLM 如何识谱并写出文件
 
@@ -126,9 +126,11 @@ curl -H 'Accept: application/json' \
 
 模型只返回识别结果，文件名、文档 ID、文件路径和下载链接由服务生成。成品沿用现有曲谱 Core 的加载和校验能力，用同一批样本确认服务端生成的文件能通过编辑器的 `inspectScoreFile`。 [Core 公共入口](../../../../packages/lxm-editor/src/public.ts) · [现有文件预检](../../../../packages/lxm-editor-react/src/EditorShell/output/score-file.ts) · [曲谱文件基线](../../design-baseline/score-files.md)
 
+六线谱上明确标出的 H 击弦、波浪箭头琶音和延音短横随谱面转录。合谱将模型给出的节拍位置转换为编辑器的音符或节拍引用。同一小节的六线谱和对齐的简谱或五线谱都明确写出两拍时，可以用 2/4 保留原时值。能定位到小节的校验失败会在 `error.pages` 中同时给出页号和小节原因。
+
 ## Agent 编排选型
 
-**首版用 Vercel AI SDK Core 调用 Krill Code 的 OpenAI 官渠，模型为 `gpt-6.2-astra`。** 在 `model.ts` 用 `@ai-sdk/openai` 的 `createOpenAI` 指定 Krill 的 `baseURL` 和服务端 `API_KEY`，通过 `.responses('gpt-6.2-astra')` 创建模型。`generateText` 发送图片和识谱指令，`Output.object({ schema })` 读取结构化谱面数据，`maxRetries: 0` 保证首版每页只调用一次。 [Krill 调用教程](https://www.krill-code.com/app/tutorial?channel=Openai+%E5%AE%98%E6%B8%A0&client=api-code) · [Krill 官渠状态](https://www.krill-code.com/status) · [AI SDK OpenAI 接入](https://ai-sdk.dev/providers/ai-sdk-providers/openai)
+**首版用 Vercel AI SDK Core 调用 Krill Code 的 OpenAI 官渠，默认模型为 `gpt-6.2-astra`。** 在 `model.ts` 用 `@ai-sdk/openai` 的 `createOpenAI` 指定 Krill 的 `baseURL` 和服务端 `API_KEY`，通过 `.responses(modelId)` 使用 `MODEL` 配置的模型。`generateText` 发送图片和识谱指令，`Output.object({ schema })` 读取结构化谱面数据，`maxRetries: 0` 使首版每页只调用一次。 [Krill 调用教程](https://www.krill-code.com/app/tutorial?channel=Openai+%E5%AE%98%E6%B8%A0&client=api-code) · [Krill 官渠状态](https://www.krill-code.com/status) · [AI SDK OpenAI 接入](https://ai-sdk.dev/providers/ai-sdk-providers/openai)
 
 官渠 Base URL 为账户所选线路加 `/codex/v1`，例如国内极速线路的 `https://api-slb.kbsfdxc.net/codex/v1`。API 代码教程展示 Chat Completions，同一官渠的 Pi 教程也列出 Responses。识谱计划走 `POST <baseURL>/responses`。真实联调先用一张授权样图验证该线路能同时接收图片并返回符合 Zod 规则的数据。 [Krill 调用教程](https://www.krill-code.com/app/tutorial?channel=Openai+%E5%AE%98%E6%B8%A0&client=api-code)
 
@@ -143,7 +145,7 @@ curl -H 'Accept: application/json' \
 
 ## 运行配置与官网接入
 
-本地从仓库根 `.env` 加载运行时配置。`PORT` 和 `DATA_DIR` 沿用 004，`API_KEY` 由服务端读取并传给 Krill 客户端。本地省略 `API_KEY` 时仍可检查基础服务，识谱请求返回 `503 MODEL_UNAVAILABLE`。容器启动须提供非空密钥，密钥只在运行时注入 `server`。测试使用模拟模型。 [004 配置与部署](../REQ-v2.0-004-轻量服务器基础框架/README.md#配置与本地启动)
+本地从 `apps/server/.env` 加载运行时配置。`PORT` 和 `DATA_DIR` 沿用 004，`API_KEY` 由服务端读取并传给 Krill 客户端。可通过 `MODEL` 指定支持图片输入和结构化输出的官渠模型，省略或留空时使用 `gpt-6.2-astra`，修改后重启服务生效。本地省略 `API_KEY` 时仍可检查基础服务，识谱请求返回 `503 MODEL_UNAVAILABLE`。容器启动须提供非空密钥，密钥只在运行时注入 `server`。测试使用模拟模型。 [004 配置与部署](../REQ-v2.0-004-轻量服务器基础框架/README.md#配置与本地启动)
 
 官网的 Nginx 将 `/api/score-recognition` 和 `/api/score-recognition/files/` 转发到宿主机回环 `127.0.0.1:3100`。上传、SSE 和取件共用官网 HTTPS 地址。代理请求体上限为 52 MiB，识谱路径禁用上传与响应缓冲，代理读取超时为 150 秒。 [004 部署接点](../REQ-v2.0-004-轻量服务器基础框架/README.md#仓库部署接点)
 

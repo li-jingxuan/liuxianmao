@@ -6,18 +6,18 @@ MVP v5 已把扫弦和琶音建模为 Beat 技巧：
 
 ```ts
 type StrumTechnique = {
-  id: string;
-  type: "strum";
-  beatId: string;
-  stroke: "down" | "up";
-};
+  id: string
+  type: 'strum'
+  beatId: string
+  stroke: 'down' | 'up'
+}
 
 type ArpeggioTechnique = {
-  id: string;
-  type: "arpeggio";
-  beatId: string;
-  direction: "ascending" | "descending";
-};
+  id: string
+  type: 'arpeggio'
+  beatId: string
+  direction: 'ascending' | 'descending'
+}
 ```
 
 扫弦/琶音由用户在同一 Beat 内选择至少两根弦线创建，技巧跨度由持久化的 `minString/maxString` 和弦线最终 Y 坐标推导。领域模型分别表达具体音符、技巧弦范围和演奏方向，但当前页面把基础品位与技巧记号同时画出：
@@ -96,22 +96,22 @@ track.techniques[] 中存在一个引用该 Beat 的 strum 或 arpeggio
 ```ts
 type ILXMTechnique =
   | {
-      id: string;
-      type: "strum";
-      beatId: string;
-      minString: number;
-      maxString: number;
-      stroke: "down" | "up";
+      id: string
+      type: 'strum'
+      beatId: string
+      minString: number
+      maxString: number
+      stroke: 'down' | 'up'
     }
   | {
-      id: string;
-      type: "arpeggio";
-      beatId: string;
-      minString: number;
-      maxString: number;
-      direction: "ascending" | "descending";
+      id: string
+      type: 'arpeggio'
+      beatId: string
+      minString: number
+      maxString: number
+      direction: 'ascending' | 'descending'
     }
-  | OtherTechnique;
+  | OtherTechnique
 ```
 
 视觉跨度由 `minString/maxString` 对应弦线决定。以用户选择 3～6 弦为例：
@@ -166,7 +166,7 @@ buildLayout(document, options): ILXMLayout
 不建议给 `ILXMNoteLayout` 增加：
 
 ```ts
-display: "fret" | "suppressedByTechnique";
+display: 'fret' | 'suppressedByTechnique'
 ```
 
 虽然该字段便于调试，但会迫使每个 adapter 都理解并正确处理隐藏状态，扩大外部 interface，也允许调用方忘记过滤。
@@ -174,7 +174,7 @@ display: "fret" | "suppressedByTechnique";
 推荐核心 layout 在内部完成全部计算后，从最终 `ILXMMeasureLayout.notes` 中移除被覆盖的 Note layout。于是现有页面：
 
 ```tsx
-measure.notes.map(renderFretText);
+measure.notes.map(renderFretText)
 ```
 
 无需任何新分支，打印和其他消费者也不会误画被覆盖的品位。源 Note 仍完整保存在 `ILXMDocument` 中，可追溯性不依赖 layout 输出。
@@ -217,15 +217,15 @@ ILXMDocument（完整 Note）
 
 ```ts
 const getFretSuppressedBeatIds = (
-  techniques: ILXMTechnique[],
+  techniques: ILXMTechnique[]
 ): ReadonlySet<string> =>
   new Set(
     techniques.flatMap((technique) =>
-      technique.type === "strum" || technique.type === "arpeggio"
+      technique.type === 'strum' || technique.type === 'arpeggio'
         ? [technique.beatId]
-        : [],
-    ),
-  );
+        : []
+    )
+  )
 ```
 
 该 helper 只处理布局投影，不替代 `validateTechnique` 的领域冲突规则。正式文档已通过 loader/semantic validation；即便防御性地遇到非法重复技巧，Set 仍能确定性地产生一次覆盖结果。
@@ -237,23 +237,23 @@ const getFretSuppressedBeatIds = (
 ```ts
 const applyFretVisibilityProjection = (
   systems: ILXMSystemLayout[],
-  suppressedBeatIds: ReadonlySet<string>,
+  suppressedBeatIds: ReadonlySet<string>
 ): ILXMSystemLayout[] => {
-  if (suppressedBeatIds.size === 0) return systems;
+  if (suppressedBeatIds.size === 0) return systems
 
   return systems.map((system) => {
-    let systemChanged = false;
+    let systemChanged = false
     const measures = system.measures.map((measure) => {
       const notes = measure.notes.filter(
-        (note) => !suppressedBeatIds.has(note.beatId),
-      );
-      if (notes.length === measure.notes.length) return measure;
-      systemChanged = true;
-      return { ...measure, notes };
-    });
-    return systemChanged ? { ...system, measures } : system;
-  });
-};
+        (note) => !suppressedBeatIds.has(note.beatId)
+      )
+      if (notes.length === measure.notes.length) return measure
+      systemChanged = true
+      return { ...measure, notes }
+    })
+    return systemChanged ? { ...system, measures } : system
+  })
+}
 ```
 
 不变量：
@@ -278,11 +278,11 @@ const applyFretVisibilityProjection = (
 投影应在所有 segment 已创建并写回 system 后应用：
 
 ```ts
-const systemsWithTechniques = systems.map(/* 写入 technique segments */);
+const systemsWithTechniques = systems.map(/* 写入 technique segments */)
 return applyFretVisibilityProjection(
   systemsWithTechniques,
-  getFretSuppressedBeatIds(track.techniques),
-);
+  getFretSuppressedBeatIds(track.techniques)
+)
 ```
 
 不能在 `buildAnchorMaps` 前过滤，也不能在 `translateMeasure` 中跳过 Note，否则技巧和时值几何会失去源坐标。
@@ -357,15 +357,15 @@ TAB cell selection 和 hit-test 依赖 Beat slots 与 string lines，不依赖�
 
 ```tsx
 {
-  measure.notes.map((note) => <text key={note.id}>{note.fretText}</text>);
+  measure.notes.map((note) => <text key={note.id}>{note.fretText}</text>)
 }
 ```
 
 禁止增加：
 
 ```tsx
-const hiddenBeatIds = new Set(track.techniques /* ... */);
-measure.notes.filter(/* ... */);
+const hiddenBeatIds = new Set(track.techniques /* ... */)
+measure.notes.filter(/* ... */)
 ```
 
 website 只消费 layout interface；技巧优先级属于核心 layout implementation。
@@ -432,15 +432,15 @@ docs/archive/mvp/versions/v5/
 在正式 `technique-layout.test.ts` 增加 table-driven 测试：
 
 ```ts
-it.each(["strum", "arpeggio"])(
-  "%s 优先投影时不输出目标 Beat 的 fret notes",
+it.each(['strum', 'arpeggio'])(
+  '%s 优先投影时不输出目标 Beat 的 fret notes',
   (type) => {
     // fixture 在选定弦范围内保留真实 Note，并另放一个范围外 Note
     // 添加对应 technique
     // buildLayout
     // 断言最终 measure.notes 不含该 beatId
-  },
-);
+  }
+)
 ```
 
 该用例必须在旧实现上因“仍输出品位 Note layout”失败，并在 fix 后通过。
@@ -575,8 +575,8 @@ pnpm build
 | 修改 Note 后技巧范围不更新                    | 每次 buildLayout 从最新 Note anchors 重新推导             |
 | 少于两颗 Note 仍残留技巧                      | 保留现有 validate/prune 规则及命令测试                    |
 | 其他 Note 技巧悬浮而语义不清                  | 本 fix 不静默扩范围；视觉验收后单独制定 precedence matrix |
-| 同 Beat 保存两个相反方向记号                   | 领域规则限制 strum/arpeggio 合计最多一个，方向使用 update  |
-| 非法输入产生 Infinity/NaN SVG                  | segment 创建前检查范围端点可解析为真实弦线坐标              |
+| 同 Beat 保存两个相反方向记号                  | 领域规则限制 strum/arpeggio 合计最多一个，方向使用 update |
+| 非法输入产生 Infinity/NaN SVG                 | segment 创建前检查范围端点可解析为真实弦线坐标            |
 | 隐藏 Note 后 TAB cell 不可编辑                | hit-test/selection 继续依赖 beat slots 和 string lines    |
 | 无技巧文档发生几何或引用回归                  | 空 suppression set 返回原 systems，并保留基线测试         |
 

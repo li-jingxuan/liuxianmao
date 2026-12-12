@@ -8,17 +8,33 @@
   background: var(--panel);
   border-inline-start: 1px solid var(--border);
 
-  h2, h3 { margin: 0; }
+  h2,
+  h3 {
+    margin: 0;
+  }
 }
 
 .header {
   flex: none;
   padding: 11px 14px 9px;
   border-bottom: 1px solid var(--border);
-  > div { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
-  h2 { font-size: 14px; }
-  span, p { color: var(--muted); font-size: 12px; }
-  p { margin: 4px 0 0; }
+  > div {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  h2 {
+    font-size: 14px;
+  }
+  span,
+  p {
+    color: var(--muted);
+    font-size: 12px;
+  }
+  p {
+    margin: 4px 0 0;
+  }
 }
 
 .orderView {
@@ -28,15 +44,22 @@
   scroll-padding-block: 6px;
 }
 
-.passage + .passage { margin-block-start: 10px; }
+.passage + .passage {
+  margin-block-start: 10px;
+}
 .passageHeading {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
   gap: 8px;
   margin-block-end: 6px;
-  h3 { font-size: 12px; }
-  span { color: var(--muted); font-size: 11px; }
+  h3 {
+    font-size: 12px;
+  }
+  span {
+    color: var(--muted);
+    font-size: 11px;
+  }
 }
 
 .bridge {
@@ -60,10 +83,13 @@
   padding: 0;
   list-style: none;
 
-  li { position: relative; min-width: 0; }
+  li {
+    position: relative;
+    min-width: 0;
+  }
   // 每行内的箭头只表示连续前进，跨段的跳转在独立提示行中标明起点和落点。
   li:not(:nth-child(6n)):not(:last-child)::after {
-    content: "";
+    content: '';
     position: absolute;
     inset: 50% -5px auto auto;
     width: 4px;
@@ -92,16 +118,40 @@
   font-variant-numeric: tabular-nums;
   cursor: pointer;
 
-  strong { font-size: 13px; line-height: 15px; }
-  span { color: var(--muted); font-size: 10px; line-height: 12px; white-space: nowrap; }
-  &[data-revisited] { background: var(--panel-muted); }
-  &[aria-disabled] { cursor: wait; }
-  &:hover, &[aria-current] { border-color: var(--accent); background: var(--accent-soft); }
-  &:focus-visible { z-index: 1; outline: 2px solid var(--accent); outline-offset: 1px; }
-  &[aria-current] { color: var(--accent); }
-  &[aria-current] span { color: inherit; }
+  strong {
+    font-size: 13px;
+    line-height: 15px;
+  }
+  span {
+    color: var(--muted);
+    font-size: 10px;
+    line-height: 12px;
+    white-space: nowrap;
+  }
+  &[data-revisited] {
+    background: var(--panel-muted);
+  }
+  &[aria-disabled] {
+    cursor: wait;
+  }
+  &:hover,
+  &[aria-current] {
+    border-color: var(--accent);
+    background: var(--accent-soft);
+  }
+  &:focus-visible {
+    z-index: 1;
+    outline: 2px solid var(--accent);
+    outline-offset: 1px;
+  }
+  &[aria-current] {
+    color: var(--accent);
+  }
+  &[aria-current] span {
+    color: inherit;
+  }
   &[aria-current]::before {
-    content: "";
+    content: '';
     position: absolute;
     inset: 6px auto auto 4px;
     border: solid transparent;
@@ -111,7 +161,15 @@
 }
 
 @media (forced-colors: active) {
-  .visit[aria-current] { border-color: Highlight; color: Highlight; }
-  .visit[aria-current]:not(:focus-visible) { outline: 2px solid Highlight; outline-offset: -2px; }
-  .visit:focus-visible { outline-color: Highlight; }
+  .visit[aria-current] {
+    border-color: Highlight;
+    color: Highlight;
+  }
+  .visit[aria-current]:not(:focus-visible) {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+  .visit:focus-visible {
+    outline-color: Highlight;
+  }
 }

@@ -5,7 +5,7 @@
 现有 [A4 单页预览方案](./a4-page-preview-fix.md) 已把页面外框约束为 A4，并让核心 layout 按页面传入的 `systemWidth` 自动断行。实际调整后，A4 纸张左右 padding 已从 `15mm` 缩小为 `8mm`，但页面仍传入：
 
 ```ts
-const A4_CONTENT_WIDTH = 680;
+const A4_CONTENT_WIDTH = 680
 ```
 
 当前状态存在两个独立问题：
@@ -29,7 +29,7 @@ contentWidth = 210mm - 8mm × 2 = 194mm
 因此页面传给核心 layout 的目标宽度应取：
 
 ```ts
-const A4_CONTENT_WIDTH = 733;
+const A4_CONTENT_WIDTH = 733
 ```
 
 CSS 继续使用物理单位，核心 layout 继续使用无单位逻辑坐标；两者只在网站 adapter 中建立近似一比一的尺寸映射。
@@ -80,15 +80,15 @@ MVP v2/v3 规范谱例八个小节的现有固有宽度约为：
 在核心 layout 的现有 interface 上增加一个可选密度：
 
 ```ts
-export type ILXMLayoutDensity = "comfortable" | "compact";
+export type ILXMLayoutDensity = 'comfortable' | 'compact'
 
 export interface ILXMLayoutOptions {
-  x?: number;
-  y?: number;
-  measureGap?: number;
-  systemWidth?: number;
-  systemGapY?: number;
-  density?: ILXMLayoutDensity;
+  x?: number
+  y?: number
+  measureGap?: number
+  systemWidth?: number
+  systemGapY?: number
+  density?: ILXMLayoutDensity
 }
 ```
 
@@ -105,14 +105,14 @@ export interface ILXMLayoutOptions {
 页面接入为：
 
 ```ts
-const A4_CONTENT_WIDTH = 733;
+const A4_CONTENT_WIDTH = 733
 
 buildLayout(document, {
   x: 0,
   y: 0,
   systemWidth: A4_CONTENT_WIDTH,
-  density: "compact",
-});
+  density: 'compact'
+})
 ```
 
 ## 6. 内部 spacing profile
@@ -124,14 +124,14 @@ const LXM_LAYOUT_DENSITY_PROFILES = {
   comfortable: {
     measurePaddingX: 18,
     idealColumnScale: 1,
-    minColumnWidth: null,
+    minColumnWidth: null
   },
   compact: {
     measurePaddingX: 8,
     idealColumnScale: 0.48,
-    minColumnWidth: 15,
-  },
-} as const;
+    minColumnWidth: 15
+  }
+} as const
 ```
 
 这些参数属于核心 layout 的 implementation，不从包入口单独导出。浏览器视觉验收可以微调 compact 数值，但页面 interface 保持不变。
@@ -149,23 +149,23 @@ const LXM_LAYOUT_DENSITY_PROFILES = {
 舒适模式保持现有算法：
 
 ```ts
-const durationMinWidth = LXM_DURATION_MIN_COLUMN_WIDTH[rhythm.base];
-const durationWeight = LXM_DURATION_VISUAL_WEIGHT[rhythm.base];
+const durationMinWidth = LXM_DURATION_MIN_COLUMN_WIDTH[rhythm.base]
+const durationWeight = LXM_DURATION_VISUAL_WEIGHT[rhythm.base]
 
 const baseIdealWidth = Math.max(
   durationMinWidth,
-  durationMinWidth * durationWeight,
-);
+  durationMinWidth * durationWeight
+)
 ```
 
 紧凑模式计算：
 
 ```ts
-const compactMinWidth = profile.minColumnWidth;
+const compactMinWidth = profile.minColumnWidth
 const compactIdealWidth = Math.max(
   compactMinWidth,
-  baseIdealWidth * profile.idealColumnScale,
-);
+  baseIdealWidth * profile.idealColumnScale
+)
 ```
 
 最终 column 至少满足：
@@ -226,10 +226,10 @@ buildLayout(options.density)
 
 ```ts
 interface ILXMPendingMeasure {
-  measure: ILXMMeasure;
-  index: number;
-  intrinsicWidth: number;
-  intrinsicContentWidth: number;
+  measure: ILXMMeasure
+  index: number
+  intrinsicWidth: number
+  intrinsicContentWidth: number
 }
 ```
 
@@ -339,8 +339,8 @@ systemWidth = 733
 ```ts
 const layout = buildLayout(EXAMPLE_MVP_2, {
   systemWidth: 733,
-  density: "compact",
-});
+  density: 'compact'
+})
 ```
 
 断言：

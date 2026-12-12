@@ -1,17 +1,26 @@
 .songForm {
   min-width: 0;
 
-  :global(.ant-form-item) { margin-bottom: 12px; }
+  :global(.ant-form-item) {
+    margin-bottom: 12px;
+  }
   :global(.ant-form-item-label) {
     padding-bottom: 6px;
-    > label { height: auto; font-size: 12px; font-weight: 500; }
+    > label {
+      height: auto;
+      font-size: 12px;
+      font-weight: 500;
+    }
   }
 }
 
 .section {
   min-width: 0;
   margin-bottom: 19px;
-  + .section { padding-top: 17px; border-top: 1px solid var(--border); }
+  + .section {
+    padding-top: 17px;
+    border-top: 1px solid var(--border);
+  }
 }
 
 .sectionHeading {
@@ -20,7 +29,11 @@
   justify-content: space-between;
   gap: 8px;
   margin-bottom: 10px;
-  h3 { margin: 0; font-size: 13px; font-weight: 600; }
+  h3 {
+    margin: 0;
+    font-size: 13px;
+    font-weight: 600;
+  }
 }
 
 .applyButton {
@@ -39,9 +52,17 @@
   background: var(--panel-muted);
   font-size: 12px;
   line-height: 1.6;
-  > div { min-width: 0; }
-  dt { color: var(--muted); font-size: 11px; }
-  dd { margin: 2px 0 0; overflow-wrap: anywhere; }
+  > div {
+    min-width: 0;
+  }
+  dt {
+    color: var(--muted);
+    font-size: 11px;
+  }
+  dd {
+    margin: 2px 0 0;
+    overflow-wrap: anywhere;
+  }
 }
 
 .minorNotation {
@@ -53,14 +74,33 @@
   grid-template-columns: 64px minmax(0, 1fr);
   align-items: center;
   gap: 10px;
-  + .performanceRow { margin-top: 10px; }
-  label { color: var(--muted); font-size: 12px; }
-  :global(.ant-input-suffix) { color: var(--muted); font-size: 12px; }
+  + .performanceRow {
+    margin-top: 10px;
+  }
+  label {
+    color: var(--muted);
+    font-size: 12px;
+  }
+  :global(.ant-input-suffix) {
+    color: var(--muted);
+    font-size: 12px;
+  }
 }
 
-.fieldNote { margin: 6px 0 10px; color: var(--muted); font-size: 11px; line-height: 1.5; }
-.tempoCheckbox { font-size: 12px; }
-.performanceActions { display: flex; justify-content: flex-end; margin-top: 12px; }
+.fieldNote {
+  margin: 6px 0 10px;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.5;
+}
+.tempoCheckbox {
+  font-size: 12px;
+}
+.performanceActions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 12px;
+}
 
 .error {
   display: flex;
@@ -71,12 +111,20 @@
   font-size: 12px;
   line-height: 1.6;
   overflow-wrap: anywhere;
-  > :first-child { flex-shrink: 0; }
+  > :first-child {
+    flex-shrink: 0;
+  }
 }
 
 .conflict {
   font-size: 12px;
   line-height: 1.6;
-  pre { max-width: 100%; white-space: pre-wrap; overflow-wrap: anywhere; }
-  :global(.ant-btn) { margin: 6px 6px 0 0; }
+  pre {
+    max-width: 100%;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+  :global(.ant-btn) {
+    margin: 6px 6px 0 0;
+  }
 }

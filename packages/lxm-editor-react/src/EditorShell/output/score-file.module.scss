@@ -16,8 +16,13 @@
 
 .dialog {
   max-width: calc(100vw - 32px);
-  :global(.ant-modal-container) { max-height: calc(100dvh - 32px); overflow-y: auto; }
-  :global(.ant-select-dropdown) { pointer-events: auto; }
+  :global(.ant-modal-container) {
+    max-height: calc(100dvh - 32px);
+    overflow-y: auto;
+  }
+  :global(.ant-select-dropdown) {
+    pointer-events: auto;
+  }
   h2 {
     margin: 0;
     font-size: 20px;
@@ -49,10 +54,15 @@
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 16px;
 
-  > :global(.ant-form-item) { min-width: 0; margin-bottom: 0; }
+  > :global(.ant-form-item) {
+    min-width: 0;
+    margin-bottom: 0;
+  }
 }
 
-.titleField { grid-column: 1 / -1; }
+.titleField {
+  grid-column: 1 / -1;
+}
 
 .tuningPitches {
   display: block;
@@ -69,11 +79,20 @@
   border-radius: 8px;
   background: #f4f6fa;
   text-align: center;
-  p { margin: 0; }
-  small { color: #626e82; }
+  p {
+    margin: 0;
+  }
+  small {
+    color: #626e82;
+  }
 }
 
 @media (max-width: 480px) {
-  .dialog :global(.ant-modal-container) { padding: 16px; }
-  .newFields { grid-template-columns: 1fr; gap: 10px; }
+  .dialog :global(.ant-modal-container) {
+    padding: 16px;
+  }
+  .newFields {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
 }

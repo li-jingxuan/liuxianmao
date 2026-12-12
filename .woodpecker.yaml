@@ -65,6 +65,7 @@ steps:
           apps/server packages/lxm-editor packages/tsconfig packages/eslint-config | tar -x -C "$server_workspace"
         cd "$server_workspace"
         pnpm --filter @liuxianmao/server... install --frozen-lockfile
+        pnpm --filter @liuxianmao/server lint
         pnpm --filter @liuxianmao/lxm-editor build
         pnpm --filter @liuxianmao/server test
 

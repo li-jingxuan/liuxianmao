@@ -1,16 +1,28 @@
 .form {
   min-width: 0;
-  :global(.ant-form-item) { margin-bottom: 10px; }
+  :global(.ant-form-item) {
+    margin-bottom: 10px;
+  }
 }
-.fieldLabel { display: flex; align-items: center; gap: 6px; width: 100%; }
-.form .input { resize: none; overflow-y: auto; }
+.fieldLabel {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+}
+.form .input {
+  resize: none;
+  overflow-y: auto;
+}
 .actions {
   display: flex;
   align-items: center;
   justify-content: flex-end;
   gap: 12px;
   margin-top: 8px;
-  > :global(.ant-checkbox-wrapper) { margin-inline-end: auto; }
+  > :global(.ant-checkbox-wrapper) {
+    margin-inline-end: auto;
+  }
 }
 .helpButton {
   display: inline-flex;
@@ -20,7 +32,22 @@
   background: transparent;
   color: var(--ant-color-text-secondary, #595959);
   cursor: pointer;
-  &:focus-visible { outline: 2px solid var(--ant-color-primary, #1677ff); border-radius: 3px; }
+  &:focus-visible {
+    outline: 2px solid var(--ant-color-primary, #1677ff);
+    border-radius: 3px;
+  }
 }
-.help { max-width: 260px; font-size: 0.8125rem; line-height: 1.6; p { margin: 0 0 4px; } }
-.error { margin: 4px 0 10px; color: var(--ant-color-error-text, #a8071a); font-size: 0.8125rem; line-height: 1.5; }
+.help {
+  max-width: 260px;
+  font-size: 0.8125rem;
+  line-height: 1.6;
+  p {
+    margin: 0 0 4px;
+  }
+}
+.error {
+  margin: 4px 0 10px;
+  color: var(--ant-color-error-text, #a8071a);
+  font-size: 0.8125rem;
+  line-height: 1.5;
+}

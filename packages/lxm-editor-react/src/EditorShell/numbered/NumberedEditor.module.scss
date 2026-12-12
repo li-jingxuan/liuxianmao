@@ -72,9 +72,17 @@
   margin: 0 0 10px;
   font-size: 12px;
 
-  strong { font-weight: 550; }
-  > span { color: #8e9aab; font-size: 11px; }
-  > :global(.ant-checkbox-wrapper) { margin-inline-start: auto; font-size: inherit; }
+  strong {
+    font-weight: 550;
+  }
+  > span {
+    color: #8e9aab;
+    font-size: 11px;
+  }
+  > :global(.ant-checkbox-wrapper) {
+    margin-inline-start: auto;
+    font-size: inherit;
+  }
 }
 
 .pitchSection {
@@ -98,12 +106,21 @@
 .compact {
   padding: 0;
 
-  :global(.ant-form-item) { margin-bottom: 6px; }
-  :global(.ant-form-item-label) { display: none; }
-  :global(.ant-input) { min-height: 32px; font-size: 14px; }
-  .compactRhythm { margin: 10px 0 0; }
+  :global(.ant-form-item) {
+    margin-bottom: 6px;
+  }
+  :global(.ant-form-item-label) {
+    display: none;
+  }
+  :global(.ant-input) {
+    min-height: 32px;
+    font-size: 14px;
+  }
+  .compactRhythm {
+    margin: 10px 0 0;
+  }
 
-  > p[role="status"] {
+  > p[role='status'] {
     margin: 4px 0 0;
     font-size: 12px;
   }

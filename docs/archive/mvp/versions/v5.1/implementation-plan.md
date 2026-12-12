@@ -60,16 +60,16 @@ store / React 工具 / SVG
 
 ### 最小谱例矩阵
 
-| 小节 | 场景                        | 预期重点                           |
-| ---- | --------------------------- | ---------------------------------- |
-| 1    | 三个八分音符 `3:2`          | 每个 320 tick，完整连梁仍显示 `3` 和括号  |
-| 2    | 两个八分音符 `2:3`          | 每个 720 tick，消耗尾部容量休止    |
-| 3    | 四个十六分音符 `4:3`        | 每个 180 tick，多层 beam           |
-| 4    | 五个十六分音符 `5:4`        | 每个 192 tick，显示 `5`            |
-| 5    | 五个十六分音符 `5:3`        | 每个 144 tick，与 `5:4` 领域值不同 |
-| 6    | 六个十六分音符 `6:4`        | 每个 160 tick                      |
-| 7    | 三个附点八分音符 `3:2`      | 先算附点再缩放，每个 480 tick      |
-| 8    | 含 rest 或空 notes 的 group | 显示数字和 bracket                 |
+| 小节 | 场景                        | 预期重点                                 |
+| ---- | --------------------------- | ---------------------------------------- |
+| 1    | 三个八分音符 `3:2`          | 每个 320 tick，完整连梁仍显示 `3` 和括号 |
+| 2    | 两个八分音符 `2:3`          | 每个 720 tick，消耗尾部容量休止          |
+| 3    | 四个十六分音符 `4:3`        | 每个 180 tick，多层 beam                 |
+| 4    | 五个十六分音符 `5:4`        | 每个 192 tick，显示 `5`                  |
+| 5    | 五个十六分音符 `5:3`        | 每个 144 tick，与 `5:4` 领域值不同       |
+| 6    | 六个十六分音符 `6:4`        | 每个 160 tick                            |
+| 7    | 三个附点八分音符 `3:2`      | 先算附点再缩放，每个 480 tick            |
+| 8    | 含 rest 或空 notes 的 group | 显示数字和 bracket                       |
 
 ### 测试与退出条件
 
@@ -175,13 +175,13 @@ getBeatDurationTicks(
 ### issue code
 
 ```ts
-"TUPLET_BEAT_NOT_FOUND";
-"TUPLET_MEMBER_COUNT_MISMATCH";
-"TUPLET_BEATS_NOT_CONTIGUOUS";
-"TUPLET_RHYTHM_MISMATCH";
-"TUPLET_OVERLAP";
-"TUPLET_ORDER_INVALID";
-"NON_INTEGER_TUPLET_TICKS";
+'TUPLET_BEAT_NOT_FOUND'
+'TUPLET_MEMBER_COUNT_MISMATCH'
+'TUPLET_BEATS_NOT_CONTIGUOUS'
+'TUPLET_RHYTHM_MISMATCH'
+'TUPLET_OVERLAP'
+'TUPLET_ORDER_INVALID'
+'NON_INTEGER_TUPLET_TICKS'
 ```
 
 ### 测试

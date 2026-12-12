@@ -55,7 +55,9 @@
   line-height: 1.7;
 }
 
-:global([data-editor-shell][data-layout="compact"]),
-:global([data-editor-shell][data-layout="narrow"]) {
-  .propertyGrid { column-gap: 12px; }
+:global([data-editor-shell][data-layout='compact']),
+:global([data-editor-shell][data-layout='narrow']) {
+  .propertyGrid {
+    column-gap: 12px;
+  }
 }

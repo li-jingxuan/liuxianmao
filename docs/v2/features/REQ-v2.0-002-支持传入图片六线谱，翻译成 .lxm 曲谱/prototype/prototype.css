@@ -7,8 +7,8 @@ body {
   font:
     14px/1.5 -apple-system,
     BlinkMacSystemFont,
-    "PingFang SC",
-    "Microsoft YaHei",
+    'PingFang SC',
+    'Microsoft YaHei',
     sans-serif;
   color: #202e42;
   background: white;
@@ -90,7 +90,7 @@ main {
   color: #536982;
   margin-bottom: 5px;
 }
-.rail button[aria-expanded="true"] {
+.rail button[aria-expanded='true'] {
   background: #e9f1ff;
   color: #2865b7;
 }
@@ -169,7 +169,7 @@ ol {
   padding: 8px 2px;
   font-size: 12px;
 }
-#files li[draggable="true"] {
+#files li[draggable='true'] {
   grid-template-columns: 20px 31px minmax(0, 1fr) auto;
   cursor: grab;
 }
@@ -236,23 +236,23 @@ li a {
   color: #536479;
   background: #edf1f5;
 }
-[data-state="转换成功"] .state {
+[data-state='转换成功'] .state {
   color: #126147;
   background: #e4f4eb;
 }
-[data-state="转换失败"] .state,
+[data-state='转换失败'] .state,
 .reason {
   color: #8b382a;
   background: #fff0e9;
 }
-[data-state="转换中"] .state,
-[data-state="核对中"] .state {
+[data-state='转换中'] .state,
+[data-state='核对中'] .state {
   color: #23558f;
   background: #e9f2ff;
 }
-[data-state="转换中"] .state::before,
-[data-state="核对中"] .state::before {
-  content: "";
+[data-state='转换中'] .state::before,
+[data-state='核对中'] .state::before {
+  content: '';
   width: 8px;
   height: 8px;
   border-radius: 50%;
@@ -306,16 +306,16 @@ li .replace {
 #feed p {
   margin: 4px 0;
 }
-#feed:has([data-state="ready"]) {
+#feed:has([data-state='ready']) {
   padding: 0;
   border: 0;
   background: transparent;
 }
-#feed [data-state="ready"] {
+#feed [data-state='ready'] {
   display: grid;
   gap: 6px;
 }
-#feed [data-state="ready"] p {
+#feed [data-state='ready'] p {
   margin: 0;
 }
 .resultActions {

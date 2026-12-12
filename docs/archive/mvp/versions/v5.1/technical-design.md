@@ -76,22 +76,22 @@ export const LXM_TUPLET_RATIOS = [
   { actual: 4, normal: 3 },
   { actual: 5, normal: 4 },
   { actual: 5, normal: 3 },
-  { actual: 6, normal: 4 },
-] as const;
+  { actual: 6, normal: 4 }
+] as const
 
-export type ILXMTupletRatio = (typeof LXM_TUPLET_RATIOS)[number];
+export type ILXMTupletRatio = (typeof LXM_TUPLET_RATIOS)[number]
 
 export interface ILXMTuplet {
-  id: string;
+  id: string
   /** 按 measure.beats 的时间顺序保存。 */
-  beatIds: string[];
-  ratio: ILXMTupletRatio;
+  beatIds: string[]
+  ratio: ILXMTupletRatio
 }
 
 export interface ILXMMeasure {
   // 既有字段保持
-  tuplets: ILXMTuplet[];
-  beats: ILXMBeat[];
+  tuplets: ILXMTuplet[]
+  beats: ILXMBeat[]
 }
 ```
 
@@ -160,9 +160,9 @@ actualTicks = writtenTicks × ratio.normal / ratio.actual
 
 ```ts
 type ILXMTupletIndex = {
-  tupletById: ReadonlyMap<string, ILXMTuplet>;
-  tupletByBeatId: ReadonlyMap<string, ILXMTuplet>;
-};
+  tupletById: ReadonlyMap<string, ILXMTuplet>
+  tupletByBeatId: ReadonlyMap<string, ILXMTuplet>
+}
 ```
 
 索引是 Module 的内部 seam，不写回文档。单个小节的时间计算保持 `O(beats + tuplets)`，不得为每个 Beat 重新扫描全部连音组。
@@ -189,13 +189,13 @@ Zod 只校验字段形状，`semantic-validation.ts` 负责以下跨字段规则
 ```ts
 type ILXMSemanticValidationIssueCode =
   | ExistingIssueCode
-  | "TUPLET_BEAT_NOT_FOUND"
-  | "TUPLET_MEMBER_COUNT_MISMATCH"
-  | "TUPLET_BEATS_NOT_CONTIGUOUS"
-  | "TUPLET_RHYTHM_MISMATCH"
-  | "TUPLET_OVERLAP"
-  | "TUPLET_ORDER_INVALID"
-  | "NON_INTEGER_TUPLET_TICKS";
+  | 'TUPLET_BEAT_NOT_FOUND'
+  | 'TUPLET_MEMBER_COUNT_MISMATCH'
+  | 'TUPLET_BEATS_NOT_CONTIGUOUS'
+  | 'TUPLET_RHYTHM_MISMATCH'
+  | 'TUPLET_OVERLAP'
+  | 'TUPLET_ORDER_INVALID'
+  | 'NON_INTEGER_TUPLET_TICKS'
 ```
 
 issue path 必须指向具体 `tuplets.{index}`、`beatIds.{index}` 或成员 `rhythm`，loader 不把领域错误折叠成无定位的通用报错。
@@ -208,17 +208,17 @@ issue path 必须指向具体 `tuplets.{index}`、`beatIds.{index}` 或成员 `r
 
 ```ts
 export interface ILXMSetTupletCommand extends ILXMScoreCommandBase {
-  type: LXMScoreCommandEnum.SetTuplet; // "tuplet.set"
-  measureId: string;
-  startBeatId: string;
-  endBeatId: string;
-  ratio: ILXMTupletRatio;
+  type: LXMScoreCommandEnum.SetTuplet // "tuplet.set"
+  measureId: string
+  startBeatId: string
+  endBeatId: string
+  ratio: ILXMTupletRatio
 }
 
 export interface ILXMRemoveTupletCommand extends ILXMScoreCommandBase {
-  type: LXMScoreCommandEnum.RemoveTuplet; // "tuplet.remove"
-  measureId: string;
-  tupletId: string;
+  type: LXMScoreCommandEnum.RemoveTuplet // "tuplet.remove"
+  measureId: string
+  tupletId: string
 }
 ```
 
@@ -236,14 +236,14 @@ export interface ILXMRemoveTupletCommand extends ILXMScoreCommandBase {
 ```ts
 type ILXMScoreCommandErrorCode =
   | ExistingErrorCode
-  | "TUPLET_NOT_FOUND"
-  | "TUPLET_RANGE_INVALID"
-  | "UNSUPPORTED_TUPLET_RATIO"
-  | "TUPLET_MEMBER_COUNT_MISMATCH"
-  | "TUPLET_RHYTHM_MISMATCH"
-  | "TUPLET_OVERLAP"
-  | "NON_INTEGER_TUPLET_TICKS"
-  | "BEAT_IN_TUPLET";
+  | 'TUPLET_NOT_FOUND'
+  | 'TUPLET_RANGE_INVALID'
+  | 'UNSUPPORTED_TUPLET_RATIO'
+  | 'TUPLET_MEMBER_COUNT_MISMATCH'
+  | 'TUPLET_RHYTHM_MISMATCH'
+  | 'TUPLET_OVERLAP'
+  | 'NON_INTEGER_TUPLET_TICKS'
+  | 'BEAT_IN_TUPLET'
 ```
 
 ### 6.2 容量协调 Module
@@ -355,28 +355,28 @@ v5 技巧引用稳定 Note/Beat ID。连音组命令不删除或替换这些实�
 
 ```ts
 export interface ILXMTupletBracketLayout {
-  x1: number;
-  x2: number;
-  y: number;
-  hookLength: number;
-  gapX1: number;
-  gapX2: number;
-  strokeWidth: number;
+  x1: number
+  x2: number
+  y: number
+  hookLength: number
+  gapX1: number
+  gapX2: number
+  strokeWidth: number
 }
 
 export interface ILXMTupletLayout {
-  id: string;
-  measureId: string;
-  beatIds: string[];
-  ratio: ILXMTupletRatio;
-  label: ILXMTextLayout;
+  id: string
+  measureId: string
+  beatIds: string[]
+  ratio: ILXMTupletRatio
+  label: ILXMTextLayout
   /** 当前所有连音组均输出范围括号，不按连梁覆盖省略。 */
-  bracket: ILXMTupletBracketLayout | null;
+  bracket: ILXMTupletBracketLayout | null
 }
 
 export interface ILXMMeasureLayout {
   // 既有字段保持
-  tuplets: ILXMTupletLayout[];
+  tuplets: ILXMTupletLayout[]
 }
 ```
 

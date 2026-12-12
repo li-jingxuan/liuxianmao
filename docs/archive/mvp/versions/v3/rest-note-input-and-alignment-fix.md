@@ -12,14 +12,14 @@
 applyScoreCommand(document, {
   type: LXMScoreCommandEnum.SetNote,
   ...activeCursor,
-  fret,
-});
+  fret
+})
 ```
 
 核心命令发现目标 beat 为 `kind: "rest"` 后，会直接返回：
 
 ```ts
-return fail("REST_BEAT_NOT_EDITABLE", "请先取消休止，再输入音符");
+return fail('REST_BEAT_NOT_EDITABLE', '请先取消休止，再输入音符')
 ```
 
 因此用户必须先执行一次 `beat.setKind({ kind: "notes" })`，再输入品位。这个约束把
@@ -33,13 +33,13 @@ return fail("REST_BEAT_NOT_EDITABLE", "请先取消休止，再输入音符");
 音符布局使用 beat slot 的起始位置作为统一时间锚点：
 
 ```ts
-x: slot.x;
+x: slot.x
 ```
 
 休止符布局却使用 slot 中心：
 
 ```ts
-x: slot.x + slot.width / 2;
+x: slot.x + slot.width / 2
 ```
 
 两种图形在页面中都以文字中心对齐。实际偏移不是 CSS、SVG `textAnchor` 或 Bravura
@@ -81,8 +81,8 @@ x: slot.x + slot.width / 2;
 在 `packages/lxm-editor/src/core/commands.ts` 中删除休止拍的提前失败分支：
 
 ```ts
-if (command.type === LXMScoreCommandEnum.SetNote && target.beat.kind === "rest")
-  return fail("REST_BEAT_NOT_EDITABLE", "请先取消休止，再输入音符");
+if (command.type === LXMScoreCommandEnum.SetNote && target.beat.kind === 'rest')
+  return fail('REST_BEAT_NOT_EDITABLE', '请先取消休止，再输入音符')
 ```
 
 `SetNote` 分支继续复用现有的同弦覆盖和新音符 ID 分配逻辑，但构造最终 beat 时显式写入
@@ -90,27 +90,27 @@ if (command.type === LXMScoreCommandEnum.SetNote && target.beat.kind === "rest")
 
 ```ts
 const existing = target.beat.notes.find(
-  (note) => note.string === command.string,
-);
+  (note) => note.string === command.string
+)
 
 const notes: ILXMNote[] = existing
   ? target.beat.notes.map((note) =>
-      note.string === command.string ? { ...note, fret: command.fret } : note,
+      note.string === command.string ? { ...note, fret: command.fret } : note
     )
   : [
       ...target.beat.notes,
       {
         id: factory.createNoteId(),
         string: command.string,
-        fret: command.fret,
-      },
-    ];
+        fret: command.fret
+      }
+    ]
 
 nextBeat = {
   ...target.beat,
-  kind: "notes",
-  notes,
-};
+  kind: 'notes',
+  notes
+}
 ```
 
 合法文档中的休止 beat 必须满足 `notes: []`，所以从休止状态进入该分支时必然创建一个
@@ -197,7 +197,7 @@ beat slot time anchor = slot.x
 休止符继续使用：
 
 ```tsx
-<text x={rest.x} y={rest.y} textAnchor="middle">
+<text x={rest.x} y={rest.y} textAnchor='middle'>
   {rest.glyph}
 </text>
 ```
@@ -300,7 +300,7 @@ layout，并在 compact density 或 System 拉伸后再次失配。
 新增 `packages/lxm-editor/tests/layout/rest-layout.test.ts`，在核心 layout seam 断言：
 
 ```ts
-expect(restMark.x).toBe(beatSlot.x);
+expect(restMark.x).toBe(beatSlot.x)
 ```
 
 至少覆盖：

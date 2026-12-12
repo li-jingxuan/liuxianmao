@@ -63,8 +63,8 @@ eighth + sixteenth + sixteenth + eighth + eighth + quarter + quarter
 
 ```ts
 export interface ILXMSetBeatRhythmCommand extends ILXMBeatCommandBase {
-  type: LXMScoreCommandEnum.SetBeatRhythm;
-  rhythm: ILXMRhythm;
+  type: LXMScoreCommandEnum.SetBeatRhythm
+  rhythm: ILXMRhythm
 }
 ```
 
@@ -322,53 +322,53 @@ const changeMeasureBeatRhythm = (
   measure: ILXMMeasure,
   beatId: string,
   rhythm: ILXMRhythm,
-  createBeatId: () => string,
+  createBeatId: () => string
 ): MeasureRhythmChangeResult => {
-  const targetIndex = measure.beats.findIndex((beat) => beat.id === beatId);
+  const targetIndex = measure.beats.findIndex((beat) => beat.id === beatId)
   const candidate = measure.beats.map((beat, index) =>
-    index === targetIndex ? { ...beat, rhythm } : beat,
-  );
+    index === targetIndex ? { ...beat, rhythm } : beat
+  )
 
   const firstTrailingRestIndex = findFirstTrailingRestIndexAfterTarget(
     candidate,
-    targetIndex,
-  );
-  const fixedBeats = candidate.slice(0, firstTrailingRestIndex);
-  const capacityTicks = getMeasureCapacityTicks(measure.timeSignature);
-  const fixedEndTicks = sumBeatDurationTicks(fixedBeats);
-  const overflowTicks = Math.max(0, fixedEndTicks - capacityTicks);
+    targetIndex
+  )
+  const fixedBeats = candidate.slice(0, firstTrailingRestIndex)
+  const capacityTicks = getMeasureCapacityTicks(measure.timeSignature)
+  const fixedEndTicks = sumBeatDurationTicks(fixedBeats)
+  const overflowTicks = Math.max(0, fixedEndTicks - capacityTicks)
 
   const compressedBeats =
     overflowTicks === 0
       ? fixedBeats
-      : applyExactFollowingCompression(fixedBeats, targetIndex, overflowTicks);
+      : applyExactFollowingCompression(fixedBeats, targetIndex, overflowTicks)
 
   if (!compressedBeats) {
-    return { ok: false, code: "FOLLOWING_BEATS_CANNOT_COMPRESS" };
+    return { ok: false, code: 'FOLLOWING_BEATS_CANNOT_COMPRESS' }
   }
 
-  const reflowedFixedBeats = reflowBeatTicks(compressedBeats, 0);
-  const fixedTicks = sumBeatDurationTicks(reflowedFixedBeats);
-  const trailingRestTicks = capacityTicks - fixedTicks;
+  const reflowedFixedBeats = reflowBeatTicks(compressedBeats, 0)
+  const fixedTicks = sumBeatDurationTicks(reflowedFixedBeats)
+  const trailingRestTicks = capacityTicks - fixedTicks
   const trailingRests = createRestBeats(
     fixedTicks,
     trailingRestTicks,
-    createBeatId,
-  );
+    createBeatId
+  )
 
   if (!trailingRests) {
-    return { ok: false, code: "RHYTHM_NOT_REPRESENTABLE" };
+    return { ok: false, code: 'RHYTHM_NOT_REPRESENTABLE' }
   }
 
   return {
     ok: true,
     measure: {
       ...measure,
-      beats: [...reflowedFixedBeats, ...trailingRests],
+      beats: [...reflowedFixedBeats, ...trailingRests]
     },
-    compressedBeatIds: collectCompressedBeatIds(fixedBeats, compressedBeats),
-  };
-};
+    compressedBeatIds: collectCompressedBeatIds(fixedBeats, compressedBeats)
+  }
+}
 ```
 
 伪代码省略了目标不存在的处理；该错误仍由 `commands.ts` 的 `findTarget` 统一返回

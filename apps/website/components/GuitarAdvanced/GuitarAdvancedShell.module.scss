@@ -181,7 +181,9 @@
 
 // 打印使用自然文档高度，释放学习区滚动容器以保留长课程的全部内容。
 @media print {
-  .shell { display: block; }
+  .shell {
+    display: block;
+  }
   .shell,
   .body,
   .main {

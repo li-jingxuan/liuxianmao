@@ -59,7 +59,7 @@ rhythm lane        │        │  —     │  —  —  —
 SVG 坐标 Y 向下递增。本 fix 中“最大音符位置”明确指：
 
 ```ts
-Math.max(...beatNoteLayouts.map((note) => note.y));
+Math.max(...beatNoteLayouts.map((note) => note.y))
 ```
 
 即当前 beat/和弦中画面最靠下弦的音符。它不是最大品位值，也不是 `string` 数字最大值的重新计算；layout 必须直接消费最终 `ILXMNoteLayout.y`。
@@ -76,7 +76,7 @@ stemY2      = 固定 rhythm lane 的 beam baseline
 建议恢复并集中定义：
 
 ```ts
-export const LXM_DURATION_STEM_NOTE_GAP = 6;
+export const LXM_DURATION_STEM_NOTE_GAP = 6
 ```
 
 `stemY2` 继续由第六弦和固定 rhythm lane 常量推导，保证同一 System 的符干终点、beam 和 sustain mark 垂直对齐。
@@ -88,18 +88,18 @@ export const LXM_DURATION_STEM_NOTE_GAP = 6;
 `layoutDurationBeams` 重新接收 `noteLayouts`：
 
 ```ts
-layoutDurationBeams(measure, beatLayouts, noteLayouts, strings);
+layoutDurationBeams(measure, beatLayouts, noteLayouts, strings)
 ```
 
 进入 `buildDurationMark` 前一次性构建索引：
 
 ```ts
 const noteLayoutsByBeatId = noteLayouts.reduce((map, note) => {
-  const notes = map.get(note.beatId) ?? [];
-  notes.push(note);
-  map.set(note.beatId, notes);
-  return map;
-}, new Map<string, ILXMNoteLayout[]>());
+  const notes = map.get(note.beatId) ?? []
+  notes.push(note)
+  map.set(note.beatId, notes)
+  return map
+}, new Map<string, ILXMNoteLayout[]>())
 ```
 
 不能在每个 beat 内使用 `noteLayouts.filter(...)` 重复扫描全数组。
@@ -107,7 +107,7 @@ const noteLayoutsByBeatId = noteLayouts.reduce((map, note) => {
 上层仍只为以下 beat 生成 duration mark：
 
 ```ts
-beat.kind === "notes" && beat.notes.length > 0;
+beat.kind === 'notes' && beat.notes.length > 0
 ```
 
 若 source beat 存在但索引中找不到任何 note layout，说明 layout 流程内部数据不一致，应抛出包含 `measureId + beatId` 的明确错误，不能产生 `Math.max(...[]) === -Infinity`。
@@ -120,9 +120,9 @@ beat.kind === "notes" && beat.notes.length > 0;
 
 ```ts
 export interface ILXMDurationMarkLayout {
-  beatId: string;
-  measureId: string;
-  head: ILXMDurationGlyphLayout;
+  beatId: string
+  measureId: string
+  head: ILXMDurationGlyphLayout
   // ...
 }
 ```
@@ -160,11 +160,11 @@ opacity: 0;
 ```ts
 export interface ILXMDurationSustainMarkLayout {
   /** 当前占位符对应的四分时值单元，从 1 开始。 */
-  unitIndex: number;
-  x1: number;
-  x2: number;
-  y: number;
-  thickness: number;
+  unitIndex: number
+  x1: number
+  x2: number
+  y: number
+  thickness: number
 }
 ```
 
@@ -175,7 +175,7 @@ export interface ILXMDurationMarkLayout {
   // 现有字段保持不变
 
   /** 起音后的四分时值延时占位符；短时值和 quarter 为空数组。 */
-  sustainMarks: ILXMDurationSustainMarkLayout[];
+  sustainMarks: ILXMDurationSustainMarkLayout[]
 }
 ```
 
@@ -194,10 +194,10 @@ const BASE_QUARTER_UNIT_COUNT = {
   quarter: 1,
   eighth: 0,
   sixteenth: 0,
-  thirtySecond: 0,
-} satisfies Record<ILXMRhythmBase, number>;
+  thirtySecond: 0
+} satisfies Record<ILXMRhythmBase, number>
 
-const sustainCount = Math.max(0, BASE_QUARTER_UNIT_COUNT[rhythm.base] - 1);
+const sustainCount = Math.max(0, BASE_QUARTER_UNIT_COUNT[rhythm.base] - 1)
 ```
 
 结果：
@@ -275,10 +275,10 @@ whole slot
 在 `layout-constants.ts` 增加建议初值：
 
 ```ts
-export const LXM_DURATION_SUSTAIN_WIDTH = 10;
-export const LXM_DURATION_SUSTAIN_MIN_WIDTH = 4;
-export const LXM_DURATION_SUSTAIN_HORIZONTAL_PADDING = 2;
-export const LXM_DURATION_SUSTAIN_THICKNESS = 1;
+export const LXM_DURATION_SUSTAIN_WIDTH = 10
+export const LXM_DURATION_SUSTAIN_MIN_WIDTH = 4
+export const LXM_DURATION_SUSTAIN_HORIZONTAL_PADDING = 2
+export const LXM_DURATION_SUSTAIN_THICKNESS = 1
 ```
 
 一个单元内可用宽度：
@@ -298,11 +298,11 @@ lineWidth
 sustain mark 位于第一弦与第六弦之间的垂直中线：
 
 ```ts
-const firstStringLine = strings.find((line) => line.index === 1);
-const lastStringLine = strings.find((line) => line.index === 6);
+const firstStringLine = strings.find((line) => line.index === 1)
+const lastStringLine = strings.find((line) => line.index === 6)
 
-staffCenterY = (firstStringLine.y1 + lastStringLine.y1) / 2;
-sustainY = staffCenterY + LXM_DURATION_SUSTAIN_OFFSET_Y;
+staffCenterY = (firstStringLine.y1 + lastStringLine.y1) / 2
+sustainY = staffCenterY + LXM_DURATION_SUSTAIN_OFFSET_Y
 ```
 
 必须使用最终弦线布局坐标并按 `line.index` 定位边界弦线，不能假设输入数组有序，
@@ -312,7 +312,7 @@ sustainY = staffCenterY + LXM_DURATION_SUSTAIN_OFFSET_Y;
 如需做像素级视觉校准，只能通过集中常量调整相对六线谱中线的 offset：
 
 ```ts
-export const LXM_DURATION_SUSTAIN_OFFSET_Y = 0;
+export const LXM_DURATION_SUSTAIN_OFFSET_Y = 0
 ```
 
 页面不得对 whole/half 写不同 Y 偏移。stem、beam、flag 继续留在下方 rhythm
@@ -363,7 +363,7 @@ dot.y = topRhythmY - LXM_DURATION_DOT_CLEARANCE_Y
 建议初值：
 
 ```ts
-export const LXM_DURATION_DOT_CLEARANCE_Y = 4;
+export const LXM_DURATION_DOT_CLEARANCE_Y = 4
 ```
 
 附点继续位于下方 rhythm lane，并应避开：
@@ -575,9 +575,9 @@ thirtySecond → stemVisible true, sustainMarks.length 0, beamLevel 3
 围成区域的垂直中线，即第一弦和第六弦 Y 坐标的中点：
 
 ```ts
-staffCenterY = firstStringY + (lastStringY - firstStringY) / 2;
+staffCenterY = firstStringY + (lastStringY - firstStringY) / 2
 // 等价于：
-staffCenterY = (firstStringY + lastStringY) / 2;
+staffCenterY = (firstStringY + lastStringY) / 2
 ```
 
 这里的“`string[0]` 到 `string[6]`”按业务含义解释为第一弦到第六弦。代码中的
@@ -606,16 +606,16 @@ staffCenterY = (firstStringY + lastStringY) / 2;
 建议调用关系：
 
 ```ts
-const firstStringLine = strings.find((line) => line.index === 1);
-const lastStringLine = strings.find((line) => line.index === 6);
+const firstStringLine = strings.find((line) => line.index === 1)
+const lastStringLine = strings.find((line) => line.index === 6)
 
 if (!firstStringLine || !lastStringLine) {
-  throw new Error(`时值布局缺少边界弦线：measureId=${measure.id}`);
+  throw new Error(`时值布局缺少边界弦线：measureId=${measure.id}`)
 }
 
-const staffCenterY = (firstStringLine.y1 + lastStringLine.y1) / 2;
+const staffCenterY = (firstStringLine.y1 + lastStringLine.y1) / 2
 
-buildDurationSustainMarks(currentBeat, beat.rhythm.base, staffCenterY);
+buildDurationSustainMarks(currentBeat, beat.rhythm.base, staffCenterY)
 ```
 
 弦线当前为水平线，示例使用 `y1`。若未来允许斜线谱表，需要先定义 sustain line

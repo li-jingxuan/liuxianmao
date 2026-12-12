@@ -51,195 +51,197 @@
 ### Task 1: Add Failing Layout Tests
 
 **Files:**
+
 - Create: `packages/lxm-editor/tests/layout/duration-beam-layout.test.ts`
 
 **Interfaces:**
+
 - Consumes: `layoutMeasure(measure, { index, x, y })`
 - Produces: 失败测试，先锁定 `durationMarks` 与 `beamSegments` 的目标结构
 
 - [ ] **Step 1: Create the test file**
 
 ```ts
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from 'vitest'
 
-import type { ILXMMeasure } from "../../src/core/types";
-import { layoutMeasure } from "../../src/layout/measure-layout";
+import type { ILXMMeasure } from '../../src/core/types'
+import { layoutMeasure } from '../../src/layout/measure-layout'
 
 const createBeat = (
   id: string,
   tick: number,
-  base: ILXMMeasure["beats"][number]["rhythm"]["base"],
-): ILXMMeasure["beats"][number] => ({
+  base: ILXMMeasure['beats'][number]['rhythm']['base']
+): ILXMMeasure['beats'][number] => ({
   id,
   tick,
   rhythm: { base, dots: 0 },
-  kind: "notes",
-  notes: [{ id: `${id}-note`, string: 3, fret: 2 }],
-});
+  kind: 'notes',
+  notes: [{ id: `${id}-note`, string: 3, fret: 2 }]
+})
 
-const createMeasure = (beats: ILXMMeasure["beats"]): ILXMMeasure => ({
-  id: "measure-beam-test",
+const createMeasure = (beats: ILXMMeasure['beats']): ILXMMeasure => ({
+  id: 'measure-beam-test',
   timeSignature: { numerator: 4, denominator: 4 },
-  barline: "single",
+  barline: 'single',
   chordSymbols: [],
-  beats,
-});
+  beats
+})
 
-describe("layoutDurationBeams", () => {
-  it("为连续八分音符生成一层 shared beam", () => {
+describe('layoutDurationBeams', () => {
+  it('为连续八分音符生成一层 shared beam', () => {
     const layout = layoutMeasure(
       createMeasure([
-        createBeat("beat-1", 0, "eighth"),
-        createBeat("beat-2", 480, "eighth"),
+        createBeat('beat-1', 0, 'eighth'),
+        createBeat('beat-2', 480, 'eighth')
       ]),
-      { index: 0, x: 10, y: 20 },
-    );
+      { index: 0, x: 10, y: 20 }
+    )
 
-    expect(layout.durationMarks).toHaveLength(2);
+    expect(layout.durationMarks).toHaveLength(2)
     expect(layout.beamSegments).toEqual([
       expect.objectContaining({
-        kind: "shared",
+        kind: 'shared',
         level: 1,
-        beatIds: ["beat-1", "beat-2"],
-      }),
-    ]);
-  });
+        beatIds: ['beat-1', 'beat-2']
+      })
+    ])
+  })
 
-  it("为连续十六分音符生成两层 shared beam", () => {
+  it('为连续十六分音符生成两层 shared beam', () => {
     const layout = layoutMeasure(
       createMeasure([
-        createBeat("beat-1", 0, "sixteenth"),
-        createBeat("beat-2", 240, "sixteenth"),
+        createBeat('beat-1', 0, 'sixteenth'),
+        createBeat('beat-2', 240, 'sixteenth')
       ]),
-      { index: 0, x: 10, y: 20 },
-    );
+      { index: 0, x: 10, y: 20 }
+    )
 
     expect(layout.beamSegments).toEqual(
       expect.arrayContaining([
-        expect.objectContaining({ kind: "shared", level: 1 }),
-        expect.objectContaining({ kind: "shared", level: 2 }),
-      ]),
-    );
-  });
+        expect.objectContaining({ kind: 'shared', level: 1 }),
+        expect.objectContaining({ kind: 'shared', level: 2 })
+      ])
+    )
+  })
 
-  it("四分音符会打断短时值连梁分组", () => {
+  it('四分音符会打断短时值连梁分组', () => {
     const layout = layoutMeasure(
       createMeasure([
-        createBeat("beat-1", 0, "eighth"),
-        createBeat("beat-2", 480, "quarter"),
-        createBeat("beat-3", 1440, "eighth"),
+        createBeat('beat-1', 0, 'eighth'),
+        createBeat('beat-2', 480, 'quarter'),
+        createBeat('beat-3', 1440, 'eighth')
       ]),
-      { index: 0, x: 10, y: 20 },
-    );
+      { index: 0, x: 10, y: 20 }
+    )
 
     expect(layout.durationMarks.map((mark) => mark.beatId)).toEqual([
-      "beat-1",
-      "beat-3",
-    ]);
-    expect(layout.beamSegments).toEqual([]);
-  });
+      'beat-1',
+      'beat-3'
+    ])
+    expect(layout.beamSegments).toEqual([])
+  })
 
-  it("4/4 中短时值连梁不会跨过四分音符拍组边界", () => {
+  it('4/4 中短时值连梁不会跨过四分音符拍组边界', () => {
     const layout = layoutMeasure(
       createMeasure([
-        createBeat("beat-1", 0, "sixteenth"),
-        createBeat("beat-2", 240, "sixteenth"),
-        createBeat("beat-3", 480, "eighth"),
-        createBeat("beat-4", 960, "eighth"),
-        createBeat("beat-5", 1440, "eighth"),
+        createBeat('beat-1', 0, 'sixteenth'),
+        createBeat('beat-2', 240, 'sixteenth'),
+        createBeat('beat-3', 480, 'eighth'),
+        createBeat('beat-4', 960, 'eighth'),
+        createBeat('beat-5', 1440, 'eighth')
       ]),
-      { index: 0, x: 10, y: 20 },
-    );
+      { index: 0, x: 10, y: 20 }
+    )
 
     expect(layout.beamSegments).toEqual(
       expect.arrayContaining([
         expect.objectContaining({
-          kind: "shared",
+          kind: 'shared',
           level: 1,
-          beatIds: ["beat-1", "beat-2", "beat-3"],
+          beatIds: ['beat-1', 'beat-2', 'beat-3']
         }),
         expect.objectContaining({
-          kind: "shared",
+          kind: 'shared',
           level: 1,
-          beatIds: ["beat-4", "beat-5"],
-        }),
-      ]),
-    );
+          beatIds: ['beat-4', 'beat-5']
+        })
+      ])
+    )
     expect(layout.beamSegments).not.toEqual(
       expect.arrayContaining([
         expect.objectContaining({
-          kind: "shared",
+          kind: 'shared',
           level: 1,
-          beatIds: ["beat-1", "beat-2", "beat-3", "beat-4", "beat-5"],
-        }),
-      ]),
-    );
-  });
+          beatIds: ['beat-1', 'beat-2', 'beat-3', 'beat-4', 'beat-5']
+        })
+      ])
+    )
+  })
 
-  it("高层级 beam 只有单个 beat 时生成 partial beam", () => {
+  it('高层级 beam 只有单个 beat 时生成 partial beam', () => {
     const layout = layoutMeasure(
       createMeasure([
-        createBeat("beat-1", 0, "eighth"),
-        createBeat("beat-2", 480, "sixteenth"),
-        createBeat("beat-3", 720, "eighth"),
+        createBeat('beat-1', 0, 'eighth'),
+        createBeat('beat-2', 480, 'sixteenth'),
+        createBeat('beat-3', 720, 'eighth')
       ]),
-      { index: 0, x: 10, y: 20 },
-    );
+      { index: 0, x: 10, y: 20 }
+    )
 
     expect(layout.beamSegments).toEqual(
       expect.arrayContaining([
         expect.objectContaining({
-          kind: "shared",
+          kind: 'shared',
           level: 1,
-          beatIds: ["beat-1", "beat-2", "beat-3"],
+          beatIds: ['beat-1', 'beat-2', 'beat-3']
         }),
         expect.objectContaining({
-          kind: "partial",
+          kind: 'partial',
           level: 2,
-          beatId: "beat-2",
-          direction: "left",
-        }),
-      ]),
-    );
-  });
+          beatId: 'beat-2',
+          direction: 'left'
+        })
+      ])
+    )
+  })
 
-  it("完全孤立的短时值 beat 生成 duration mark 但不生成 beam", () => {
+  it('完全孤立的短时值 beat 生成 duration mark 但不生成 beam', () => {
     const layout = layoutMeasure(
-      createMeasure([createBeat("beat-1", 0, "sixteenth")]),
-      { index: 0, x: 10, y: 20 },
-    );
+      createMeasure([createBeat('beat-1', 0, 'sixteenth')]),
+      { index: 0, x: 10, y: 20 }
+    )
 
     expect(layout.durationMarks).toEqual([
-      expect.objectContaining({ beatId: "beat-1", beamLevel: 2 }),
-    ]);
-    expect(layout.beamSegments).toEqual([]);
-  });
+      expect.objectContaining({ beatId: 'beat-1', beamLevel: 2 })
+    ])
+    expect(layout.beamSegments).toEqual([])
+  })
 
-  it("符干高度根据 beat 内音符位置和第六弦下方连梁区域动态计算", () => {
+  it('符干高度根据 beat 内音符位置和第六弦下方连梁区域动态计算', () => {
     const layout = layoutMeasure(
       createMeasure([
         {
-          ...createBeat("beat-1", 0, "eighth"),
-          notes: [{ id: "note-first-string", string: 1, fret: 2 }],
+          ...createBeat('beat-1', 0, 'eighth'),
+          notes: [{ id: 'note-first-string', string: 1, fret: 2 }]
         },
         {
-          ...createBeat("beat-2", 480, "eighth"),
-          notes: [{ id: "note-sixth-string", string: 6, fret: 3 }],
-        },
+          ...createBeat('beat-2', 480, 'eighth'),
+          notes: [{ id: 'note-sixth-string', string: 6, fret: 3 }]
+        }
       ]),
-      { index: 0, x: 10, y: 20 },
-    );
+      { index: 0, x: 10, y: 20 }
+    )
     const firstStringMark = layout.durationMarks.find(
-      (mark) => mark.beatId === "beat-1",
-    )!;
+      (mark) => mark.beatId === 'beat-1'
+    )!
     const sixthStringMark = layout.durationMarks.find(
-      (mark) => mark.beatId === "beat-2",
-    )!;
+      (mark) => mark.beatId === 'beat-2'
+    )!
 
-    expect(firstStringMark.stemY1).toBeLessThan(sixthStringMark.stemY1);
-    expect(firstStringMark.stemY2).toBe(sixthStringMark.stemY2);
-  });
-});
+    expect(firstStringMark.stemY1).toBeLessThan(sixthStringMark.stemY1)
+    expect(firstStringMark.stemY2).toBe(sixthStringMark.stemY2)
+  })
+})
 ```
 
 - [ ] **Step 2: Run the test and verify it fails**
@@ -264,9 +266,11 @@ git commit -m "test: add lxm editor beam layout coverage"
 ### Task 2: Add Duration And Beam Layout Types
 
 **Files:**
+
 - Modify: `packages/lxm-editor/src/layout/layout-types.ts`
 
 **Interfaces:**
+
 - Produces:
   - `ILXMDurationMarkLayout`
   - `ILXMSharedBeamSegmentLayout`
@@ -282,43 +286,43 @@ Add these interfaces near `ILXMNoteLayout`:
 ```ts
 /** beat 级别的时值符干布局；一个和弦 beat 只生成一个符干。 */
 export interface ILXMDurationMarkLayout {
-  beatId: string;
-  measureId: string;
-  beamLevel: number;
-  stemX: number;
-  stemY1: number;
-  stemY2: number;
-  beamY: number;
+  beatId: string
+  measureId: string
+  beamLevel: number
+  stemX: number
+  stemY1: number
+  stemY2: number
+  beamY: number
 }
 
 /** 连续短时值 beat 共享的水平连梁段。 */
 export interface ILXMSharedBeamSegmentLayout {
-  kind: "shared";
-  measureId: string;
-  level: number;
-  beatIds: string[];
-  x1: number;
-  x2: number;
-  y: number;
-  thickness: number;
+  kind: 'shared'
+  measureId: string
+  level: number
+  beatIds: string[]
+  x1: number
+  x2: number
+  y: number
+  thickness: number
 }
 
 /** 高层级 beam 无法形成完整共享段时使用的短连梁。 */
 export interface ILXMPartialBeamSegmentLayout {
-  kind: "partial";
-  measureId: string;
-  level: number;
-  beatId: string;
-  direction: "left" | "right";
-  x1: number;
-  x2: number;
-  y: number;
-  thickness: number;
+  kind: 'partial'
+  measureId: string
+  level: number
+  beatId: string
+  direction: 'left' | 'right'
+  x1: number
+  x2: number
+  y: number
+  thickness: number
 }
 
 export type ILXMBeamSegmentLayout =
   | ILXMSharedBeamSegmentLayout
-  | ILXMPartialBeamSegmentLayout;
+  | ILXMPartialBeamSegmentLayout
 ```
 
 Then extend `ILXMMeasureLayout`:
@@ -352,9 +356,11 @@ git commit -m "feat: define lxm editor beam layout types"
 ### Task 3: Add Beam Geometry Constants
 
 **Files:**
+
 - Modify: `packages/lxm-editor/src/layout/layout-constants.ts`
 
 **Interfaces:**
+
 - Produces layout-only visual constants for duration stems and beam segments
 
 - [ ] **Step 1: Add constants**
@@ -363,28 +369,28 @@ Append these constants after staff/barline constants:
 
 ```ts
 // 时值符干相对 beat slot x 的横向偏移；MVP 先贴近品位数字右侧。
-export const LXM_DURATION_STEM_OFFSET_X = 8;
+export const LXM_DURATION_STEM_OFFSET_X = 8
 
 // 时值符干和音符所在弦线之间的纵向间距，避免符干压住品位数字。
-export const LXM_DURATION_STEM_NOTE_GAP = 6;
+export const LXM_DURATION_STEM_NOTE_GAP = 6
 
 // 连梁区域相对第六弦向下的顶部距离；符干终点会落在这条 baseline 上。
-export const LXM_DURATION_BEAM_TOP_OFFSET_Y = 28;
+export const LXM_DURATION_BEAM_TOP_OFFSET_Y = 28
 
 // 连梁矩形厚度。
-export const LXM_DURATION_BEAM_THICKNESS = 4;
+export const LXM_DURATION_BEAM_THICKNESS = 4
 
 // 多层连梁之间的纵向距离。
-export const LXM_DURATION_BEAM_LEVEL_GAP = 6;
+export const LXM_DURATION_BEAM_LEVEL_GAP = 6
 
 // partial beam 的默认短横线长度。
-export const LXM_DURATION_PARTIAL_BEAM_LENGTH = 12;
+export const LXM_DURATION_PARTIAL_BEAM_LENGTH = 12
 
 // 连梁需要额外占用的小节底部空间。
 export const LXM_DURATION_BEAM_AREA_HEIGHT =
   LXM_DURATION_BEAM_TOP_OFFSET_Y +
   LXM_DURATION_BEAM_LEVEL_GAP * 2 +
-  LXM_DURATION_BEAM_THICKNESS;
+  LXM_DURATION_BEAM_THICKNESS
 ```
 
 - [ ] **Step 2: Extend measure height**
@@ -395,12 +401,12 @@ Modify `packages/lxm-editor/src/layout/layout-helpers.ts`:
 import {
   LXM_DURATION_BEAM_AREA_HEIGHT,
   LXM_STAFF_HEIGHT,
-  LXM_STAFF_Y,
-} from "./layout-constants";
+  LXM_STAFF_Y
+} from './layout-constants'
 
 /** 计算小节高度；底部预留时值符干和连梁区域。 */
 export const calculateMeasureHeight = (): number =>
-  LXM_STAFF_Y * 2 + LXM_STAFF_HEIGHT + LXM_DURATION_BEAM_AREA_HEIGHT;
+  LXM_STAFF_Y * 2 + LXM_STAFF_HEIGHT + LXM_DURATION_BEAM_AREA_HEIGHT
 ```
 
 - [ ] **Step 3: Run type check**
@@ -425,9 +431,11 @@ git commit -m "feat: add duration beam layout constants"
 ### Task 4: Implement Duration Beam Layout Module
 
 **Files:**
+
 - Create: `packages/lxm-editor/src/layout/duration-beam-layout.ts`
 
 **Interfaces:**
+
 - Consumes:
   - `measure: ILXMMeasure`
   - `beatLayouts: ILXMBeatLayout[]`
@@ -439,31 +447,31 @@ git commit -m "feat: add duration beam layout constants"
 - [ ] **Step 1: Create `duration-beam-layout.ts`**
 
 ```ts
-import { BASE_RHYTHM_TICKS } from "../core/rhythm";
+import { BASE_RHYTHM_TICKS } from '../core/rhythm'
 import type {
   ILXMMeasure,
   ILXMRhythmBase,
-  ILXMTimeSignature,
-} from "../core/types";
+  ILXMTimeSignature
+} from '../core/types'
 import {
   LXM_DURATION_BEAM_LEVEL_GAP,
   LXM_DURATION_BEAM_THICKNESS,
   LXM_DURATION_BEAM_TOP_OFFSET_Y,
   LXM_DURATION_PARTIAL_BEAM_LENGTH,
   LXM_DURATION_STEM_NOTE_GAP,
-  LXM_DURATION_STEM_OFFSET_X,
-} from "./layout-constants";
+  LXM_DURATION_STEM_OFFSET_X
+} from './layout-constants'
 import type {
   ILXMBeamSegmentLayout,
   ILXMBeatLayout,
   ILXMDurationMarkLayout,
   ILXMNoteLayout,
-  ILXMStringLineLayout,
-} from "./layout-types";
+  ILXMStringLineLayout
+} from './layout-types'
 
 interface ILXMDurationBeamLayoutResult {
-  durationMarks: ILXMDurationMarkLayout[];
-  beamSegments: ILXMBeamSegmentLayout[];
+  durationMarks: ILXMDurationMarkLayout[]
+  beamSegments: ILXMBeamSegmentLayout[]
 }
 
 const LXM_RHYTHM_BEAM_LEVEL: Record<ILXMRhythmBase, number> = {
@@ -472,71 +480,69 @@ const LXM_RHYTHM_BEAM_LEVEL: Record<ILXMRhythmBase, number> = {
   quarter: 0,
   eighth: 1,
   sixteenth: 2,
-  thirtySecond: 3,
-};
+  thirtySecond: 3
+}
 
-const LXM_COMPOUND_METER_BEAT_UNIT = 3;
-const LXM_COMPOUND_METER_DENOMINATOR = 8;
+const LXM_COMPOUND_METER_BEAT_UNIT = 3
+const LXM_COMPOUND_METER_DENOMINATOR = 8
 
 const isCompoundEighthMeter = (timeSignature: ILXMTimeSignature): boolean =>
   timeSignature.denominator === LXM_COMPOUND_METER_DENOMINATOR &&
-  timeSignature.numerator % LXM_COMPOUND_METER_BEAT_UNIT === 0;
+  timeSignature.numerator % LXM_COMPOUND_METER_BEAT_UNIT === 0
 
-const getSimpleMeterBeatTicks = (
-  timeSignature: ILXMTimeSignature,
-): number =>
-  (BASE_RHYTHM_TICKS.quarter * 4) / timeSignature.denominator;
+const getSimpleMeterBeatTicks = (timeSignature: ILXMTimeSignature): number =>
+  (BASE_RHYTHM_TICKS.quarter * 4) / timeSignature.denominator
 
 const getCompoundMeterBeatTicks = (): number =>
-  BASE_RHYTHM_TICKS.eighth * LXM_COMPOUND_METER_BEAT_UNIT;
+  BASE_RHYTHM_TICKS.eighth * LXM_COMPOUND_METER_BEAT_UNIT
 
 const getBeamGroupTicks = (timeSignature: ILXMTimeSignature): number =>
   isCompoundEighthMeter(timeSignature)
     ? getCompoundMeterBeatTicks()
-    : getSimpleMeterBeatTicks(timeSignature);
+    : getSimpleMeterBeatTicks(timeSignature)
 
 const getBeatBeamGroupIndex = (
   tick: number,
-  timeSignature: ILXMTimeSignature,
-): number => Math.floor(tick / getBeamGroupTicks(timeSignature));
+  timeSignature: ILXMTimeSignature
+): number => Math.floor(tick / getBeamGroupTicks(timeSignature))
 
 const getLastStringLine = (
-  strings: ILXMStringLineLayout[],
+  strings: ILXMStringLineLayout[]
 ): ILXMStringLineLayout | undefined =>
   strings.reduce<ILXMStringLineLayout | undefined>(
     (lastString, string) =>
       !lastString || string.index > lastString.index ? string : lastString,
-    undefined,
-  );
+    undefined
+  )
 
 const getBeatStemAnchorY = (
   beatId: string,
-  noteLayouts: ILXMNoteLayout[],
+  noteLayouts: ILXMNoteLayout[]
 ): number | null => {
-  const beatNotes = noteLayouts.filter((note) => note.beatId === beatId);
+  const beatNotes = noteLayouts.filter((note) => note.beatId === beatId)
 
-  if (beatNotes.length === 0) return null;
+  if (beatNotes.length === 0) return null
 
   /**
    * TAB 中一个 beat 可能是和弦。符干向下连接到第六弦下方的连梁区域时，
    * 起点取 beat 内最靠近第六弦的音符，避免符干穿过同一 beat 的其他数字。
    */
-  return Math.max(...beatNotes.map((note) => note.y));
-};
+  return Math.max(...beatNotes.map((note) => note.y))
+}
 
 const buildDurationMark = (
   measureId: string,
   beatLayout: ILXMBeatLayout,
   noteLayouts: ILXMNoteLayout[],
-  beamBaseY: number,
+  beamBaseY: number
 ): ILXMDurationMarkLayout | null => {
-  const beamLevel = LXM_RHYTHM_BEAM_LEVEL[beatLayout.rhythm.base];
+  const beamLevel = LXM_RHYTHM_BEAM_LEVEL[beatLayout.rhythm.base]
 
-  if (beamLevel <= 0) return null;
+  if (beamLevel <= 0) return null
 
-  const stemAnchorY = getBeatStemAnchorY(beatLayout.id, noteLayouts);
+  const stemAnchorY = getBeatStemAnchorY(beatLayout.id, noteLayouts)
 
-  if (stemAnchorY === null) return null;
+  if (stemAnchorY === null) return null
 
   return {
     beatId: beatLayout.id,
@@ -548,72 +554,77 @@ const buildDurationMark = (
     stemY2:
       beamBaseY +
       (beamLevel - 1) * LXM_DURATION_BEAM_LEVEL_GAP +
-      LXM_DURATION_BEAM_THICKNESS,
-  };
-};
+      LXM_DURATION_BEAM_THICKNESS
+  }
+}
 
 const groupContiguousMarks = (
   measure: ILXMMeasure,
-  markByBeatId: Map<string, ILXMDurationMarkLayout>,
+  markByBeatId: Map<string, ILXMDurationMarkLayout>
 ): ILXMDurationMarkLayout[][] => {
-  const groups: ILXMDurationMarkLayout[][] = [];
-  let currentGroup: ILXMDurationMarkLayout[] = [];
-  let previousBeamGroupIndex: number | null = null;
+  const groups: ILXMDurationMarkLayout[][] = []
+  let currentGroup: ILXMDurationMarkLayout[] = []
+  let previousBeamGroupIndex: number | null = null
 
-  for (const beat of [...measure.beats].sort((left, right) => left.tick - right.tick)) {
-    const mark = markByBeatId.get(beat.id);
+  for (const beat of [...measure.beats].sort(
+    (left, right) => left.tick - right.tick
+  )) {
+    const mark = markByBeatId.get(beat.id)
 
     if (!mark) {
-      if (currentGroup.length > 0) groups.push(currentGroup);
-      currentGroup = [];
-      previousBeamGroupIndex = null;
-      continue;
+      if (currentGroup.length > 0) groups.push(currentGroup)
+      currentGroup = []
+      previousBeamGroupIndex = null
+      continue
     }
 
-    const beamGroupIndex = getBeatBeamGroupIndex(beat.tick, measure.timeSignature);
+    const beamGroupIndex = getBeatBeamGroupIndex(
+      beat.tick,
+      measure.timeSignature
+    )
 
     // 同一小节内的短时值不能跨拍组连接，例如 4/4 中每个四分音符拍组需要独立成梁。
     if (
       previousBeamGroupIndex !== null &&
       previousBeamGroupIndex !== beamGroupIndex
     ) {
-      groups.push(currentGroup);
-      currentGroup = [];
+      groups.push(currentGroup)
+      currentGroup = []
     }
 
-    currentGroup.push(mark);
-    previousBeamGroupIndex = beamGroupIndex;
+    currentGroup.push(mark)
+    previousBeamGroupIndex = beamGroupIndex
   }
 
-  if (currentGroup.length > 0) groups.push(currentGroup);
+  if (currentGroup.length > 0) groups.push(currentGroup)
 
-  return groups;
-};
+  return groups
+}
 
 const buildPartialBeamSegment = (
   mark: ILXMDurationMarkLayout,
   level: number,
   group: ILXMDurationMarkLayout[],
-  index: number,
+  index: number
 ): ILXMBeamSegmentLayout | null => {
-  const hasLeftNeighbor = index > 0;
-  const hasRightNeighbor = index < group.length - 1;
+  const hasLeftNeighbor = index > 0
+  const hasRightNeighbor = index < group.length - 1
 
-  if (!hasLeftNeighbor && !hasRightNeighbor) return null;
+  if (!hasLeftNeighbor && !hasRightNeighbor) return null
 
   // partial beam 优先指向左侧相邻 beat，让附点八分 + 十六分这类组合更接近常见记谱。
-  const direction = hasLeftNeighbor ? "left" : "right";
+  const direction = hasLeftNeighbor ? 'left' : 'right'
   const x1 =
-    direction === "left"
+    direction === 'left'
       ? mark.stemX - LXM_DURATION_PARTIAL_BEAM_LENGTH
-      : mark.stemX;
+      : mark.stemX
   const x2 =
-    direction === "left"
+    direction === 'left'
       ? mark.stemX
-      : mark.stemX + LXM_DURATION_PARTIAL_BEAM_LENGTH;
+      : mark.stemX + LXM_DURATION_PARTIAL_BEAM_LENGTH
 
   return {
-    kind: "partial",
+    kind: 'partial',
     measureId: mark.measureId,
     level,
     beatId: mark.beatId,
@@ -621,76 +632,76 @@ const buildPartialBeamSegment = (
     x1,
     x2,
     y: mark.beamY + (level - 1) * LXM_DURATION_BEAM_LEVEL_GAP,
-    thickness: LXM_DURATION_BEAM_THICKNESS,
-  };
-};
+    thickness: LXM_DURATION_BEAM_THICKNESS
+  }
+}
 
 const buildBeamSegments = (
-  group: ILXMDurationMarkLayout[],
+  group: ILXMDurationMarkLayout[]
 ): ILXMBeamSegmentLayout[] => {
-  if (group.length < 2) return [];
+  if (group.length < 2) return []
 
-  const maxLevel = Math.max(...group.map((mark) => mark.beamLevel));
-  const firstMark = group[0]!;
+  const maxLevel = Math.max(...group.map((mark) => mark.beamLevel))
+  const firstMark = group[0]!
 
   return Array.from({ length: maxLevel }, (_, levelIndex) => {
-    const level = levelIndex + 1;
-    const marksAtLevel = group.filter((mark) => mark.beamLevel >= level);
+    const level = levelIndex + 1
+    const marksAtLevel = group.filter((mark) => mark.beamLevel >= level)
 
     if (marksAtLevel.length === 1) {
-      const mark = marksAtLevel[0]!;
-      const index = group.findIndex((item) => item.beatId === mark.beatId);
-      return buildPartialBeamSegment(mark, level, group, index);
+      const mark = marksAtLevel[0]!
+      const index = group.findIndex((item) => item.beatId === mark.beatId)
+      return buildPartialBeamSegment(mark, level, group, index)
     }
 
-    if (marksAtLevel.length < 2) return null;
+    if (marksAtLevel.length < 2) return null
 
     return {
-      kind: "shared",
+      kind: 'shared',
       measureId: firstMark.measureId,
       level,
       beatIds: marksAtLevel.map((mark) => mark.beatId),
       x1: marksAtLevel[0]!.stemX,
       x2: marksAtLevel[marksAtLevel.length - 1]!.stemX,
       y: firstMark.beamY + (level - 1) * LXM_DURATION_BEAM_LEVEL_GAP,
-      thickness: LXM_DURATION_BEAM_THICKNESS,
-    };
-  }).filter((segment): segment is ILXMBeamSegmentLayout => Boolean(segment));
-};
+      thickness: LXM_DURATION_BEAM_THICKNESS
+    }
+  }).filter((segment): segment is ILXMBeamSegmentLayout => Boolean(segment))
+}
 
 /** 从 beat slot 和弦线推导时值符干与共享连梁；不修改音乐数据。 */
 export const layoutDurationBeams = (
   measure: ILXMMeasure,
   beatLayouts: ILXMBeatLayout[],
   noteLayouts: ILXMNoteLayout[],
-  strings: ILXMStringLineLayout[],
+  strings: ILXMStringLineLayout[]
 ): ILXMDurationBeamLayoutResult => {
-  const lastString = getLastStringLine(strings);
+  const lastString = getLastStringLine(strings)
 
   if (!lastString) {
-    return { durationMarks: [], beamSegments: [] };
+    return { durationMarks: [], beamSegments: [] }
   }
 
   // 连梁 baseline 固定在第六弦下方；符干高度由各 beat 的音符 y 动态决定。
-  const beamBaseY = lastString.y1 + LXM_DURATION_BEAM_TOP_OFFSET_Y;
-  const beatLayoutById = new Map(beatLayouts.map((beat) => [beat.id, beat]));
+  const beamBaseY = lastString.y1 + LXM_DURATION_BEAM_TOP_OFFSET_Y
+  const beatLayoutById = new Map(beatLayouts.map((beat) => [beat.id, beat]))
   const durationMarks = measure.beats
     .map((beat) => {
-      const beatLayout = beatLayoutById.get(beat.id);
+      const beatLayout = beatLayoutById.get(beat.id)
       return beatLayout
         ? buildDurationMark(measure.id, beatLayout, noteLayouts, beamBaseY)
-        : null;
+        : null
     })
-    .filter((mark): mark is ILXMDurationMarkLayout => Boolean(mark));
-  const markByBeatId = new Map(durationMarks.map((ark) => [mark.beatId, mark]));
-  const groups = groupContiguousMarks(measure, markByBeatId);
-  const beamSegments = groups.flatMap(buildBeamSegments);
+    .filter((mark): mark is ILXMDurationMarkLayout => Boolean(mark))
+  const markByBeatId = new Map(durationMarks.map((ark) => [mark.beatId, mark]))
+  const groups = groupContiguousMarks(measure, markByBeatId)
+  const beamSegments = groups.flatMap(buildBeamSegments)
 
   return {
     durationMarks,
-    beamSegments,
-  };
-};
+    beamSegments
+  }
+}
 ```
 
 - [ ] **Step 2: Run tests and verify measure layout still fails**
@@ -715,17 +726,19 @@ git commit -m "feat: add lxm editor duration beam layout module"
 ### Task 5: Connect Beam Layout Into Measure Layout
 
 **Files:**
+
 - Modify: `packages/lxm-editor/src/layout/measure-layout.ts`
 
 **Interfaces:**
+
 - Consumes: `layoutDurationBeams(measure, beats, notes, strings)`
 - Produces: `ILXMMeasureLayout.durationMarks` and `ILXMMeasureLayout.beamSegments`
 
 - [ ] **Step 1: Import the new layout function**
 
 ```ts
-import { layoutBarline } from "./barline-layout";
-import { layoutDurationBeams } from "./duration-beam-layout";
+import { layoutBarline } from './barline-layout'
+import { layoutDurationBeams } from './duration-beam-layout'
 ```
 
 - [ ] **Step 2: Call it after `beats` and `strings` are available**
@@ -787,9 +800,11 @@ git commit -m "feat: connect beam layout to measure layout"
 ### Task 6: Render Beam Layout In The Current Website Preview
 
 **Files:**
+
 - Modify: `apps/website/app/editor/EditorShell/index.tsx`
 
 **Interfaces:**
+
 - Consumes:
   - `measure.durationMarks`
   - `measure.beamSegments`
@@ -810,7 +825,7 @@ Inside each measure group, add this SVG group after notes and before barlines:
         y1={mark.stemY1}
         x2={mark.stemX}
         y2={mark.stemY2}
-        stroke="black"
+        stroke='black'
         strokeWidth={1}
       />
     )
@@ -827,8 +842,8 @@ Add this group after stems:
   {/* 绘制短时值之间的共享连梁和 partial beam */}
   {measure.beamSegments.map((beam) => {
     const beamKey =
-      beam.kind === "shared"
-        ? `${beam.kind}-${beam.level}-${beam.beatIds.join("-")}`
+      beam.kind === 'shared'
+        ? `${beam.kind}-${beam.level}-${beam.beatIds.join('-')}`
         : `${beam.kind}-${beam.level}-${beam.beatId}-${beam.direction}`
 
     return (
@@ -838,7 +853,7 @@ Add this group after stems:
         y={beam.y}
         width={beam.x2 - beam.x1}
         height={beam.thickness}
-        fill="black"
+        fill='black'
       />
     )
   })}
@@ -881,6 +896,7 @@ git commit -m "feat: render lxm editor beam layout"
 ### Task 7: Final Verification
 
 **Files:**
+
 - Verify: `packages/lxm-editor/src/layout/duration-beam-layout.ts`
 - Verify: `packages/lxm-editor/src/layout/measure-layout.ts`
 - Verify: `apps/website/app/editor/EditorShell/index.tsx`

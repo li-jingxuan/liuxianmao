@@ -45,7 +45,7 @@
     box-shadow: 0 1px 2px rgb(38 54 75 / 25%);
   }
 
-  &[aria-checked="true"] {
+  &[aria-checked='true'] {
     background: #1677ff;
 
     span {
@@ -103,7 +103,7 @@
     background: transparent;
   }
 
-  button[aria-pressed="true"] {
+  button[aria-pressed='true'] {
     color: #155ab9;
     font-weight: 600;
     background: #fff;
@@ -116,7 +116,7 @@
     flex: 1;
   }
 
-  button[aria-pressed="true"] {
+  button[aria-pressed='true'] {
     border-color: #83ade6;
     color: #155ab9;
     background: #eaf2ff;
@@ -138,7 +138,7 @@
   color: inherit;
   font: inherit;
 
-  &[aria-invalid="true"] {
+  &[aria-invalid='true'] {
     border-color: #be3b36;
   }
 

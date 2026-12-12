@@ -60,6 +60,7 @@
 ### Task 1: Extend Layout Types and Constants
 
 **Files:**
+
 - Modify: `packages/lxm-editor/src/layout/layout-types.ts`
 - Modify: `packages/lxm-editor/src/layout/layout-constants.ts`
 
@@ -68,98 +69,98 @@
 Modify `packages/lxm-editor/src/layout/layout-types.ts`:
 
 ```ts
-import type { ILXMBeat, ILXMRhythm, ILXMTrack } from "../core/types";
+import type { ILXMBeat, ILXMRhythm, ILXMTrack } from '../core/types'
 
 /** buildLayout 的可选配置，MVP 保持纯计算，不读取 DOM。 */
 export interface ILXMLayoutOptions {
-  x?: number;
-  y?: number;
-  width?: number;
-  measureGap?: number;
-  systemGap?: number;
-  widthContributors?: ILXMColumnWidthContributors;
+  x?: number
+  y?: number
+  width?: number
+  measureGap?: number
+  systemGap?: number
+  widthContributors?: ILXMColumnWidthContributors
 }
 
 /** 可复用的矩形形状；命中检测可直接接收满足该结构的 layout item。 */
 export interface ILXMLayoutRectLike {
-  x: number;
-  y: number;
-  width: number;
-  height: number;
+  x: number
+  y: number
+  width: number
+  height: number
 }
 
 /** 后续歌词、简谱、和弦等内容通过 beatId 贡献额外列宽。 */
 export interface ILXMColumnWidthContributors {
-  lyricWidthByBeatId?: Record<string, number>;
-  numberedNotationWidthByBeatId?: Record<string, number>;
-  chordSymbolWidthByBeatId?: Record<string, number>;
+  lyricWidthByBeatId?: Record<string, number>
+  numberedNotationWidthByBeatId?: Record<string, number>
+  chordSymbolWidthByBeatId?: Record<string, number>
 }
 
 /** 小节内部节奏列，是 TAB、歌词、简谱未来共享的横向对齐单位。 */
 export interface ILXMRhythmicColumn {
-  tick: number;
-  beatIds: string[];
-  rhythmTicks: number;
-  durationWeight: number;
-  minWidth: number;
-  idealWidth: number;
+  tick: number
+  beatIds: string[]
+  rhythmTicks: number
+  durationWeight: number
+  minWidth: number
+  idealWidth: number
 }
 
 /** beat slot 是一个真实 beat 在小节中的最终水平位置。 */
 export interface ILXMBeatLayout {
-  id: string;
-  measureId: string;
-  tick: number;
-  x: number;
-  width: number;
-  rhythm: ILXMRhythm;
-  columnIndex: number;
+  id: string
+  measureId: string
+  tick: number
+  x: number
+  width: number
+  rhythm: ILXMRhythm
+  columnIndex: number
 }
 
 /** 单根弦线布局结果。 */
 export interface ILXMStringLineLayout {
-  index: number;
-  x1: number;
-  y1: number;
-  x2: number;
-  y2: number;
+  index: number
+  x1: number
+  y1: number
+  x2: number
+  y2: number
 }
 
 /** 音符布局结果，fretText 供渲染层直接显示。 */
 export interface ILXMNoteLayout {
-  id: string;
-  beatId: string;
-  measureId: string;
-  string: number;
-  fret: number;
-  fretText: string;
-  x: number;
-  y: number;
+  id: string
+  beatId: string
+  measureId: string
+  string: number
+  fret: number
+  fretText: string
+  x: number
+  y: number
 }
 
 /** 小节布局结果，x/y/width/height 表示小节实际占用区域。 */
 export interface ILXMMeasureLayout extends ILXMLayoutRectLike {
-  id: string;
-  index: number;
-  columns: ILXMRhythmicColumn[];
-  beats: ILXMBeatLayout[];
-  strings: ILXMStringLineLayout[];
-  notes: ILXMNoteLayout[];
+  id: string
+  index: number
+  columns: ILXMRhythmicColumn[]
+  beats: ILXMBeatLayout[]
+  strings: ILXMStringLineLayout[]
+  notes: ILXMNoteLayout[]
 }
 
 /** 一行六线谱布局结果；system 负责承载同一行内的多个小节。 */
 export interface ILXMSystemLayout extends ILXMLayoutRectLike {
-  id: string;
-  index: number;
-  startMeasureIndex: number;
-  endMeasureIndex: number;
-  measures: ILXMMeasureLayout[];
+  id: string
+  index: number
+  startMeasureIndex: number
+  endMeasureIndex: number
+  measures: ILXMMeasureLayout[]
 }
 
 /** 整体布局结果，height 表示所有 systems 排版后的实际内容高度。 */
 export interface ILXMLayout extends ILXMLayoutRectLike {
-  trackId: ILXMTrack["id"];
-  systems: ILXMSystemLayout[];
+  trackId: ILXMTrack['id']
+  systems: ILXMSystemLayout[]
 }
 ```
 
@@ -168,20 +169,20 @@ export interface ILXMLayout extends ILXMLayoutRectLike {
 Modify `packages/lxm-editor/src/layout/layout-constants.ts`:
 
 ```ts
-import { GUITAR_STRING_COUNT } from "../core/constants";
+import { GUITAR_STRING_COUNT } from '../core/constants'
 
 /** MVP 小节布局常量集中放置，避免魔法数字散落在算法中。 */
-export const LXM_LAYOUT_DEFAULT_X = 0;
-export const LXM_LAYOUT_DEFAULT_Y = 0;
-export const LXM_LAYOUT_DEFAULT_WIDTH = 960;
-export const LXM_MEASURE_GAP = 12;
-export const LXM_SYSTEM_GAP = 32;
-export const LXM_MEASURE_PADDING_X = 18;
-export const LXM_MEASURE_MIN_WIDTH = 112;
-export const LXM_MEASURE_PADDING_BOTTOM = 16;
-export const LXM_STAFF_TOP = 28;
-export const LXM_STRING_SPACING = 12;
-export const LXM_STAFF_HEIGHT = LXM_STRING_SPACING * (GUITAR_STRING_COUNT - 1);
+export const LXM_LAYOUT_DEFAULT_X = 0
+export const LXM_LAYOUT_DEFAULT_Y = 0
+export const LXM_LAYOUT_DEFAULT_WIDTH = 960
+export const LXM_MEASURE_GAP = 12
+export const LXM_SYSTEM_GAP = 32
+export const LXM_MEASURE_PADDING_X = 18
+export const LXM_MEASURE_MIN_WIDTH = 112
+export const LXM_MEASURE_PADDING_BOTTOM = 16
+export const LXM_STAFF_TOP = 28
+export const LXM_STRING_SPACING = 12
+export const LXM_STAFF_HEIGHT = LXM_STRING_SPACING * (GUITAR_STRING_COUNT - 1)
 
 /** 不同时值的视觉权重只影响横向距离，不改变音乐 tick。 */
 export const LXM_DURATION_VISUAL_WEIGHT = {
@@ -190,8 +191,8 @@ export const LXM_DURATION_VISUAL_WEIGHT = {
   quarter: 2.2,
   eighth: 1.45,
   sixteenth: 1,
-  thirtySecond: 0.72,
-} as const;
+  thirtySecond: 0.72
+} as const
 
 /** 每种时值最低列宽，保证短时值仍可读。 */
 export const LXM_DURATION_MIN_COLUMN_WIDTH = {
@@ -200,12 +201,12 @@ export const LXM_DURATION_MIN_COLUMN_WIDTH = {
   quarter: 34,
   eighth: 24,
   sixteenth: 17,
-  thirtySecond: 12,
-} as const;
+  thirtySecond: 12
+} as const
 
 /** 当前 MVP 的小节高度由六线谱区域和底部留白计算得出。 */
 export const calculateMvpMeasureHeight = (): number =>
-  LXM_STAFF_TOP + LXM_STAFF_HEIGHT + LXM_MEASURE_PADDING_BOTTOM;
+  LXM_STAFF_TOP + LXM_STAFF_HEIGHT + LXM_MEASURE_PADDING_BOTTOM
 ```
 
 - [ ] **Step 3: Run type check**
@@ -223,6 +224,7 @@ Expected: PASS.
 ### Task 2: System Breaking
 
 **Files:**
+
 - Create: `packages/lxm-editor/src/layout/system-breaking.ts`
 - Create: `packages/lxm-editor/tests/layout/system-breaking.test.ts`
 
@@ -231,42 +233,42 @@ Expected: PASS.
 Create `packages/lxm-editor/tests/layout/system-breaking.test.ts`:
 
 ```ts
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from 'vitest'
 
-import { breakMeasuresIntoSystems } from "../../src/layout/system-breaking";
+import { breakMeasuresIntoSystems } from '../../src/layout/system-breaking'
 
-describe("breakMeasuresIntoSystems", () => {
-  it("按可用宽度把小节拆成多行 system", () => {
+describe('breakMeasuresIntoSystems', () => {
+  it('按可用宽度把小节拆成多行 system', () => {
     const result = breakMeasuresIntoSystems(
       [
-        { measureId: "m1", idealWidth: 120, minWidth: 100 },
-        { measureId: "m2", idealWidth: 120, minWidth: 100 },
-        { measureId: "m3", idealWidth: 120, minWidth: 100 },
+        { measureId: 'm1', idealWidth: 120, minWidth: 100 },
+        { measureId: 'm2', idealWidth: 120, minWidth: 100 },
+        { measureId: 'm3', idealWidth: 120, minWidth: 100 }
       ],
-      { availableWidth: 260, measureGap: 12 },
-    );
+      { availableWidth: 260, measureGap: 12 }
+    )
 
     expect(result).toEqual([
       { index: 0, startMeasureIndex: 0, endMeasureIndex: 2 },
-      { index: 1, startMeasureIndex: 2, endMeasureIndex: 3 },
-    ]);
-  });
+      { index: 1, startMeasureIndex: 2, endMeasureIndex: 3 }
+    ])
+  })
 
-  it("单个超宽小节可以独占一行", () => {
+  it('单个超宽小节可以独占一行', () => {
     const result = breakMeasuresIntoSystems(
       [
-        { measureId: "wide", idealWidth: 400, minWidth: 320 },
-        { measureId: "normal", idealWidth: 120, minWidth: 100 },
+        { measureId: 'wide', idealWidth: 400, minWidth: 320 },
+        { measureId: 'normal', idealWidth: 120, minWidth: 100 }
       ],
-      { availableWidth: 260, measureGap: 12 },
-    );
+      { availableWidth: 260, measureGap: 12 }
+    )
 
     expect(result).toEqual([
       { index: 0, startMeasureIndex: 0, endMeasureIndex: 1 },
-      { index: 1, startMeasureIndex: 1, endMeasureIndex: 2 },
-    ]);
-  });
-});
+      { index: 1, startMeasureIndex: 1, endMeasureIndex: 2 }
+    ])
+  })
+})
 ```
 
 - [ ] **Step 2: Run test to verify it fails**
@@ -285,73 +287,73 @@ Create `packages/lxm-editor/src/layout/system-breaking.ts`:
 
 ```ts
 export interface ILXMMeasureBreakSummary {
-  measureId: string;
-  minWidth: number;
-  idealWidth: number;
+  measureId: string
+  minWidth: number
+  idealWidth: number
 }
 
 export interface ILXMSystemBreak {
-  index: number;
-  startMeasureIndex: number;
-  endMeasureIndex: number;
+  index: number
+  startMeasureIndex: number
+  endMeasureIndex: number
 }
 
 export interface ILXMSystemBreakContext {
-  availableWidth: number;
-  measureGap: number;
+  availableWidth: number
+  measureGap: number
 }
 
 const getNextWidth = (
   currentMeasureCount: number,
   measureWidth: number,
-  measureGap: number,
+  measureGap: number
 ): number =>
-  currentMeasureCount > 0 ? measureGap + measureWidth : measureWidth;
+  currentMeasureCount > 0 ? measureGap + measureWidth : measureWidth
 
 /** 按小节理想宽度拆分 system；本函数只决定分行，不计算坐标。 */
 export const breakMeasuresIntoSystems = (
   summaries: ILXMMeasureBreakSummary[],
-  context: ILXMSystemBreakContext,
+  context: ILXMSystemBreakContext
 ): ILXMSystemBreak[] => {
-  const systems: ILXMSystemBreak[] = [];
-  let startMeasureIndex = 0;
-  let currentWidth = 0;
+  const systems: ILXMSystemBreak[] = []
+  let startMeasureIndex = 0
+  let currentWidth = 0
 
   summaries.forEach((summary, measureIndex) => {
-    const currentMeasureCount = measureIndex - startMeasureIndex;
+    const currentMeasureCount = measureIndex - startMeasureIndex
     const nextWidth = getNextWidth(
       currentMeasureCount,
       summary.idealWidth,
-      context.measureGap,
-    );
+      context.measureGap
+    )
     const shouldBreak =
       currentMeasureCount > 0 &&
-      currentWidth + nextWidth > context.availableWidth;
+      currentWidth + nextWidth > context.availableWidth
 
     if (shouldBreak) {
       systems.push({
         index: systems.length,
         startMeasureIndex,
-        endMeasureIndex: measureIndex,
-      });
-      startMeasureIndex = measureIndex;
-      currentWidth = summary.idealWidth;
-      return;
+        endMeasureIndex: measureIndex
+      })
+      startMeasureIndex = measureIndex
+      currentWidth = summary.idealWidth
+      return
     }
 
-    currentWidth += nextWidth;
-  });
+    currentWidth += nextWidth
+  })
 
   if (startMeasureIndex < summaries.length) {
     systems.push({
       index: systems.length,
       startMeasureIndex,
-      endMeasureIndex: summaries.length,
-    });
+      endMeasureIndex: summaries.length
+    })
   }
 
-  return systems;
-};
+  return systems
+}
 ```
 
 - [ ] **Step 4: Run system breaking tests**
@@ -369,6 +371,7 @@ Expected: PASS.
 ### Task 3: System Layout
 
 **Files:**
+
 - Create: `packages/lxm-editor/src/layout/system-layout.ts`
 - Create: `packages/lxm-editor/tests/layout/system-layout.test.ts`
 
@@ -377,53 +380,53 @@ Expected: PASS.
 Create `packages/lxm-editor/tests/layout/system-layout.test.ts`:
 
 ```ts
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from 'vitest'
 
-import { layoutSystem } from "../../src/layout/system-layout";
-import type { ILXMMeasure } from "../../src/core/types";
+import { layoutSystem } from '../../src/layout/system-layout'
+import type { ILXMMeasure } from '../../src/core/types'
 
 const createMeasure = (id: string): ILXMMeasure => ({
   id,
   timeSignature: { numerator: 4, denominator: 4 },
-  barline: "single",
+  barline: 'single',
   chordSymbols: [],
   beats: [
     {
       id: `${id}-beat-1`,
       tick: 0,
-      rhythm: { base: "quarter", dots: 0 },
-      kind: "notes",
-      notes: [{ id: `${id}-note-1`, string: 1, fret: 0 }],
-    },
-  ],
-});
+      rhythm: { base: 'quarter', dots: 0 },
+      kind: 'notes',
+      notes: [{ id: `${id}-note-1`, string: 1, fret: 0 }]
+    }
+  ]
+})
 
-describe("layoutSystem", () => {
-  it("把同一行内的小节按 x 横向排列", () => {
-    const system = layoutSystem([createMeasure("m1"), createMeasure("m2")], {
+describe('layoutSystem', () => {
+  it('把同一行内的小节按 x 横向排列', () => {
+    const system = layoutSystem([createMeasure('m1'), createMeasure('m2')], {
       index: 0,
       x: 10,
       y: 20,
       startMeasureIndex: 0,
-      measureGap: 12,
-    });
+      measureGap: 12
+    })
 
-    expect(system.measures).toHaveLength(2);
-    expect(system.measures[1]!.x).toBeGreaterThan(system.measures[0]!.x);
-  });
+    expect(system.measures).toHaveLength(2)
+    expect(system.measures[1]!.x).toBeGreaterThan(system.measures[0]!.x)
+  })
 
-  it("system height 等于行内小节最大高度", () => {
-    const system = layoutSystem([createMeasure("m1")], {
+  it('system height 等于行内小节最大高度', () => {
+    const system = layoutSystem([createMeasure('m1')], {
       index: 0,
       x: 0,
       y: 0,
       startMeasureIndex: 0,
-      measureGap: 12,
-    });
+      measureGap: 12
+    })
 
-    expect(system.height).toBe(system.measures[0]!.height);
-  });
-});
+    expect(system.height).toBe(system.measures[0]!.height)
+  })
+})
 ```
 
 - [ ] **Step 2: Run test to verify it fails**
@@ -441,45 +444,45 @@ Expected: FAIL because `system-layout.ts` does not exist.
 Create `packages/lxm-editor/src/layout/system-layout.ts`:
 
 ```ts
-import type { ILXMMeasure } from "../core/types";
-import { layoutMeasure } from "./measure-layout";
+import type { ILXMMeasure } from '../core/types'
+import { layoutMeasure } from './measure-layout'
 import type {
   ILXMColumnWidthContributors,
-  ILXMSystemLayout,
-} from "./layout-types";
+  ILXMSystemLayout
+} from './layout-types'
 
 export interface ILXMLayoutSystemContext {
-  index: number;
-  x: number;
-  y: number;
-  startMeasureIndex: number;
-  measureGap: number;
-  widthContributors?: ILXMColumnWidthContributors;
+  index: number
+  x: number
+  y: number
+  startMeasureIndex: number
+  measureGap: number
+  widthContributors?: ILXMColumnWidthContributors
 }
 
 /** 布局一行 system；它只负责行内小节坐标，不重新计算分行。 */
 export const layoutSystem = (
   measures: ILXMMeasure[],
-  context: ILXMLayoutSystemContext,
+  context: ILXMLayoutSystemContext
 ): ILXMSystemLayout => {
-  let cursorX = context.x;
+  let cursorX = context.x
   const laidOutMeasures = measures.map((measure, offset) => {
     const laidOutMeasure = layoutMeasure(measure, {
       index: context.startMeasureIndex + offset,
       x: cursorX,
       y: context.y,
-      widthContributors: context.widthContributors,
-    });
+      widthContributors: context.widthContributors
+    })
 
-    cursorX += laidOutMeasure.width + context.measureGap;
-    return laidOutMeasure;
-  });
+    cursorX += laidOutMeasure.width + context.measureGap
+    return laidOutMeasure
+  })
   const width =
-    laidOutMeasures.length > 0 ? cursorX - context.x - context.measureGap : 0;
+    laidOutMeasures.length > 0 ? cursorX - context.x - context.measureGap : 0
   const height = laidOutMeasures.reduce(
     (maxHeight, measure) => Math.max(maxHeight, measure.height),
-    0,
-  );
+    0
+  )
 
   return {
     id: `system-${context.index + 1}`,
@@ -490,9 +493,9 @@ export const layoutSystem = (
     height,
     startMeasureIndex: context.startMeasureIndex,
     endMeasureIndex: context.startMeasureIndex + measures.length,
-    measures: laidOutMeasures,
-  };
-};
+    measures: laidOutMeasures
+  }
+}
 ```
 
 - [ ] **Step 4: Run system layout tests**
@@ -510,6 +513,7 @@ Expected: PASS.
 ### Task 4: Build Layout With Systems
 
 **Files:**
+
 - Modify: `packages/lxm-editor/src/layout/index.ts`
 - Modify: `packages/lxm-editor/tests/layout/build-layout.test.ts`
 
@@ -518,47 +522,50 @@ Expected: PASS.
 Modify `packages/lxm-editor/tests/layout/build-layout.test.ts`:
 
 ```ts
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from 'vitest'
 
-import * as exampleMvp1Module from "../../example/example-mvp1.json";
-import { buildLayout } from "../../src/layout";
+import * as exampleMvp1Module from '../../example/example-mvp1.json'
+import { buildLayout } from '../../src/layout'
 
-const EXAMPLE_MVP_1 = exampleMvp1Module.default;
+const EXAMPLE_MVP_1 = exampleMvp1Module.default
 
-describe("buildLayout with systems", () => {
-  it("基于 MVP 示例输出第一条轨道的 system 布局", () => {
-    const layout = buildLayout(EXAMPLE_MVP_1);
+describe('buildLayout with systems', () => {
+  it('基于 MVP 示例输出第一条轨道的 system 布局', () => {
+    const layout = buildLayout(EXAMPLE_MVP_1)
 
-    expect(layout.trackId).toBe("track-guitar-001");
-    expect(layout.systems).toHaveLength(1);
-    expect(layout.systems[0]!.measures).toHaveLength(1);
-    expect(layout.systems[0]!.measures[0]!.strings).toHaveLength(6);
-  });
+    expect(layout.trackId).toBe('track-guitar-001')
+    expect(layout.systems).toHaveLength(1)
+    expect(layout.systems[0]!.measures).toHaveLength(1)
+    expect(layout.systems[0]!.measures[0]!.strings).toHaveLength(6)
+  })
 
-  it("可用宽度不足时会自动拆成多行 system", () => {
-    const document = structuredClone(EXAMPLE_MVP_1);
-    const firstMeasure = document.score.tracks[0]!.measures[0]!;
+  it('可用宽度不足时会自动拆成多行 system', () => {
+    const document = structuredClone(EXAMPLE_MVP_1)
+    const firstMeasure = document.score.tracks[0]!.measures[0]!
 
-    document.score.tracks[0]!.measures = Array.from({ length: 4 }, (_, index) => ({
-      ...firstMeasure,
-      id: `measure-${index + 1}`,
-      beats: firstMeasure.beats.map((beat) => ({
-        ...beat,
-        id: `beat-${index + 1}`,
-        notes: beat.notes.map((note) => ({
-          ...note,
-          id: `note-${index + 1}`,
-        })),
-      })),
-    }));
+    document.score.tracks[0]!.measures = Array.from(
+      { length: 4 },
+      (_, index) => ({
+        ...firstMeasure,
+        id: `measure-${index + 1}`,
+        beats: firstMeasure.beats.map((beat) => ({
+          ...beat,
+          id: `beat-${index + 1}`,
+          notes: beat.notes.map((note) => ({
+            ...note,
+            id: `note-${index + 1}`
+          }))
+        }))
+      })
+    )
 
-    const layout = buildLayout(document, { width: 220 });
+    const layout = buildLayout(document, { width: 220 })
 
-    expect(layout.systems.length).toBeGreaterThan(1);
-    expect(layout.systems[1]!.y).toBeGreaterThan(layout.systems[0]!.y);
-    expect(layout.height).toBeGreaterThan(layout.systems[0]!.height);
-  });
-});
+    expect(layout.systems.length).toBeGreaterThan(1)
+    expect(layout.systems[1]!.y).toBeGreaterThan(layout.systems[0]!.y)
+    expect(layout.height).toBeGreaterThan(layout.systems[0]!.height)
+  })
+})
 ```
 
 - [ ] **Step 2: Run test to verify it fails**
@@ -576,77 +583,76 @@ Expected: FAIL because `buildLayout` still returns flat measures or is not imple
 Modify `packages/lxm-editor/src/layout/index.ts`:
 
 ```ts
-import type { ILXMDocument } from "../core/types";
+import type { ILXMDocument } from '../core/types'
 import {
   LXM_LAYOUT_DEFAULT_WIDTH,
   LXM_LAYOUT_DEFAULT_X,
   LXM_LAYOUT_DEFAULT_Y,
   LXM_MEASURE_GAP,
-  LXM_SYSTEM_GAP,
-} from "./layout-constants";
-import { summarizeMeasureSpacingWidth } from "./measure-spacing";
-import { breakMeasuresIntoSystems } from "./system-breaking";
-import { layoutSystem } from "./system-layout";
-import type { ILXMLayout, ILXMLayoutOptions } from "./layout-types";
+  LXM_SYSTEM_GAP
+} from './layout-constants'
+import { summarizeMeasureSpacingWidth } from './measure-spacing'
+import { breakMeasuresIntoSystems } from './system-breaking'
+import { layoutSystem } from './system-layout'
+import type { ILXMLayout, ILXMLayoutOptions } from './layout-types'
 
-export * from "./layout-constants";
-export * from "./layout-types";
-export * from "./measure-layout";
-export * from "./measure-spacing";
-export * from "./system-breaking";
-export * from "./system-layout";
+export * from './layout-constants'
+export * from './layout-types'
+export * from './measure-layout'
+export * from './measure-spacing'
+export * from './system-breaking'
+export * from './system-layout'
 
 /** 构建 MVP 版本整谱 layout；当前只取第一条轨道，并按 system 自动换行。 */
 export const buildLayout = (
   document: ILXMDocument,
-  options: ILXMLayoutOptions = {},
+  options: ILXMLayoutOptions = {}
 ): ILXMLayout => {
-  const track = document.score.tracks[0];
-  const startX = options.x ?? LXM_LAYOUT_DEFAULT_X;
-  const startY = options.y ?? LXM_LAYOUT_DEFAULT_Y;
-  const width = options.width ?? LXM_LAYOUT_DEFAULT_WIDTH;
-  const measureGap = options.measureGap ?? LXM_MEASURE_GAP;
-  const systemGap = options.systemGap ?? LXM_SYSTEM_GAP;
+  const track = document.score.tracks[0]
+  const startX = options.x ?? LXM_LAYOUT_DEFAULT_X
+  const startY = options.y ?? LXM_LAYOUT_DEFAULT_Y
+  const width = options.width ?? LXM_LAYOUT_DEFAULT_WIDTH
+  const measureGap = options.measureGap ?? LXM_MEASURE_GAP
+  const systemGap = options.systemGap ?? LXM_SYSTEM_GAP
 
   if (!track) {
     return {
-      trackId: "",
+      trackId: '',
       x: startX,
       y: startY,
       width,
       height: 0,
-      systems: [],
-    };
+      systems: []
+    }
   }
 
   const measureSummaries = track.measures.map((measure) =>
-    summarizeMeasureSpacingWidth(measure, options.widthContributors),
-  );
+    summarizeMeasureSpacingWidth(measure, options.widthContributors)
+  )
   const systemBreaks = breakMeasuresIntoSystems(measureSummaries, {
     availableWidth: width,
-    measureGap,
-  });
+    measureGap
+  })
 
-  let cursorY = startY;
+  let cursorY = startY
   const systems = systemBreaks.map((systemBreak) => {
     const systemMeasures = track.measures.slice(
       systemBreak.startMeasureIndex,
-      systemBreak.endMeasureIndex,
-    );
+      systemBreak.endMeasureIndex
+    )
     const system = layoutSystem(systemMeasures, {
       index: systemBreak.index,
       x: startX,
       y: cursorY,
       startMeasureIndex: systemBreak.startMeasureIndex,
       measureGap,
-      widthContributors: options.widthContributors,
-    });
+      widthContributors: options.widthContributors
+    })
 
-    cursorY += system.height + systemGap;
-    return system;
-  });
-  const height =
-    systems.length > 0 ? cursorY - startY - systemGap : 0;
+    cursorY += system.height + systemGap
+    return system
+  })
+  const height = systems.length > 0 ? cursorY - startY - systemGap : 0
 
   return {
     trackId: track.id,
@@ -654,9 +660,9 @@ export const buildLayout = (
     y: startY,
     width,
     height,
-    systems,
-  };
-};
+    systems
+  }
+}
 ```
 
 - [ ] **Step 4: Run build layout tests**
@@ -674,6 +680,7 @@ Expected: PASS.
 ### Task 5: Verification
 
 **Files:**
+
 - Verify: `packages/lxm-editor/src/layout/*.ts`
 - Verify: `packages/lxm-editor/tests/layout/*.test.ts`
 

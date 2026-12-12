@@ -9,7 +9,7 @@
  *  - 节奏型（全音、二分、四分、八分、十六分、三十二分音符、浮点音符）
  */
 
-import { ILXMDocument } from "../src";
+import { ILXMDocument } from '../src'
 
 /**
  * MVP 02 简单编辑
@@ -24,207 +24,207 @@ import { ILXMDocument } from "../src";
  */
 
 const EXAMPLE_MVP_1: ILXMDocument = {
-  schema: "lxm-tab-score",
+  schema: 'lxm-tab-score',
   schemaVersion: 8,
   documentRevision: 1,
   // 乐谱信息
   score: {
-    arranger: "",
+    arranger: '',
     keySignature: null,
     // 乐谱ID
-    id: "",
+    id: '',
     // 乐谱名称
-    title: "",
+    title: '',
     // 乐谱元信息
     meta: {},
     // 乐谱轨道
     tracks: [
       {
         // 轨道ID
-        id: "track-guitar-001",
+        id: 'track-guitar-001',
         // 轨道名称
-        name: "原声吉他",
+        name: '原声吉他',
         // 类型
-        instrument: "guitar",
+        instrument: 'guitar',
         // 弦乐
         tuning: {
           strings: [
-            { index: 1, pitch: "E4", midi: 64 },
-            { index: 2, pitch: "B3", midi: 59 },
-            { index: 3, pitch: "G3", midi: 55 },
-            { index: 4, pitch: "D3", midi: 50 },
-            { index: 5, pitch: "A2", midi: 45 },
-            { index: 6, pitch: "E2", midi: 40 },
-          ],
+            { index: 1, pitch: 'E4', midi: 64 },
+            { index: 2, pitch: 'B3', midi: 59 },
+            { index: 3, pitch: 'G3', midi: 55 },
+            { index: 4, pitch: 'D3', midi: 50 },
+            { index: 5, pitch: 'A2', midi: 45 },
+            { index: 6, pitch: 'E2', midi: 40 }
+          ]
         },
         capo: 0,
         // 谱首不显示额外反复线。
-        startBarline: "none",
+        startBarline: 'none',
         numberedMarks: [],
         techniques: [],
         // 小节集合
         measures: [
           {
             // 小节ID
-            id: "measure-001",
+            id: 'measure-001',
             // 节拍调号
             timeSignature: { numerator: 4, denominator: 4 },
             // 小节线
-            barline: "single",
+            barline: 'single',
             // 和弦
             numberedVoice: { events: [], tuplets: [] },
             tuplets: [],
             lyrics: [],
             chordSymbols: [
               {
-                id: "chord-symbol-001",
-                beatId: "beat-001-00",
-                chord: { name: "Am", diagram: null },
-                display: "name",
-              },
+                id: 'chord-symbol-001',
+                beatId: 'beat-001-00',
+                chord: { name: 'Am', diagram: null },
+                display: 'name'
+              }
             ],
             // 节拍
             beats: [
               // 第一拍
               {
-                id: "beat-001-00",
+                id: 'beat-001-00',
                 // 小节内起始 tick
                 tick: 0,
                 // 节奏
-                rhythm: { base: "quarter", dots: 0 },
+                rhythm: { base: 'quarter', dots: 0 },
                 // 类型
-                kind: "notes",
+                kind: 'notes',
                 // 具体标记
                 notes: [
                   // string: 弦号，fret：品位
-                  { id: "note-001-00", string: 5, fret: 3 },
-                ],
+                  { id: 'note-001-00', string: 5, fret: 3 }
+                ]
               },
               // 第二拍
               {
-                id: "beat-001-01",
+                id: 'beat-001-01',
                 // 小节内起始 tick
                 tick: 960,
                 // 节奏
-                rhythm: { base: "eighth", dots: 1 },
+                rhythm: { base: 'eighth', dots: 1 },
                 // 类型
-                kind: "notes",
+                kind: 'notes',
                 // 具体标记
                 notes: [
                   // string: 弦号，fret：品位
-                  { id: "note-001-01", string: 3, fret: 3 },
-                  { id: "note-001-02", string: 2, fret: 3 },
-                ],
+                  { id: 'note-001-01', string: 3, fret: 3 },
+                  { id: 'note-001-02', string: 2, fret: 3 }
+                ]
               },
               {
-                id: "beat-001-02",
+                id: 'beat-001-02',
                 // 小节内起始 tick
                 tick: 1680,
                 // 节奏
-                rhythm: { base: "sixteenth", dots: 0 },
+                rhythm: { base: 'sixteenth', dots: 0 },
                 // 类型
-                kind: "notes",
+                kind: 'notes',
                 // 具体标记
                 notes: [
                   // string: 弦号，fret：品位
-                  { id: "note-001-03", string: 5, fret: 5 },
-                ],
+                  { id: 'note-001-03', string: 5, fret: 5 }
+                ]
               },
               // 第三拍
               {
-                id: "beat-001-03",
+                id: 'beat-001-03',
                 // 小节内起始 tick
                 tick: 1920,
                 // 节奏
-                rhythm: { base: "eighth", dots: 0 },
+                rhythm: { base: 'eighth', dots: 0 },
                 // 类型
-                kind: "notes",
+                kind: 'notes',
                 // 具体标记
                 notes: [
                   // string: 弦号，fret：品位
-                  { id: "note-001-04", string: 5, fret: 5 },
-                ],
+                  { id: 'note-001-04', string: 5, fret: 5 }
+                ]
               },
               {
-                id: "beat-001-04",
+                id: 'beat-001-04',
                 // 小节内起始 tick
                 tick: 2400,
                 // 节奏
-                rhythm: { base: "sixteenth", dots: 0 },
+                rhythm: { base: 'sixteenth', dots: 0 },
                 // 类型
-                kind: "notes",
+                kind: 'notes',
                 // 具体标记
                 notes: [
                   // string: 弦号，fret：品位
-                  { id: "note-001-05", string: 2, fret: 3 },
-                  { id: "note-001-06", string: 6, fret: 0 },
-                ],
+                  { id: 'note-001-05', string: 2, fret: 3 },
+                  { id: 'note-001-06', string: 6, fret: 0 }
+                ]
               },
               {
-                id: "beat-001-05",
+                id: 'beat-001-05',
                 // 小节内起始 tick
                 tick: 2640,
                 // 节奏
-                rhythm: { base: "sixteenth", dots: 0 },
+                rhythm: { base: 'sixteenth', dots: 0 },
                 // 类型
-                kind: "notes",
+                kind: 'notes',
                 // 具体标记
                 notes: [
                   // string: 弦号，fret：品位
-                  { id: "note-001-07", string: 6, fret: 3 },
-                ],
+                  { id: 'note-001-07', string: 6, fret: 3 }
+                ]
               },
               // 第四拍
               {
-                id: "beat-001-6",
+                id: 'beat-001-6',
                 // 小节内起始 tick
                 tick: 2880,
                 // 节奏
-                rhythm: { base: "sixteenth", dots: 1 },
+                rhythm: { base: 'sixteenth', dots: 1 },
                 // 类型
-                kind: "notes",
+                kind: 'notes',
                 // 具体标记
                 notes: [
                   // string: 弦号，fret：品位
-                  { id: "note-001-08", string: 6, fret: 3 },
-                  { id: "note-001-09", string: 2, fret: 3 },
-                ],
+                  { id: 'note-001-08', string: 6, fret: 3 },
+                  { id: 'note-001-09', string: 2, fret: 3 }
+                ]
               },
               {
-                id: "beat-001-7",
+                id: 'beat-001-7',
                 // 小节内起始 tick
                 tick: 3240,
                 // 节奏
-                rhythm: { base: "eighth", dots: 0 },
+                rhythm: { base: 'eighth', dots: 0 },
                 // 类型
-                kind: "notes",
+                kind: 'notes',
                 // 具体标记
                 notes: [
                   // string: 弦号，fret：品位
-                  { id: "note-001-10", string: 6, fret: 3 },
-                  { id: "note-001-11", string: 2, fret: 3 },
-                ],
+                  { id: 'note-001-10', string: 6, fret: 3 },
+                  { id: 'note-001-11', string: 2, fret: 3 }
+                ]
               },
               {
-                id: "beat-001-8",
+                id: 'beat-001-8',
                 // 小节内起始 tick
                 tick: 3720,
                 // 节奏
-                rhythm: { base: "thirtySecond", dots: 0 },
+                rhythm: { base: 'thirtySecond', dots: 0 },
                 // 类型
-                kind: "notes",
+                kind: 'notes',
                 // 具体标记
                 notes: [
                   // 复用原示例中第四拍末尾的音符内容。
-                  { id: "note-001-12", string: 5, fret: 6 },
-                ],
-              },
-            ],
-          },
-        ],
-      },
-    ],
-  },
-};
+                  { id: 'note-001-12', string: 5, fret: 6 }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}
 
-export default EXAMPLE_MVP_1;
+export default EXAMPLE_MVP_1

@@ -9,7 +9,12 @@
       "import": "./dist/public.js"
     }
   },
-  "files": ["dist", "README.md", "docs/api-v1.md", "demo"],
+  "files": [
+    "dist",
+    "README.md",
+    "docs/api-v1.md",
+    "demo"
+  ],
   "scripts": {
     "assets:build": "node ./scripts/standardize-svg-assets.mjs",
     "dev": "node ./scripts/build.mjs --watch",

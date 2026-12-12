@@ -1,4 +1,3 @@
-
 // 侧栏与浮窗共用同一草稿；data-editor-form-* 保留跨模块表单覆盖的选择器权重。
 .rhythmAndDots {
   display: grid;
@@ -18,7 +17,10 @@
     height: 32px;
     padding: 3px 0;
     border-radius: 5px;
-    svg { width: 18px; height: 22px; }
+    svg {
+      width: 18px;
+      height: 22px;
+    }
   }
 }
 
@@ -32,7 +34,7 @@
   padding: 12px 0;
   border-top: 1px solid var(--border, #e1e7ef);
 
-  &[data-numbered-note="true"] {
+  &[data-numbered-note='true'] {
     padding-block-start: 0;
     border-top: 0;
   }
@@ -57,17 +59,19 @@
     white-space: nowrap;
     cursor: pointer;
 
-    &:hover:not([aria-disabled="true"]) {
+    &:hover:not([aria-disabled='true']) {
       text-decoration: underline;
       text-underline-offset: 3px;
     }
 
-    &[aria-disabled="true"] {
+    &[aria-disabled='true'] {
       color: var(--muted);
       cursor: default;
     }
 
-    span { margin-inline-start: 3px; }
+    span {
+      margin-inline-start: 3px;
+    }
   }
 }
 
@@ -110,12 +114,15 @@
 }
 
 .musicTextFloating {
-  &[hidden] { display: none !important; }
+  &[hidden] {
+    display: none !important;
+  }
   // 表单控件的 transition: all 会延迟 visibility，隐藏后仍在 (0, 0) 短暂绘制。
   // 保留 DOM 供锚点测量，但收起时立即隐藏整棵子树。
-  &[aria-hidden="true"] {
+  &[aria-hidden='true'] {
     pointer-events: none;
-    &, * {
+    &,
+    * {
       visibility: hidden !important;
       transition: none !important;
     }
@@ -130,7 +137,7 @@
   overflow: visible;
   background: var(--panel);
   &::before {
-    content: "";
+    content: '';
     position: absolute;
     width: 10px;
     height: 10px;
@@ -139,38 +146,48 @@
     transform: rotate(45deg);
     pointer-events: none;
   }
-  &[data-popover-placement="bottom"]::before {
+  &[data-popover-placement='bottom']::before {
     left: calc(var(--popover-arrow-offset) - 5px);
     top: -6px;
     border-right: 0;
     border-bottom: 0;
   }
-  &[data-popover-placement="top"]::before {
+  &[data-popover-placement='top']::before {
     left: calc(var(--popover-arrow-offset) - 5px);
     bottom: -6px;
     border-left: 0;
     border-top: 0;
   }
-  &[data-popover-placement="right"]::before {
+  &[data-popover-placement='right']::before {
     top: calc(var(--popover-arrow-offset) - 5px);
     left: -6px;
     border-right: 0;
     border-top: 0;
   }
-  &[data-popover-placement="left"]::before {
+  &[data-popover-placement='left']::before {
     top: calc(var(--popover-arrow-offset) - 5px);
     right: -6px;
     border-left: 0;
     border-bottom: 0;
   }
-  [hidden] { display: none !important; }
-  .floatingHeader { padding: 8px 10px 6px 12px; border: 0; }
+  [hidden] {
+    display: none !important;
+  }
+  .floatingHeader {
+    padding: 8px 10px 6px 12px;
+    border: 0;
+  }
   .floatingTitle {
     display: flex;
     align-items: baseline;
     gap: 8px;
-    strong { font-size: 14px; white-space: nowrap; }
-    span { font-size: 12px; }
+    strong {
+      font-size: 14px;
+      white-space: nowrap;
+    }
+    span {
+      font-size: 12px;
+    }
   }
   .sidebarHeader {
     display: none;
@@ -180,24 +197,46 @@
     overflow: visible;
     padding: 0 12px 8px;
     gap: 8px;
-    :global(.ant-form-item) { margin-bottom: 8px; }
-    :global(.ant-form-item-explain) { font-size: 12px; }
-    :global(textarea.ant-input) { resize: none; }
+    :global(.ant-form-item) {
+      margin-bottom: 8px;
+    }
+    :global(.ant-form-item-explain) {
+      font-size: 12px;
+    }
+    :global(textarea.ant-input) {
+      resize: none;
+    }
   }
-  :global([data-editor-form-section]) { padding: 0; border: 0; }
+  :global([data-editor-form-section]) {
+    padding: 0;
+    border: 0;
+  }
   :global([data-editor-form-actions]) {
     gap: 6px;
     flex-wrap: wrap;
-    > :global(.ant-btn-link) { margin-right: auto; padding-inline: 0; }
+    > :global(.ant-btn-link) {
+      margin-right: auto;
+      padding-inline: 0;
+    }
   }
-  :global([data-editor-form-sequence-preview]) { margin: 0; padding: 0; border: 0; }
-  .sidebarMessage, .sidebarError { margin: 0 0 6px; font-size: 12px; }
+  :global([data-editor-form-sequence-preview]) {
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+  .sidebarMessage,
+  .sidebarError {
+    margin: 0 0 6px;
+    font-size: 12px;
+  }
   .sidebarFooter {
     flex: none;
     padding: 0 12px 12px;
     border: 0;
     background: transparent;
-    &[hidden] { display: none; }
+    &[hidden] {
+      display: none;
+    }
   }
 }
 
@@ -216,30 +255,71 @@
   &[data-score-context-panel] {
     // 菜单与快捷编辑是两个 portal。位置因视口边界发生重叠时，让正在编辑的表单保持可点。
     z-index: 1000;
-    &::before { display: none; }
+    &::before {
+      display: none;
+    }
   }
   border-color: #dce3eb;
   box-shadow: 0 10px 40px #20334a26;
-  .floatingHeader { padding: 12px 16px 10px; gap: 6px; }
+  .floatingHeader {
+    padding: 12px 16px 10px;
+    gap: 6px;
+  }
   .floatingTitle {
     gap: 6px;
-    strong { font-size: 14px; }
-    span { font-size: 12px; }
+    strong {
+      font-size: 14px;
+    }
+    span {
+      font-size: 12px;
+    }
   }
-  .sidebarBody { padding: 0 16px 12px; }
-  .sidebarFooter { margin: 16px 16px 0; padding: 12px 0 16px; border-top: 1px solid #dce3eb; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-  :global([data-editor-form-actions]) { justify-content: flex-end; }
-  :global([data-editor-form-hint]) { font-size: 12px; line-height: 1.7; margin: 0; }
+  .sidebarBody {
+    padding: 0 16px 12px;
+  }
+  .sidebarFooter {
+    margin: 16px 16px 0;
+    padding: 12px 0 16px;
+    border-top: 1px solid #dce3eb;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  :global([data-editor-form-actions]) {
+    justify-content: flex-end;
+  }
+  :global([data-editor-form-hint]) {
+    font-size: 12px;
+    line-height: 1.7;
+    margin: 0;
+  }
 }
 
 .chordReturn {
   margin-bottom: 16px;
-  section { margin-top: 12px; padding: 12px; border: 1px solid #dce3eb; border-radius: 8px; background: #f3f6fa; }
-  p { font-size: 12px; color: #607084; line-height: 1.7; }
-  section > div { display: flex; flex-wrap: wrap; gap: 8px; }
+  section {
+    margin-top: 12px;
+    padding: 12px;
+    border: 1px solid #dce3eb;
+    border-radius: 8px;
+    background: #f3f6fa;
+  }
+  p {
+    font-size: 12px;
+    color: #607084;
+    line-height: 1.7;
+  }
+  section > div {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
 }
 
-.musicTextSidebar [hidden] { display: none !important; }
+.musicTextSidebar [hidden] {
+  display: none !important;
+}
 
 .floatingTitle {
   display: grid;
@@ -288,7 +368,9 @@
     width: 100%;
     margin: 0;
   }
-  :global(.ant-tabs-nav-list) { width: 100%; }
+  :global(.ant-tabs-nav-list) {
+    width: 100%;
+  }
   :global(.ant-tabs-tab) {
     margin-inline: 0 !important;
     flex: 1;
@@ -302,8 +384,15 @@
       color: var(--accent);
     }
   }
-  :global(.ant-tabs-tab-btn) { display: inline-flex; align-items: center; gap: 5px; }
-  :global(.ant-tabs-tab-icon) { display: inline-flex; margin: 0 !important; }
+  :global(.ant-tabs-tab-btn) {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+  }
+  :global(.ant-tabs-tab-icon) {
+    display: inline-flex;
+    margin: 0 !important;
+  }
   :global(.ant-tabs-tab-active) {
     :global(.ant-tabs-tab-btn) {
       color: var(--accent);
@@ -349,16 +438,27 @@
     scrollbar-width: thin;
     scrollbar-color: #ccd5e3 transparent;
   }
-  :global(.ant-form-item-label) { white-space: normal; }
+  :global(.ant-form-item-label) {
+    white-space: normal;
+  }
   :global(.ant-form-item-control),
   :global(.ant-input-number),
   :global(.ant-select),
-  :global(.ant-space-item) { min-width: 0; max-width: 100%; }
-  :global(.ant-space) { flex-wrap: wrap; }
-  :global(.ant-form-item-explain) { overflow-wrap: anywhere; }
+  :global(.ant-space-item) {
+    min-width: 0;
+    max-width: 100%;
+  }
+  :global(.ant-space) {
+    flex-wrap: wrap;
+  }
+  :global(.ant-form-item-explain) {
+    overflow-wrap: anywhere;
+  }
 }
 
-.sidebarBody[data-music-text-fields] { overscroll-behavior: contain; }
+.sidebarBody[data-music-text-fields] {
+  overscroll-behavior: contain;
+}
 
 .addParagraphRow:global(.ant-btn) {
   color: var(--accent);
@@ -366,8 +466,12 @@
   padding-inline: 7px;
   font-size: 0.8125rem;
   gap: 5px;
-  &:hover { color: var(--accent); background: var(--accent-soft); }
-  &[aria-disabled="true"], &[aria-disabled="true"]:hover {
+  &:hover {
+    color: var(--accent);
+    background: var(--accent-soft);
+  }
+  &[aria-disabled='true'],
+  &[aria-disabled='true']:hover {
     color: var(--muted);
     background: transparent;
     cursor: default;
@@ -380,14 +484,23 @@
   gap: 8px;
   margin-bottom: 12px;
   font-size: 0.8125rem;
-  strong { flex: 1; }
-  label { flex-shrink: 0; }
-  :global(.ant-select) { flex: 1; min-width: 76px; }
+  strong {
+    flex: 1;
+  }
+  label {
+    flex-shrink: 0;
+  }
+  :global(.ant-select) {
+    flex: 1;
+    min-width: 76px;
+  }
 }
 
 .paragraphTabs {
   margin: 0 0 16px;
-  :global(.ant-segmented-item) { min-height: 30px; }
+  :global(.ant-segmented-item) {
+    min-height: 30px;
+  }
 }
 
 .sidebarEmpty {
@@ -407,22 +520,50 @@
 
 .emptyIllustration {
   margin-bottom: 4px;
-  svg { width: 100px; height: 70px; fill: none; stroke: var(--border); }
-  rect { fill: var(--accent-soft); stroke: var(--accent); stroke-dasharray: 3 3; }
-  path:last-child { stroke: var(--accent); stroke-width: 1.5; }
+  svg {
+    width: 100px;
+    height: 70px;
+    fill: none;
+    stroke: var(--border);
+  }
+  rect {
+    fill: var(--accent-soft);
+    stroke: var(--accent);
+    stroke-dasharray: 3 3;
+  }
+  path:last-child {
+    stroke: var(--accent);
+    stroke-width: 1.5;
+  }
 }
 
-.emptyHelp { font-size: 12px; }
+.emptyHelp {
+  font-size: 12px;
+}
 
 .sidebarDisclosure {
   padding-block: 10px;
   border-block: 1px solid var(--border);
   margin-top: 14px;
-  summary { cursor: pointer; font-weight: 600; line-height: 1.6; }
-  p { color: var(--muted); line-height: 1.7; font-size: 12px; margin-block: 10px; }
+  summary {
+    cursor: pointer;
+    font-weight: 600;
+    line-height: 1.6;
+  }
+  p {
+    color: var(--muted);
+    line-height: 1.7;
+    font-size: 12px;
+    margin-block: 10px;
+  }
 }
 
-.actionSummary { margin: 0; color: var(--muted); font-size: 12px; line-height: 1.5; }
+.actionSummary {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
 
 .lyricRemoval {
   padding-block: 0;
@@ -437,14 +578,16 @@
     font-size: 12px;
     font-weight: 400;
 
-    &::-webkit-details-marker { display: none; }
+    &::-webkit-details-marker {
+      display: none;
+    }
     > span {
       margin-left: auto;
       color: var(--muted);
       font-size: 11px;
     }
     &::after {
-      content: "";
+      content: '';
       flex: none;
       width: 6px;
       height: 6px;
@@ -457,9 +600,15 @@
 
   &[open] {
     padding-bottom: 10px;
-    > summary::after { transform: rotate(45deg); }
+    > summary::after {
+      transform: rotate(45deg);
+    }
   }
-  :global(.ant-btn) { height: auto; padding: 7px 0; font-size: 12px; }
+  :global(.ant-btn) {
+    height: auto;
+    padding: 7px 0;
+    font-size: 12px;
+  }
 }
 
 .sidebarTip {
@@ -475,7 +624,9 @@
 
 .sidebarFooter {
   flex: none;
-  &:empty { display: none; }
+  &:empty {
+    display: none;
+  }
   padding: 10px 20px 12px;
   border-top: 1px solid var(--border);
   // 小高度或页面放大时，底部操作区自身滚动，保留表单的可用空间。
@@ -543,7 +694,7 @@
   }
   li::before {
     counter-increment: editor-step;
-    content: "0" counter(editor-step);
+    content: '0' counter(editor-step);
     display: grid;
     place-items: center;
     width: 28px;
@@ -585,14 +736,24 @@
   }
 }
 
-:global([data-editor-shell][data-layout="compact"]),
-:global([data-editor-shell][data-layout="narrow"]) {
-  .sidebarBody { padding: 14px; }
-  .sidebarFooter { padding-inline: 14px; }
+:global([data-editor-shell][data-layout='compact']),
+:global([data-editor-shell][data-layout='narrow']) {
+  .sidebarBody {
+    padding: 14px;
+  }
+  .sidebarFooter {
+    padding-inline: 14px;
+  }
 }
 
-:global([data-editor-shell][data-layout="narrow"]) {
-  .sidebarHeader { padding-inline: 8px; }
-  .sidebarHeader :global(.ant-tabs-tab-btn) { gap: 3px; }
-  .sidebarHeader :global(.ant-tabs-tab) { padding-inline: 3px; }
+:global([data-editor-shell][data-layout='narrow']) {
+  .sidebarHeader {
+    padding-inline: 8px;
+  }
+  .sidebarHeader :global(.ant-tabs-tab-btn) {
+    gap: 3px;
+  }
+  .sidebarHeader :global(.ant-tabs-tab) {
+    padding-inline: 3px;
+  }
 }

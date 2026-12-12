@@ -7,38 +7,38 @@
  */
 import {
   getFixedPrefixLength,
-  reconcileMeasureTimeline,
-} from "./measure-timeline";
-import { createMeasureRhythmContext } from "./tuplet";
-import { isPureTabContinuationBeat } from "./tab-continuation";
+  reconcileMeasureTimeline
+} from './measure-timeline'
+import { createMeasureRhythmContext } from './tuplet'
+import { isPureTabContinuationBeat } from './tab-continuation'
 import {
   calculateRhythmTicks,
   getMeasureDurationTicks,
-  getShorterRhythmOptions,
-} from "./rhythm";
-import type { ILXMBeat, ILXMMeasure, ILXMRhythm } from "../types";
+  getShorterRhythmOptions
+} from './rhythm'
+import type { ILXMBeat, ILXMMeasure, ILXMRhythm } from '../types'
 
 export type MeasureRhythmChangeErrorCode =
-  | "BEAT_IN_TUPLET"
-  | "BEAT_NOT_FOUND"
-  | "INVALID_RHYTHM"
-  | "FOLLOWING_BEATS_CANNOT_COMPRESS"
-  | "RHYTHM_NOT_REPRESENTABLE";
+  | 'BEAT_IN_TUPLET'
+  | 'BEAT_NOT_FOUND'
+  | 'INVALID_RHYTHM'
+  | 'FOLLOWING_BEATS_CANNOT_COMPRESS'
+  | 'RHYTHM_NOT_REPRESENTABLE'
 
 export type MeasureRhythmChangeResult =
   | {
-      ok: true;
-      measure: ILXMMeasure;
+      ok: true
+      measure: ILXMMeasure
       /** 从左到右列出真正被缩短的 beat，便于测试和未来的成功提示。 */
-      compressedBeatIds: string[];
+      compressedBeatIds: string[]
     }
-  | { ok: false; code: MeasureRhythmChangeErrorCode };
+  | { ok: false; code: MeasureRhythmChangeErrorCode }
 
 /** DP 中某一个 beat 的选择；level 0 代表保持原 rhythm。 */
 interface BeatCompressionChoice {
-  rhythm: ILXMRhythm;
-  level: number;
-  releasedTicks: number;
+  rhythm: ILXMRhythm
+  level: number
+  releasedTicks: number
 }
 
 /**
@@ -48,15 +48,15 @@ interface BeatCompressionChoice {
  * 最后的稳定 tie-break，确保相同输入在所有运行环境中都得到相同结果。
  */
 interface CompressionPlan {
-  choices: BeatCompressionChoice[];
-  maxLevel: number;
-  totalLevels: number;
-  changedBeatCount: number;
+  choices: BeatCompressionChoice[]
+  maxLevel: number
+  totalLevels: number
+  changedBeatCount: number
 }
 
 interface CompressionSuccess {
-  beats: ILXMBeat[];
-  compressedBeatIds: string[];
+  beats: ILXMBeat[]
+  compressedBeatIds: string[]
 }
 
 /**
@@ -68,51 +68,52 @@ interface CompressionSuccess {
  */
 const isBetterPlan = (
   candidate: CompressionPlan,
-  current: CompressionPlan,
+  current: CompressionPlan
 ): boolean => {
   if (candidate.maxLevel !== current.maxLevel)
-    return candidate.maxLevel < current.maxLevel;
+    return candidate.maxLevel < current.maxLevel
   if (candidate.totalLevels !== current.totalLevels)
-    return candidate.totalLevels < current.totalLevels;
+    return candidate.totalLevels < current.totalLevels
   if (candidate.changedBeatCount !== current.changedBeatCount)
-    return candidate.changedBeatCount < current.changedBeatCount;
+    return candidate.changedBeatCount < current.changedBeatCount
 
   for (let index = 0; index < candidate.choices.length; index += 1) {
-    const candidateLevel = candidate.choices[index]?.level ?? 0;
-    const currentLevel = current.choices[index]?.level ?? 0;
-    if (candidateLevel !== currentLevel) return candidateLevel > currentLevel;
+    const candidateLevel = candidate.choices[index]?.level ?? 0
+    const currentLevel = current.choices[index]?.level ?? 0
+    if (candidateLevel !== currentLevel) return candidateLevel > currentLevel
   }
-  return false;
-};
+  return false
+}
 
 /** 为一个 beat 生成“保持不变 + 所有同附点缩短候选”。 */
 const getBeatCompressionChoices = (
-  beat: ILXMBeat,
+  beat: ILXMBeat
 ): BeatCompressionChoice[] | null => {
-  const originalDuration = calculateRhythmTicks(beat.rhythm);
-  if (!originalDuration.ok) return null;
-  if (isPureTabContinuationBeat(beat)) return [{ rhythm: beat.rhythm, level: 0, releasedTicks: 0 }];
+  const originalDuration = calculateRhythmTicks(beat.rhythm)
+  if (!originalDuration.ok) return null
+  if (isPureTabContinuationBeat(beat))
+    return [{ rhythm: beat.rhythm, level: 0, releasedTicks: 0 }]
 
   return [
     { rhythm: beat.rhythm, level: 0, releasedTicks: 0 },
     ...getShorterRhythmOptions(beat.rhythm).map((option) => ({
       rhythm: option.rhythm,
       level: option.level,
-      releasedTicks: originalDuration.ticks - option.ticks,
-    })),
-  ];
-};
+      releasedTicks: originalDuration.ticks - option.ticks
+    }))
+  ]
+}
 
 /** 把一个 beat 选择追加到已有 DP 方案，并增量维护排序分数。 */
 const appendChoice = (
   plan: CompressionPlan,
-  choice: BeatCompressionChoice,
+  choice: BeatCompressionChoice
 ): CompressionPlan => ({
   choices: [...plan.choices, choice],
   maxLevel: Math.max(plan.maxLevel, choice.level),
   totalLevels: plan.totalLevels + choice.level,
-  changedBeatCount: plan.changedBeatCount + (choice.level > 0 ? 1 : 0),
-});
+  changedBeatCount: plan.changedBeatCount + (choice.level > 0 ? 1 : 0)
+})
 
 /**
  * DP 不能只为一个 releasedTicks 保留单一方案。
@@ -122,31 +123,31 @@ const appendChoice = (
  * totalLevels 更小而胜出。因此每个累计 tick 需要按 maxLevel 保留一组帕累托状态；
  * 只有 releasedTicks 和 maxLevel 都相同时，才可以安全地用剩余评分淘汰方案。
  */
-type CompressionStates = Map<number, Map<number, CompressionPlan>>;
+type CompressionStates = Map<number, Map<number, CompressionPlan>>
 
 const storePlan = (
   states: CompressionStates,
   releasedTicks: number,
-  candidate: CompressionPlan,
+  candidate: CompressionPlan
 ) => {
-  const plansByMaxLevel = states.get(releasedTicks) ?? new Map();
-  const current = plansByMaxLevel.get(candidate.maxLevel);
+  const plansByMaxLevel = states.get(releasedTicks) ?? new Map()
+  const current = plansByMaxLevel.get(candidate.maxLevel)
   if (!current || isBetterPlan(candidate, current)) {
-    plansByMaxLevel.set(candidate.maxLevel, candidate);
-    states.set(releasedTicks, plansByMaxLevel);
+    plansByMaxLevel.set(candidate.maxLevel, candidate)
+    states.set(releasedTicks, plansByMaxLevel)
   }
-};
+}
 
 /** 从一个精确 tick 状态的不同 maxLevel 方案中选出最终全局最优解。 */
 const selectBestPlan = (
-  plansByMaxLevel: Map<number, CompressionPlan>,
+  plansByMaxLevel: Map<number, CompressionPlan>
 ): CompressionPlan | null => {
-  let best: CompressionPlan | null = null;
+  let best: CompressionPlan | null = null
   for (const plan of plansByMaxLevel.values()) {
-    if (!best || isBetterPlan(plan, best)) best = plan;
+    if (!best || isBetterPlan(plan, best)) best = plan
   }
-  return best;
-};
+  return best
+}
 
 /**
  * 在目标右侧寻找释放量严格等于 overflowTicks 的方案。
@@ -159,9 +160,9 @@ const applyExactFollowingCompression = (
   fixedBeats: ILXMBeat[],
   targetIndex: number,
   overflowTicks: number,
-  groupedBeatIds: ReadonlySet<string>,
+  groupedBeatIds: ReadonlySet<string>
 ): CompressionSuccess | null => {
-  const followingBeats = fixedBeats.slice(targetIndex + 1);
+  const followingBeats = fixedBeats.slice(targetIndex + 1)
   let states: CompressionStates = new Map([
     [
       0,
@@ -172,54 +173,54 @@ const applyExactFollowingCompression = (
             choices: [],
             maxLevel: 0,
             totalLevels: 0,
-            changedBeatCount: 0,
-          },
-        ],
-      ]),
-    ],
-  ]);
+            changedBeatCount: 0
+          }
+        ]
+      ])
+    ]
+  ])
 
   for (let offset = 0; offset < followingBeats.length; offset += 1) {
-    const currentBeat = followingBeats[offset]!;
+    const currentBeat = followingBeats[offset]!
     const choices = groupedBeatIds.has(currentBeat.id)
       ? [{ rhythm: currentBeat.rhythm, level: 0, releasedTicks: 0 }]
-      : getBeatCompressionChoices(currentBeat);
-    if (!choices) return null;
+      : getBeatCompressionChoices(currentBeat)
+    if (!choices) return null
 
-    const nextStates: CompressionStates = new Map();
+    const nextStates: CompressionStates = new Map()
     for (const [releasedTicks, plansByMaxLevel] of states) {
       for (const plan of plansByMaxLevel.values()) {
         for (const choice of choices) {
-          const nextReleasedTicks = releasedTicks + choice.releasedTicks;
-          if (nextReleasedTicks > overflowTicks) continue;
+          const nextReleasedTicks = releasedTicks + choice.releasedTicks
+          if (nextReleasedTicks > overflowTicks) continue
 
-          storePlan(nextStates, nextReleasedTicks, appendChoice(plan, choice));
+          storePlan(nextStates, nextReleasedTicks, appendChoice(plan, choice))
         }
       }
     }
-    states = nextStates;
+    states = nextStates
 
-    const exactStates = states.get(overflowTicks);
-    const exactPlan = exactStates ? selectBestPlan(exactStates) : null;
-    if (!exactPlan) continue;
+    const exactStates = states.get(overflowTicks)
+    const exactPlan = exactStates ? selectBestPlan(exactStates) : null
+    if (!exactPlan) continue
 
-    const replacementByBeatId = new Map<string, BeatCompressionChoice>();
+    const replacementByBeatId = new Map<string, BeatCompressionChoice>()
     exactPlan.choices.forEach((choice, choiceIndex) => {
-      replacementByBeatId.set(followingBeats[choiceIndex]!.id, choice);
-    });
+      replacementByBeatId.set(followingBeats[choiceIndex]!.id, choice)
+    })
 
-    const compressedBeatIds: string[] = [];
+    const compressedBeatIds: string[] = []
     const beats = fixedBeats.map((beat) => {
-      const choice = replacementByBeatId.get(beat.id);
-      if (!choice || choice.level === 0) return beat;
-      compressedBeatIds.push(beat.id);
-      return { ...beat, rhythm: choice.rhythm };
-    });
-    return { beats, compressedBeatIds };
+      const choice = replacementByBeatId.get(beat.id)
+      if (!choice || choice.level === 0) return beat
+      compressedBeatIds.push(beat.id)
+      return { ...beat, rhythm: choice.rhythm }
+    })
+    return { beats, compressedBeatIds }
   }
 
-  return null;
-};
+  return null
+}
 
 /**
  * 修改一个小节内目标 beat 的 rhythm，并返回容量完整的新小节。
@@ -232,44 +233,46 @@ export const changeMeasureBeatRhythm = (
   beatId: string,
   rhythm: ILXMRhythm,
   createBeatId: () => string,
-  externalProtectedBeatIds: ReadonlySet<string> = new Set(),
+  externalProtectedBeatIds: ReadonlySet<string> = new Set()
 ): MeasureRhythmChangeResult => {
-  const targetIndex = measure.beats.findIndex((beat) => beat.id === beatId);
-  if (targetIndex < 0) return { ok: false, code: "BEAT_NOT_FOUND" };
+  const targetIndex = measure.beats.findIndex((beat) => beat.id === beatId)
+  if (targetIndex < 0) return { ok: false, code: 'BEAT_NOT_FOUND' }
 
-  const context = createMeasureRhythmContext(measure);
+  const context = createMeasureRhythmContext(measure)
   if (context.tupletByBeatId.has(beatId))
-    return { ok: false, code: "BEAT_IN_TUPLET" };
-  const target = measure.beats[targetIndex]!;
-  if (isPureTabContinuationBeat(target) &&
-    (target.rhythm.base !== rhythm.base || target.rhythm.dots !== rhythm.dots))
-    return { ok: false, code: "INVALID_RHYTHM" };
-  const previousDuration = calculateRhythmTicks(target.rhythm);
-  const nextDuration = calculateRhythmTicks(rhythm);
+    return { ok: false, code: 'BEAT_IN_TUPLET' }
+  const target = measure.beats[targetIndex]!
+  if (
+    isPureTabContinuationBeat(target) &&
+    (target.rhythm.base !== rhythm.base || target.rhythm.dots !== rhythm.dots)
+  )
+    return { ok: false, code: 'INVALID_RHYTHM' }
+  const previousDuration = calculateRhythmTicks(target.rhythm)
+  const nextDuration = calculateRhythmTicks(rhythm)
   if (!previousDuration.ok || !nextDuration.ok)
-    return { ok: false, code: "INVALID_RHYTHM" };
+    return { ok: false, code: 'INVALID_RHYTHM' }
 
   // 只复制目标 beat；其他对象先复用，后续仅在 rhythm 或 tick 实际变化时再复制。
   const candidate = measure.beats.map((beat, index) => {
-    if (index !== targetIndex) return beat;
-    const { capacityRest: _capacityRest, ...editedBeat } = beat;
-    return { ...editedBeat, rhythm };
-  });
-  const protectedBeatIds = new Set([beatId, ...externalProtectedBeatIds]);
-  const candidateMeasure = { ...measure, beats: candidate };
+    if (index !== targetIndex) return beat
+    const { capacityRest: _capacityRest, ...editedBeat } = beat
+    return { ...editedBeat, rhythm }
+  })
+  const protectedBeatIds = new Set([beatId, ...externalProtectedBeatIds])
+  const candidateMeasure = { ...measure, beats: candidate }
   const fixedBeats = candidate.slice(
     0,
-    getFixedPrefixLength(candidateMeasure, protectedBeatIds),
-  );
-  let fixedEndTicks = 0;
+    getFixedPrefixLength(candidateMeasure, protectedBeatIds)
+  )
+  let fixedEndTicks = 0
   for (const beat of fixedBeats) {
-    const duration = context.getBeatDurationTicks(beat);
-    if (!duration.ok) return { ok: false, code: "INVALID_RHYTHM" };
-    fixedEndTicks += duration.ticks;
+    const duration = context.getBeatDurationTicks(beat)
+    if (!duration.ok) return { ok: false, code: 'INVALID_RHYTHM' }
+    fixedEndTicks += duration.ticks
   }
 
-  const capacityTicks = getMeasureDurationTicks(measure);
-  const overflowTicks = Math.max(0, fixedEndTicks - capacityTicks);
+  const capacityTicks = getMeasureDurationTicks(measure)
+  const overflowTicks = Math.max(0, fixedEndTicks - capacityTicks)
   const compression =
     overflowTicks === 0
       ? { beats: fixedBeats, compressedBeatIds: [] }
@@ -277,20 +280,20 @@ export const changeMeasureBeatRhythm = (
           fixedBeats,
           targetIndex,
           overflowTicks,
-          new Set(context.tupletByBeatId.keys()),
-        );
+          new Set(context.tupletByBeatId.keys())
+        )
   if (!compression) {
-    return { ok: false, code: "FOLLOWING_BEATS_CANNOT_COMPRESS" };
+    return { ok: false, code: 'FOLLOWING_BEATS_CANNOT_COMPRESS' }
   }
 
   const reconciled = reconcileMeasureTimeline(
     { ...measure, beats: compression.beats },
-    { createBeatId, protectedBeatIds },
-  );
-  if (!reconciled.ok) return { ok: false, code: "RHYTHM_NOT_REPRESENTABLE" };
+    { createBeatId, protectedBeatIds }
+  )
+  if (!reconciled.ok) return { ok: false, code: 'RHYTHM_NOT_REPRESENTABLE' }
   return {
     ok: true,
     measure: reconciled.measure,
-    compressedBeatIds: compression.compressedBeatIds,
-  };
-};
+    compressedBeatIds: compression.compressedBeatIds
+  }
+}

@@ -8,9 +8,9 @@
 import {
   LXM_DURATION_LANE_BOTTOM_PADDING,
   LXM_STAFF_HEIGHT,
-  LXM_STAFF_Y,
-} from "./layout-constants";
-import { ILXMStringLineLayout } from "./layout-types";
+  LXM_STAFF_Y
+} from './layout-constants'
+import { ILXMStringLineLayout } from './layout-types'
 
 /**
  * 计算小节高度。
@@ -20,26 +20,26 @@ import { ILXMStringLineLayout } from "./layout-types";
  */
 export const calculateMeasureHeight = (
   y: number,
-  rhythmBottom: number,
+  rhythmBottom: number
 ): number =>
   Math.max(LXM_STAFF_Y + LXM_STAFF_HEIGHT, rhythmBottom - y) +
-  LXM_DURATION_LANE_BOTTOM_PADDING;
+  LXM_DURATION_LANE_BOTTOM_PADDING
 
 /** 按数组元素的指定键排序 */
 export const arraySortByKey = <T = Array<unknown>>(
   array: T[],
-  key: keyof T,
+  key: keyof T
 ): T[] =>
   array.sort((left, right) =>
-    (left[key] as number) < (right[key] as number) ? -1 : 1,
-  );
+    (left[key] as number) < (right[key] as number) ? -1 : 1
+  )
 
 /** 找到 strings 中的 index 最大的元素 */
 export const getLastStringLine = (
-  strings: ILXMStringLineLayout[],
+  strings: ILXMStringLineLayout[]
 ): ILXMStringLineLayout | undefined =>
   strings.reduce<ILXMStringLineLayout | undefined>(
     (lastString, string) =>
       !lastString || string.index > lastString.index ? string : lastString,
-    undefined,
-  );
+    undefined
+  )

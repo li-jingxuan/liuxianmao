@@ -6,43 +6,43 @@
  */
 import type {
   ILXMResolvedTabCellRange,
-  ILXMTabCellReference,
-} from "../editing/tab-cell-selection";
+  ILXMTabCellReference
+} from '../editing/tab-cell-selection'
 import type {
   ILXMBeatLayout,
   ILXMLayout,
   ILXMMeasureLayout,
-  ILXMStringLineLayout,
-} from "./layout-types";
-import { getBeatCellBounds } from "./rhythm/beat-cell-bounds";
+  ILXMStringLineLayout
+} from './layout-types'
+import { getBeatCellBounds } from './rhythm/beat-cell-bounds'
 import {
   LXM_TAB_FOCUS_CARET_HEIGHT,
-  LXM_TAB_FOCUS_CARET_WIDTH,
-} from "./layout-constants";
+  LXM_TAB_FOCUS_CARET_WIDTH
+} from './layout-constants'
 
 /** 一个范围在单个 measure/system 内的高亮片段。 */
 export interface ILXMTabCellSelectionRect {
-  systemIndex: number;
-  measureId: string;
-  beatIds: string[];
-  startString: number;
-  endString: number;
-  x: number;
-  y: number;
-  width: number;
-  height: number;
+  systemIndex: number
+  measureId: string
+  beatIds: string[]
+  startString: number
+  endString: number
+  x: number
+  y: number
+  width: number
+  height: number
 }
 
 /** focus 单元格的独立几何；页面可用更强描边表达键盘输入位置。 */
 export interface ILXMTabCellCaretLayout {
-  systemIndex: number;
-  measureId: string;
-  beatId: string;
-  string: number;
-  x: number;
-  y: number;
-  width: number;
-  height: number;
+  systemIndex: number
+  measureId: string
+  beatId: string
+  string: number
+  x: number
+  y: number
+  width: number
+  height: number
 }
 
 /**
@@ -53,28 +53,28 @@ export interface ILXMTabCellCaretLayout {
  */
 const getStringCellBounds = (
   strings: ILXMStringLineLayout[],
-  stringNumber: number,
+  stringNumber: number
 ): { top: number; bottom: number } | null => {
-  const ordered = [...strings].sort((left, right) => left.index - right.index);
-  const index = ordered.findIndex((string) => string.index === stringNumber);
-  const current = ordered[index];
-  if (!current) return null;
+  const ordered = [...strings].sort((left, right) => left.index - right.index)
+  const index = ordered.findIndex((string) => string.index === stringNumber)
+  const current = ordered[index]
+  if (!current) return null
 
-  const previous = ordered[index - 1];
-  const next = ordered[index + 1];
+  const previous = ordered[index - 1]
+  const next = ordered[index + 1]
   const fallbackGap = next
     ? next.y1 - current.y1
     : previous
       ? current.y1 - previous.y1
-      : 0;
+      : 0
   const top = previous
     ? (previous.y1 + current.y1) / 2
-    : current.y1 - fallbackGap / 2;
+    : current.y1 - fallbackGap / 2
   const bottom = next
     ? (current.y1 + next.y1) / 2
-    : current.y1 + fallbackGap / 2;
-  return { top, bottom };
-};
+    : current.y1 + fallbackGap / 2
+  return { top, bottom }
+}
 
 /**
  * 计算固定尺寸 focus caret 的几何。
@@ -85,10 +85,10 @@ const getStringCellBounds = (
  */
 const getFixedFocusCaretRect = (
   beat: ILXMBeatLayout,
-  string: ILXMStringLineLayout,
-): Pick<ILXMTabCellCaretLayout, "x" | "y" | "width" | "height"> | null => {
-  const x = beat.x - LXM_TAB_FOCUS_CARET_WIDTH / 2;
-  const y = string.y1 - LXM_TAB_FOCUS_CARET_HEIGHT / 2;
+  string: ILXMStringLineLayout
+): Pick<ILXMTabCellCaretLayout, 'x' | 'y' | 'width' | 'height'> | null => {
+  const x = beat.x - LXM_TAB_FOCUS_CARET_WIDTH / 2
+  const y = string.y1 - LXM_TAB_FOCUS_CARET_HEIGHT / 2
 
   // 常量由源码控制，正常情况下始终合法。这里仍做防御性校验，避免未来修改
   // 常量或 layout 坐标后把 NaN、Infinity、零宽高继续传给 SVG。
@@ -100,16 +100,16 @@ const getFixedFocusCaretRect = (
     LXM_TAB_FOCUS_CARET_WIDTH <= 0 ||
     LXM_TAB_FOCUS_CARET_HEIGHT <= 0
   ) {
-    return null;
+    return null
   }
 
   return {
     x,
     y,
     width: LXM_TAB_FOCUS_CARET_WIDTH,
-    height: LXM_TAB_FOCUS_CARET_HEIGHT,
-  };
-};
+    height: LXM_TAB_FOCUS_CARET_HEIGHT
+  }
+}
 
 /**
  * 单 Beat 选区的纵向范围也以固定 caret 高度为基准。
@@ -120,28 +120,28 @@ const getFixedFocusCaretRect = (
 const getSingleBeatStringSpan = (
   strings: ILXMStringLineLayout[],
   startString: number,
-  endString: number,
+  endString: number
 ): { top: number; bottom: number } | null => {
-  const start = strings.find((string) => string.index === startString);
-  const end = strings.find((string) => string.index === endString);
-  if (!start || !end) return null;
+  const start = strings.find((string) => string.index === startString)
+  const end = strings.find((string) => string.index === endString)
+  if (!start || !end) return null
 
   return {
     top: Math.min(start.y1, end.y1) - LXM_TAB_FOCUS_CARET_HEIGHT / 2,
-    bottom: Math.max(start.y1, end.y1) + LXM_TAB_FOCUS_CARET_HEIGHT / 2,
-  };
-};
+    bottom: Math.max(start.y1, end.y1) + LXM_TAB_FOCUS_CARET_HEIGHT / 2
+  }
+}
 
 const getBeatSpan = (
   measure: ILXMMeasureLayout,
-  beatIds: Set<string>,
+  beatIds: Set<string>
 ): { beats: ILXMBeatLayout[]; x: number; width: number } | null => {
   const beats = measure.beats
     .filter((beat) => beatIds.has(beat.id))
-    .sort((left, right) => left.x - right.x);
-  const first = beats[0];
-  const last = beats.at(-1);
-  if (!first || !last) return null;
+    .sort((left, right) => left.x - right.x)
+  const first = beats[0]
+  const last = beats.at(-1)
+  if (!first || !last) return null
 
   // 单 Beat 选区表达的是一个明确的输入列，使用固定宽度并以时间锚点居中。
   // 多 Beat 选区才需要使用宽单元格边界覆盖完整的连续选择范围。
@@ -149,36 +149,40 @@ const getBeatSpan = (
     return {
       beats,
       x: first.x - LXM_TAB_FOCUS_CARET_WIDTH / 2,
-      width: LXM_TAB_FOCUS_CARET_WIDTH,
-    };
+      width: LXM_TAB_FOCUS_CARET_WIDTH
+    }
   }
 
   // beat.x 是音乐元素共用的时间锚点，不是选框左边界。范围必须从首 Beat 的
   // 单元格左边界覆盖到末 Beat 的单元格右边界，才能让单格选框围绕 Beat 展开，
   // 并让连续多 Beat 选区之间既没有空隙也没有重叠。
-  const firstBounds = getBeatCellBounds(measure, first.id);
-  const lastBounds = getBeatCellBounds(measure, last.id);
-  if (!firstBounds || !lastBounds) return null;
+  const firstBounds = getBeatCellBounds(measure, first.id)
+  const lastBounds = getBeatCellBounds(measure, last.id)
+  if (!firstBounds || !lastBounds) return null
 
   return {
     beats,
     x: firstBounds.left,
-    width: lastBounds.right - firstBounds.left,
-  };
-};
+    width: lastBounds.right - firstBounds.left
+  }
+}
 
 /** 将规范范围按实际 measure/system 拆成多个互不跨行的 SVG 矩形。 */
 export const layoutTabCellSelection = (
   layout: ILXMLayout,
-  selection: ILXMResolvedTabCellRange,
+  selection: ILXMResolvedTabCellRange
 ): ILXMTabCellSelectionRect[] => {
-  if (layout.trackId !== selection.trackId) return [];
+  if (layout.trackId !== selection.trackId) return []
 
-  const selectedBeatIds = new Set(selection.beats.map((beat) => beat.beatId));
+  const selectedBeatIds = new Set(selection.beats.map((beat) => beat.beatId))
   return layout.systems.flatMap((system) =>
     system.measures.flatMap((measure) => {
-      const span = getBeatSpan(measure, selectedBeatIds);
-      const wholeBeat = span?.beats.length === 1 && measure.notes.some((note) => note.beatId === span.beats[0]!.id && note.tabContinuation);
+      const span = getBeatSpan(measure, selectedBeatIds)
+      const wholeBeat =
+        span?.beats.length === 1 &&
+        measure.notes.some(
+          (note) => note.beatId === span.beats[0]!.id && note.tabContinuation
+        )
       // 单 Beat range 与固定 caret 使用同一个垂直尺寸基准；多 Beat range 仍按
       // 弦单元格中点切分，保持既有矩形范围语义。
       const singleBeatStringSpan =
@@ -186,25 +190,42 @@ export const layoutTabCellSelection = (
           ? getSingleBeatStringSpan(
               measure.strings,
               wholeBeat ? 1 : selection.startString,
-              wholeBeat ? 6 : selection.endString,
+              wholeBeat ? 6 : selection.endString
             )
-          : null;
+          : null
       const startBounds =
         singleBeatStringSpan ??
-        getStringCellBounds(measure.strings, selection.startString);
+        getStringCellBounds(measure.strings, selection.startString)
       const endBounds =
         singleBeatStringSpan ??
-        getStringCellBounds(measure.strings, selection.endString);
-      if (!span || !startBounds || !endBounds) return [];
-      if (span.beats.length > 1 && measure.notes.some((note) => note.tabContinuation && selectedBeatIds.has(note.beatId))) {
+        getStringCellBounds(measure.strings, selection.endString)
+      if (!span || !startBounds || !endBounds) return []
+      if (
+        span.beats.length > 1 &&
+        measure.notes.some(
+          (note) => note.tabContinuation && selectedBeatIds.has(note.beatId)
+        )
+      ) {
         return span.beats.map((beat) => {
-          const continuation = measure.notes.some((note) => note.beatId === beat.id && note.tabContinuation);
-          const vertical = continuation ? getSingleBeatStringSpan(measure.strings, 1, 6)! : { top: startBounds.top, bottom: endBounds.bottom };
-          const horizontal = getBeatCellBounds(measure, beat.id)!;
-          return { systemIndex: system.index, measureId: measure.id, beatIds: [beat.id],
-            startString: continuation ? 1 : selection.startString, endString: continuation ? 6 : selection.endString,
-            x: horizontal.left, y: vertical.top, width: horizontal.right - horizontal.left, height: vertical.bottom - vertical.top };
-        });
+          const continuation = measure.notes.some(
+            (note) => note.beatId === beat.id && note.tabContinuation
+          )
+          const vertical = continuation
+            ? getSingleBeatStringSpan(measure.strings, 1, 6)!
+            : { top: startBounds.top, bottom: endBounds.bottom }
+          const horizontal = getBeatCellBounds(measure, beat.id)!
+          return {
+            systemIndex: system.index,
+            measureId: measure.id,
+            beatIds: [beat.id],
+            startString: continuation ? 1 : selection.startString,
+            endString: continuation ? 6 : selection.endString,
+            x: horizontal.left,
+            y: vertical.top,
+            width: horizontal.right - horizontal.left,
+            height: vertical.bottom - vertical.top
+          }
+        })
       }
 
       return [
@@ -217,12 +238,12 @@ export const layoutTabCellSelection = (
           x: span.x,
           y: startBounds.top,
           width: span.width,
-          height: endBounds.bottom - startBounds.top,
-        },
-      ];
-    }),
-  );
-};
+          height: endBounds.bottom - startBounds.top
+        }
+      ]
+    })
+  )
+}
 
 /**
  * 单独布局 focus caret。
@@ -232,28 +253,32 @@ export const layoutTabCellSelection = (
  */
 export const layoutTabCellCaret = (
   layout: ILXMLayout,
-  focus: ILXMTabCellReference,
+  focus: ILXMTabCellReference
 ): ILXMTabCellCaretLayout | null => {
-  if (layout.trackId !== focus.trackId) return null;
+  if (layout.trackId !== focus.trackId) return null
 
   for (const system of layout.systems) {
     const measure = system.measures.find(
-      (candidate) => candidate.id === focus.measureId,
-    );
-    if (!measure) continue;
+      (candidate) => candidate.id === focus.measureId
+    )
+    if (!measure) continue
     const beat = measure.beats.find(
-      (candidate) => candidate.id === focus.beatId,
-    );
+      (candidate) => candidate.id === focus.beatId
+    )
     const string = measure.strings.find(
-      (candidate) => candidate.index === focus.string,
-    );
-    if (!beat || !string) return null;
-    const caretRect = getFixedFocusCaretRect(beat, string);
-    if (!caretRect) return null;
-    if (measure.notes.some((note) => note.beatId === beat.id && note.tabContinuation)) {
-      const span = getSingleBeatStringSpan(measure.strings, 1, 6)!;
-      caretRect.y = span.top;
-      caretRect.height = span.bottom - span.top;
+      (candidate) => candidate.index === focus.string
+    )
+    if (!beat || !string) return null
+    const caretRect = getFixedFocusCaretRect(beat, string)
+    if (!caretRect) return null
+    if (
+      measure.notes.some(
+        (note) => note.beatId === beat.id && note.tabContinuation
+      )
+    ) {
+      const span = getSingleBeatStringSpan(measure.strings, 1, 6)!
+      caretRect.y = span.top
+      caretRect.height = span.bottom - span.top
     }
 
     return {
@@ -263,8 +288,8 @@ export const layoutTabCellCaret = (
       string: focus.string,
       // 固定 Rect 只表达当前活动输入位置；较宽的点击容错继续由 hit-test 使用
       // getBeatCellBounds 负责，两种几何不再互相绑死。
-      ...caretRect,
-    };
+      ...caretRect
+    }
   }
-  return null;
-};
+  return null
+}

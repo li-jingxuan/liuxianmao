@@ -1,20 +1,20 @@
-import type { ILXMBarlineLayout, ILXMMeasureLayout } from "./layout-types";
+import type { ILXMBarlineLayout, ILXMMeasureLayout } from './layout-types'
 
 /** 只平移已有几何；技巧占高与谱行重排仍由调用方决定。 */
 export const translateBarline = (
   barline: ILXMBarlineLayout | null,
-  dy: number,
+  dy: number
 ): ILXMBarlineLayout | null =>
   barline
     ? {
         ...barline,
         parts: barline.parts.map((part) =>
-          part.kind === "line"
+          part.kind === 'line'
             ? { ...part, y1: part.y1 + dy, y2: part.y2 + dy }
-            : { ...part, cy: part.cy + dy },
-        ),
+            : { ...part, cy: part.cy + dy }
+        )
       }
-    : null;
+    : null
 
 /**
  * 平移小节的 TAB 基础几何，而不是只改 measure.y。
@@ -25,7 +25,7 @@ export const translateBarline = (
  */
 export const translateMeasure = (
   measure: ILXMMeasureLayout,
-  dy: number,
+  dy: number
 ): ILXMMeasureLayout => ({
   ...measure,
   y: measure.y + dy,
@@ -33,13 +33,16 @@ export const translateMeasure = (
     measureRepeat: {
       ...measure.measureRepeat,
       y: measure.measureRepeat.y + dy,
-      bounds: { ...measure.measureRepeat.bounds, y: measure.measureRepeat.bounds.y + dy },
-    },
+      bounds: {
+        ...measure.measureRepeat.bounds,
+        y: measure.measureRepeat.bounds.y + dy
+      }
+    }
   }),
   strings: measure.strings.map((line) => ({
     ...line,
     y1: line.y1 + dy,
-    y2: line.y2 + dy,
+    y2: line.y2 + dy
   })),
   notes: measure.notes.map((note) => ({ ...note, y: note.y + dy })),
   restMarks: measure.restMarks.map((rest) => ({ ...rest, y: rest.y + dy })),
@@ -49,17 +52,17 @@ export const translateMeasure = (
         ...measure.timeSignature,
         numerator: {
           ...measure.timeSignature.numerator,
-          y: measure.timeSignature.numerator.y + dy,
+          y: measure.timeSignature.numerator.y + dy
         },
         denominator: {
           ...measure.timeSignature.denominator,
-          y: measure.timeSignature.denominator.y + dy,
-        },
+          y: measure.timeSignature.denominator.y + dy
+        }
       }
     : null,
   beamSegments: measure.beamSegments.map((beam) => ({
     ...beam,
-    y: beam.y + dy,
+    y: beam.y + dy
   })),
   tuplets: measure.tuplets.map((group) => ({
     ...group,
@@ -71,10 +74,10 @@ export const translateMeasure = (
           lines: group.bracket.lines.map((line) => ({
             ...line,
             y1: line.y1 + dy,
-            y2: line.y2 + dy,
-          })),
+            y2: line.y2 + dy
+          }))
         }
-      : null,
+      : null
   })),
   durationMarks: measure.durationMarks.map((mark) => ({
     ...mark,
@@ -84,9 +87,9 @@ export const translateMeasure = (
     beamY: mark.beamY + dy,
     sustainMarks: mark.sustainMarks.map((item) => ({
       ...item,
-      y: item.y + dy,
+      y: item.y + dy
     })),
     flag: mark.flag ? { ...mark.flag, y: mark.flag.y + dy } : null,
-    dotAnchors: mark.dotAnchors.map((dot) => ({ ...dot, y: dot.y + dy })),
-  })),
-});
+    dotAnchors: mark.dotAnchors.map((dot) => ({ ...dot, y: dot.y + dy }))
+  }))
+})

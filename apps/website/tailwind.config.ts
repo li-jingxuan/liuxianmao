@@ -1,20 +1,20 @@
-import type { Config } from "tailwindcss";
+import type { Config } from 'tailwindcss'
 
 /** Tailwind 同时扫描网站与编辑器核心包，避免 workspace 类名被裁剪。 */
 const tailwindConfig: Config = {
   content: [
-    "./app/**/*.{js,ts,jsx,tsx,mdx}",
-    "./components/**/*.{js,ts,jsx,tsx,mdx}",
+    './app/**/*.{js,ts,jsx,tsx,mdx}',
+    './components/**/*.{js,ts,jsx,tsx,mdx}'
   ],
   theme: {
     extend: {
       colors: {
-        accent: "var(--accent)",
-        panel: "var(--panel)",
-      },
-    },
+        accent: 'var(--accent)',
+        panel: 'var(--panel)'
+      }
+    }
   },
-  plugins: [],
-};
+  plugins: []
+}
 
-export default tailwindConfig;
+export default tailwindConfig

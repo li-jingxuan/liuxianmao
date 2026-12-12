@@ -1,22 +1,22 @@
-"use client";
-import { Radio, Tooltip } from "antd";
-import { useSyncExternalStore } from "react";
-import { TECHNIQUE_GROUPS } from "./technique-catalog";
-import type { TechniqueTypeController } from "./technique-type-controller";
-import editorFormStyles from "../shared/editor-form.module.scss";
-import editorToolPanelStyles from "../shared/editor-tool-panel.module.scss";
+'use client'
+import { Radio, Tooltip } from 'antd'
+import { useSyncExternalStore } from 'react'
+import { TECHNIQUE_GROUPS } from './technique-catalog'
+import type { TechniqueTypeController } from './technique-type-controller'
+import editorFormStyles from '../shared/editor-form.module.scss'
+import editorToolPanelStyles from '../shared/editor-tool-panel.module.scss'
 
 /** 分组展示全部 16 类，暂存选择不提交音乐命令。 */
 export const TechniqueTypePicker = ({
-  controller,
+  controller
 }: {
-  controller: TechniqueTypeController;
+  controller: TechniqueTypeController
 }) => {
   const selected = useSyncExternalStore(
     controller.subscribe,
     controller.getSnapshot,
-    controller.getSnapshot,
-  );
+    controller.getSnapshot
+  )
   return (
     <div className={editorToolPanelStyles.techniquePicker}>
       <p data-editor-form-hint className={editorFormStyles.settingsHint}>
@@ -26,7 +26,7 @@ export const TechniqueTypePicker = ({
         <section key={group.label}>
           <h3>{group.label}</h3>
           <Radio.Group
-            buttonStyle="solid"
+            buttonStyle='solid'
             value={selected}
             aria-label={group.label}
             className={editorToolPanelStyles.techniqueTypeGrid}
@@ -52,5 +52,5 @@ export const TechniqueTypePicker = ({
         </section>
       ))}
     </div>
-  );
-};
+  )
+}

@@ -23,6 +23,9 @@
   }
 }
 
-:global([data-editor-shell][data-layout="narrow"]) {
-  .statusBar { padding-inline: 10px; gap: 4px 8px; }
+:global([data-editor-shell][data-layout='narrow']) {
+  .statusBar {
+    padding-inline: 10px;
+    gap: 4px 8px;
+  }
 }

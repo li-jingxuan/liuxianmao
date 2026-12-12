@@ -2,11 +2,7 @@
   "url": "https://www.doubao.com/chat/38458368573029634",
   "text": "豆包\n新工作任务\n⌘ J\n⌘\nJ\n新对话\n⇧ ⌘ K\n⇧\n⌘\nK\n项目\n更多\n最近\n六线猫介绍与编辑范围\n关于豆包\n下载电脑版\n登录\n六线猫是什么？可以编辑什么？\n✅ 六线猫（SixlineCat）\n六线猫是一款国产免费开源的 AI 智能体 / AI 自动化桌面编辑工具，主打可视化编排 AI 工作流，常被叫做 AI Agent 编辑器，很多人用来做本地 AI 内容编辑、批量处理、自动任务。\n注意：它不是官方知名大厂的成熟商业软件，属于开源社区项目，网上也有同名叫法，部分人会把它和 Coze、Dify 这类 AI 工作流平台做对比。\n✔ 它可以编辑 / 做什么\nAI 工作流编排：可视化拖拽节点，串联大模型、知识库、API、条件判断、循环，搭建自动智能体\n文本内容编辑处理：批量改写、润色、翻译、摘要、分类、文案生成\n文档处理：读取 / 编辑 Word、Markdown、TXT，批量文档解析、提取信息\n网页 / 数据抓取编辑：网页采集、数据清洗、表格数据处理\nAPI 对接编辑：接入各类大模型接口（如 DeepSeek、通义等），自定义提示词、参数\n自动化脚本任务：自定义定时、批处理任务，实现自动执行重复编辑工作\n知识库编辑：导入文档构建本地知识库，做问答检索 RAG\n⚠ 补充说明\n因为是开源项目，版本更新、文档、功能会变动，没有统一官方固定功能清单，不同版本能力差别比较大。\n你是想找它的安装包，还是想确认它能不能编辑视频 / 代码？\n六线猫的安装包可以从哪里下载？\n六线猫和Coze、Dify这类AI工作流平台有什么区别？\n六线猫的工作原理是什么？\n下载豆包电脑版，体验更强大的 AI 能力\n对话\n项目\n技能\n快速\n\n登录以解锁更多功能\n使用豆包或飞书账号登录\n手机号登录\n飞书一键登录\n已阅读并同意 用户协议、隐私政策、账号服务须知\n抖音一键登录\n打开 豆包/飞书 App 扫码登录",
   "els": [
-    [
-      "e1",
-      "豆包",
-      "button[data-testid=\"workspace-switch-chip\"]"
-    ],
+    ["e1", "豆包", "button[data-testid=\"workspace-switch-chip\"]"],
     [
       "e2",
       "新工作任务 ⌘ J ⌘ J",
@@ -17,101 +13,33 @@
       "新对话 ⇧ ⌘ K ⇧ ⌘ K",
       "#flow_chat_sidebar > div:nth-of-type(1) > div:nth-of-type(3) > div"
     ],
-    [
-      "e4",
-      "项目",
-      "a.group\\/sidebar_nav_item"
-    ],
+    ["e4", "项目", "a.group\\/sidebar_nav_item"],
     [
       "e5",
       "更多",
       "div:nth-of-type(2) > div:nth-of-type(1) > div > div > div > div"
     ],
-    [
-      "e6",
-      "最近",
-      "div.group\\/section-header"
-    ],
-    [
-      "e7",
-      "六线猫介绍与编辑范围",
-      "#conversation_38458368573029634"
-    ],
-    [
-      "e8",
-      "收起侧栏",
-      "button[data-testid=\"siderbar_close_btn\"]"
-    ],
-    [
-      "e9",
-      null,
-      "button[data-testid=\"create_conversation_button\"]"
-    ],
-    [
-      "e10",
-      "分享链接",
-      "button[data-testid=\"thread_share_btn_right_side\"]"
-    ],
-    [
-      "e11",
-      "下载电脑版",
-      "button.font-\\[400\\]"
-    ],
-    [
-      "e12",
-      "登录",
-      "button[data-testid=\"to_login_button\"]"
-    ],
-    [
-      "e13",
-      null,
-      "button[data-testid=\"upload_file_button\"]"
-    ],
-    [
-      "e14",
-      "对话",
-      "button[data-testid=\"chat_input_action_mode\"]"
-    ],
-    [
-      "e15",
-      "项目",
-      "button[aria-label=\"项目\"]"
-    ],
+    ["e6", "最近", "div.group\\/section-header"],
+    ["e7", "六线猫介绍与编辑范围", "#conversation_38458368573029634"],
+    ["e8", "收起侧栏", "button[data-testid=\"siderbar_close_btn\"]"],
+    ["e9", null, "button[data-testid=\"create_conversation_button\"]"],
+    ["e10", "分享链接", "button[data-testid=\"thread_share_btn_right_side\"]"],
+    ["e11", "下载电脑版", "button.font-\\[400\\]"],
+    ["e12", "登录", "button[data-testid=\"to_login_button\"]"],
+    ["e13", null, "button[data-testid=\"upload_file_button\"]"],
+    ["e14", "对话", "button[data-testid=\"chat_input_action_mode\"]"],
+    ["e15", "项目", "button[aria-label=\"项目\"]"],
     [
       "e16",
       "技能",
       "div > div:nth-of-type(5) > div > div > div:nth-of-type(9) > button"
     ],
-    [
-      "e17",
-      "快速",
-      "button[data-testid=\"chat_input_action_model\"]"
-    ],
-    [
-      "e18",
-      null,
-      "div.tiptap"
-    ],
-    [
-      "e19",
-      "close",
-      "button[data-testid=\"modal_close\"]"
-    ],
-    [
-      "e20",
-      "手机号登录",
-      "button[data-testid=\"login_phone_verify_button\"]"
-    ],
-    [
-      "e21",
-      "飞书一键登录",
-      "button[data-testid=\"login_feishu_button\"]"
-    ],
-    [
-      "e22",
-      "on",
-      "button[data-testid=\"login_agreement_check\"]"
-    ],
+    ["e17", "快速", "button[data-testid=\"chat_input_action_model\"]"],
+    ["e18", null, "div.tiptap"],
+    ["e19", "close", "button[data-testid=\"modal_close\"]"],
+    ["e20", "手机号登录", "button[data-testid=\"login_phone_verify_button\"]"],
+    ["e21", "飞书一键登录", "button[data-testid=\"login_feishu_button\"]"],
+    ["e22", "on", "button[data-testid=\"login_agreement_check\"]"],
     [
       "e23",
       "用户协议",

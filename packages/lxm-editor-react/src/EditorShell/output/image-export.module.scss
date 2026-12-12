@@ -30,11 +30,11 @@
     border-color: transparent;
     font-size: 13px;
 
-    &[aria-pressed="false"]:enabled {
+    &[aria-pressed='false']:enabled {
       background: transparent;
     }
 
-    &[aria-pressed="true"]:enabled {
+    &[aria-pressed='true']:enabled {
       color: #165cb8;
       font-weight: 600;
       box-shadow: 0 1px 4px rgb(36 52 71 / 14%);
@@ -86,7 +86,7 @@
   &:hover:not(:disabled) {
     background: #eef1f5;
   }
-  &[aria-current="page"] {
+  &[aria-current='page'] {
     border-color: #1677ff;
     background: #e8f2ff;
   }
@@ -120,7 +120,7 @@
   // 以实际可用的宽高适应整页，缩放时改为 A4 逻辑宽度，可查看小字号与水印位置。
   container-type: size;
 
-  &[data-zoomed="true"] .page {
+  &[data-zoomed='true'] .page {
     width: 794px;
   }
 }

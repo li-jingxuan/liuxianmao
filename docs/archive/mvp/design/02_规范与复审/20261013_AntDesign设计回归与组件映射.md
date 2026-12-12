@@ -1,6 +1,6 @@
 # Ant Design 设计回归与组件映射
 
-文档分类：02_规范与复审 · [返回 UI 设计与重构总纲](../README.md)
+文档分类：02\_规范与复审 · [返回 UI 设计与重构总纲](../README.md)
 
 日期：2026-10-13。用户已确定通用 UI 使用 Ant Design。已更新 58 张 PNG、分类总览、视觉规范，并新增组件/图标映射 PNG。本轮不修改产品 React 代码或依赖清单。
 
@@ -18,17 +18,17 @@
 
 使用 `ConfigProvider` 统一主题和中文 locale；`App` 提供上下文内的反馈入口。保留浅色、蓝色品牌方向，不改为另一套产品视觉。
 
-| 配置 | 值/规则 | 用途 |
-| --- | --- | --- |
-| colorPrimary | `#285BE0` | 品牌主操作，取代默认蓝色 |
-| colorText / colorTextSecondary | `#202838` / `#626E82` | 明确的正文和辅助说明，不使用过浅灰色描述重要条件 |
-| colorSuccess / colorWarning / colorError | `#19734F` / `#92600C` / `#BC3547` | 继续沿用复审后的语义颜色 |
-| colorBgLayout / colorBgContainer | `#F4F6FA` / 白色 | 工作区与控件/面板背景 |
-| colorBorder / colorBorderSecondary | `#D9D9D9` / `#F0F0F0` | 输入边框与分隔，取自实际 antd token |
-| borderRadius | 6 | 通用控件；面板/卡片/Modal 使用较大半径 8 |
-| fontSize | 14 | 通用控件；辅助说明 12，主要模块标题 16–20 |
-| controlHeightSM / controlHeight / controlHeightLG | 24 / 32 / 40 | 紧凑、标准、主要入口；使用 small / medium / large |
-| locale | `antd/locale/zh_CN` | Select/Empty/Modal 等中文默认文案 |
+| 配置                                              | 值/规则                           | 用途                                              |
+| ------------------------------------------------- | --------------------------------- | ------------------------------------------------- |
+| colorPrimary                                      | `#285BE0`                         | 品牌主操作，取代默认蓝色                          |
+| colorText / colorTextSecondary                    | `#202838` / `#626E82`             | 明确的正文和辅助说明，不使用过浅灰色描述重要条件  |
+| colorSuccess / colorWarning / colorError          | `#19734F` / `#92600C` / `#BC3547` | 继续沿用复审后的语义颜色                          |
+| colorBgLayout / colorBgContainer                  | `#F4F6FA` / 白色                  | 工作区与控件/面板背景                             |
+| colorBorder / colorBorderSecondary                | `#D9D9D9` / `#F0F0F0`             | 输入边框与分隔，取自实际 antd token               |
+| borderRadius                                      | 6                                 | 通用控件；面板/卡片/Modal 使用较大半径 8          |
+| fontSize                                          | 14                                | 通用控件；辅助说明 12，主要模块标题 16–20         |
+| controlHeightSM / controlHeight / controlHeightLG | 24 / 32 / 40                      | 紧凑、标准、主要入口；使用 small / medium / large |
+| locale                                            | `antd/locale/zh_CN`               | Select/Empty/Modal 等中文默认文案                 |
 
 hover/active/background 色通过 Ant Design 的主题算法派生，不复制截图里所有色值成为互不关联 CSS。确有不同的音乐选区颜色和灰色纸张背景时作为业务 token 保留。
 
@@ -36,53 +36,53 @@ hover/active/background 色通过 Ant Design 的主题算法派生，不复制�
 
 ## 3. 页面到组件的映射
 
-| 界面角色 | 优先使用的 Ant Design 组件 | 约束 |
-| --- | --- | --- |
-| 全局主题/反馈上下文 | ConfigProvider、App | 主题与 locale 统一；通过上下文反馈实例展示消息 |
-| 主操作/普通/危险按钮 | Button | primary/default/text 与 danger；加载用 loading；避免把内部“ghost”样式名直接当 `ghost` prop |
-| 图标操作按钮 | Button + Tooltip + Icons | 无文字时提供 aria-label；禁用原因放在可触达容器说明 |
-| 歌名、作者、段落字段 | Form.Item + Input | required、help、validateStatus；Unicode 长度使用自定义校验，不按 JS code unit 误判 |
-| Capo、小节数量、起始/辅助品位 | Form.Item + InputNumber | precision=0、范围约束；空值 null 必须处理，不能自动写成 0 |
-| 调性、拍号、分类、段号、预设 | Form.Item + Select | options 的 value 与模型类型一致；不开放任意拍号输入 |
-| 歌词/简谱连续文本 | Input.TextArea | 输入草稿保留空格/ASCII 符号；先解析与预览，再提交领域批次 |
-| 品位临时输入 | Input 或谱面键盘草稿 | 支持 x 和两位输入的时序；不强行改为普通 InputNumber 并丢失原交互 |
-| 允许覆盖 | Checkbox | Form.Item 用 valuePropName="checked"；歌词/简谱默认差异继续保留 |
-| 和弦图显示 | Switch | 全局视图偏好，不进音乐历史；不删除 diagram |
-| 属性四栏目 | Tabs | 选区/段落/和弦/歌曲；保持稳定实例和草稿，使用 items API |
-| 歌词/简谱、单拍/连续、卡片/列表 | Segmented | 有限模式切换；在切换提交前运行草稿保护 |
-| 技巧幅度/方向选项 | Radio.Group 或 Select | 半音/全音和方向类型由模型决定，不从图标方向猜测 |
-| 小节/拍点/技巧目录 | Dropdown + Menu | menu.items；按选区设置 disabled/danger；不使 popup 改变谱面目标 |
-| 曲谱分类与最近/收藏 | Menu | 分类为固定枚举；Menu 选择与列表 query 同源 |
-| 卡片曲谱列表 | Card + responsive Grid | 音乐缩略图为自定义内容；星标/更多与卡片打开隔离冒泡 |
-| 表格列表/连续对应预览 | Table | rowKey 业务 ID；scroll 保留表头/底部动作；统计依赖 planner |
-| 横按列表 | Form.List / Collapse | 最大 4 组由核心校验；增删是指法草稿，不提前写文档 |
-| 指法图/音乐图元 | 自定义 SVG + AntD 表单 | 保留官方布局引擎及命中规则；不使用图表组件或通用图标代替 |
-| 新建、首次保存、三选项保护 | Modal + Form/Button footer | 自定义 footer 完整呈现三个动作；忙状态不能被遮罩或 Esc 绕过 |
-| 删除确认 | Modal（可用上下文 modal.confirm） | 简单两选项；异步失败不关闭、不移除列表项 |
-| 轻量成功/复制消息 | App 的 message | 短结果可消失；不能替代持久的保存状态和错误说明 |
-| 字段/范围错误、重要影响 | Form.Item help / Alert / Collapse | 字段错误就近；可展开结构影响；错误不能仅在短暂 toast 中 |
-| 空曲谱库/无结果/加载失败 | Empty / Result / Alert | 三类原因区分，提供对应操作 |
-| 导出进度 | Progress + Button.loading | 取消请求须真正终止输出；不把进度完成直接当已下载 |
-| 页列表与页缩略图 | Card / List 布局 + 自定义 SVG | 原文件多页 PNG/ZIP 路线不变 |
-| 所有状态标签 | Tag | 当前目标、数量和结果保持文字说明；较长内容不藏进小标签 |
+| 界面角色                        | 优先使用的 Ant Design 组件        | 约束                                                                                       |
+| ------------------------------- | --------------------------------- | ------------------------------------------------------------------------------------------ |
+| 全局主题/反馈上下文             | ConfigProvider、App               | 主题与 locale 统一；通过上下文反馈实例展示消息                                             |
+| 主操作/普通/危险按钮            | Button                            | primary/default/text 与 danger；加载用 loading；避免把内部“ghost”样式名直接当 `ghost` prop |
+| 图标操作按钮                    | Button + Tooltip + Icons          | 无文字时提供 aria-label；禁用原因放在可触达容器说明                                        |
+| 歌名、作者、段落字段            | Form.Item + Input                 | required、help、validateStatus；Unicode 长度使用自定义校验，不按 JS code unit 误判         |
+| Capo、小节数量、起始/辅助品位   | Form.Item + InputNumber           | precision=0、范围约束；空值 null 必须处理，不能自动写成 0                                  |
+| 调性、拍号、分类、段号、预设    | Form.Item + Select                | options 的 value 与模型类型一致；不开放任意拍号输入                                        |
+| 歌词/简谱连续文本               | Input.TextArea                    | 输入草稿保留空格/ASCII 符号；先解析与预览，再提交领域批次                                  |
+| 品位临时输入                    | Input 或谱面键盘草稿              | 支持 x 和两位输入的时序；不强行改为普通 InputNumber 并丢失原交互                           |
+| 允许覆盖                        | Checkbox                          | Form.Item 用 valuePropName="checked"；歌词/简谱默认差异继续保留                            |
+| 和弦图显示                      | Switch                            | 全局视图偏好，不进音乐历史；不删除 diagram                                                 |
+| 属性四栏目                      | Tabs                              | 选区/段落/和弦/歌曲；保持稳定实例和草稿，使用 items API                                    |
+| 歌词/简谱、单拍/连续、卡片/列表 | Segmented                         | 有限模式切换；在切换提交前运行草稿保护                                                     |
+| 技巧幅度/方向选项               | Radio.Group 或 Select             | 半音/全音和方向类型由模型决定，不从图标方向猜测                                            |
+| 小节/拍点/技巧目录              | Dropdown + Menu                   | menu.items；按选区设置 disabled/danger；不使 popup 改变谱面目标                            |
+| 曲谱分类与最近/收藏             | Menu                              | 分类为固定枚举；Menu 选择与列表 query 同源                                                 |
+| 卡片曲谱列表                    | Card + responsive Grid            | 音乐缩略图为自定义内容；星标/更多与卡片打开隔离冒泡                                        |
+| 表格列表/连续对应预览           | Table                             | rowKey 业务 ID；scroll 保留表头/底部动作；统计依赖 planner                                 |
+| 横按列表                        | Form.List / Collapse              | 最大 4 组由核心校验；增删是指法草稿，不提前写文档                                          |
+| 指法图/音乐图元                 | 自定义 SVG + AntD 表单            | 保留官方布局引擎及命中规则；不使用图表组件或通用图标代替                                   |
+| 新建、首次保存、三选项保护      | Modal + Form/Button footer        | 自定义 footer 完整呈现三个动作；忙状态不能被遮罩或 Esc 绕过                                |
+| 删除确认                        | Modal（可用上下文 modal.confirm） | 简单两选项；异步失败不关闭、不移除列表项                                                   |
+| 轻量成功/复制消息               | App 的 message                    | 短结果可消失；不能替代持久的保存状态和错误说明                                             |
+| 字段/范围错误、重要影响         | Form.Item help / Alert / Collapse | 字段错误就近；可展开结构影响；错误不能仅在短暂 toast 中                                    |
+| 空曲谱库/无结果/加载失败        | Empty / Result / Alert            | 三类原因区分，提供对应操作                                                                 |
+| 导出进度                        | Progress + Button.loading         | 取消请求须真正终止输出；不把进度完成直接当已下载                                           |
+| 页列表与页缩略图                | Card / List 布局 + 自定义 SVG     | 原文件多页 PNG/ZIP 路线不变                                                                |
+| 所有状态标签                    | Tag                               | 当前目标、数量和结果保持文字说明；较长内容不藏进小标签                                     |
 
 `Segmented` 没有音乐多拍范围的自动禁用逻辑，`Form.disabled` 也不能覆盖自定义谱面、菜单快捷键与所有业务动作；需显式控制各个入口。
 
 ## 4. 图标映射与例外
 
-| 操作 | 官方图标 |
-| --- | --- |
-| 新建 / 保存 | PlusOutlined / SaveOutlined |
-| 搜索 / 筛选下拉 | SearchOutlined / DownOutlined |
-| 撤销 / 重做 | UndoOutlined / RedoOutlined |
-| 卡片 / 列表 | AppstoreOutlined / BarsOutlined |
-| 重命名 / 复制 / 删除 | EditOutlined / CopyOutlined / DeleteOutlined |
-| 收藏 / 已收藏 / 更多 | StarOutlined / StarFilled / MoreOutlined |
-| 设置 / 段落 / 和弦表单 / 曲谱库 | SettingOutlined / FileTextOutlined / FormOutlined / FolderOutlined |
-| 返回 / 关闭 | LeftOutlined / CloseOutlined |
-| 视图 / 图片输出 / 下载 | EyeOutlined / PictureOutlined / DownloadOutlined |
-| 提示 / 成功 / 警告 / 错误 | InfoCircleFilled / CheckCircleFilled / ExclamationCircleFilled / CloseCircleFilled |
-| 加载 | LoadingOutlined 或组件内置 loading |
+| 操作                            | 官方图标                                                                           |
+| ------------------------------- | ---------------------------------------------------------------------------------- |
+| 新建 / 保存                     | PlusOutlined / SaveOutlined                                                        |
+| 搜索 / 筛选下拉                 | SearchOutlined / DownOutlined                                                      |
+| 撤销 / 重做                     | UndoOutlined / RedoOutlined                                                        |
+| 卡片 / 列表                     | AppstoreOutlined / BarsOutlined                                                    |
+| 重命名 / 复制 / 删除            | EditOutlined / CopyOutlined / DeleteOutlined                                       |
+| 收藏 / 已收藏 / 更多            | StarOutlined / StarFilled / MoreOutlined                                           |
+| 设置 / 段落 / 和弦表单 / 曲谱库 | SettingOutlined / FileTextOutlined / FormOutlined / FolderOutlined                 |
+| 返回 / 关闭                     | LeftOutlined / CloseOutlined                                                       |
+| 视图 / 图片输出 / 下载          | EyeOutlined / PictureOutlined / DownloadOutlined                                   |
+| 提示 / 成功 / 警告 / 错误       | InfoCircleFilled / CheckCircleFilled / ExclamationCircleFilled / CloseCircleFilled |
+| 加载                            | LoadingOutlined 或组件内置 loading                                                 |
 
 图标通常 14/16px，提示图标 16px；由控件文字颜色继承。图标只能补充文字，不能把“删除音符/删除拍点/删除小节/删除曲谱”统一成缺少目标说明的垃圾桶。
 

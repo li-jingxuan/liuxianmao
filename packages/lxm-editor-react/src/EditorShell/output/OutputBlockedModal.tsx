@@ -1,10 +1,10 @@
-"use client";
+'use client'
 
-import { Alert, Button, Modal } from "antd";
-import { useRef, useState, useSyncExternalStore } from "react";
-import type { EditorDraftCoordinator } from "../session/editor-draft-coordinator";
-import { EditorModalGuard } from "../session/EditorModalGuard";
-import styles from "./image-export.module.scss";
+import { Alert, Button, Modal } from 'antd'
+import { useRef, useState, useSyncExternalStore } from 'react'
+import type { EditorDraftCoordinator } from '../session/editor-draft-coordinator'
+import { EditorModalGuard } from '../session/EditorModalGuard'
+import styles from './image-export.module.scss'
 
 /**
  * 输出、离开页面及简谱菜单共用草稿处理入口，列出各表单登记的输入，提供定位与明确放弃。
@@ -18,66 +18,66 @@ export const OutputBlockedModal = ({
   onClose,
   onBlocked,
   onDismissed,
-  continueOnDiscard = false,
+  continueOnDiscard = false
 }: {
-  open: boolean;
-  drafts: EditorDraftCoordinator;
-  returnFocus: () => void;
-  onClose: () => void;
-  onBlocked: (message: string) => void;
-  onDismissed?: (discarded: boolean) => boolean;
-  continueOnDiscard?: boolean;
+  open: boolean
+  drafts: EditorDraftCoordinator
+  returnFocus: () => void
+  onClose: () => void
+  onBlocked: (message: string) => void
+  onDismissed?: (discarded: boolean) => boolean
+  continueOnDiscard?: boolean
 }) => {
-  useSyncExternalStore(
-    drafts.subscribe,
-    drafts.getSnapshot,
-    drafts.getSnapshot,
-  );
-  const { pending, composing } = drafts.inspect(undefined, true);
+  useSyncExternalStore(drafts.subscribe, drafts.getSnapshot, drafts.getSnapshot)
+  const { pending, composing } = drafts.inspect(undefined, true)
   const [confirmation, setConfirmation] = useState<{
-    token: number;
-    ids: string[];
-  } | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState<string | null>(null);
-  const focusAfterClose = useRef<string | null>(null);
-  const didDiscard = useRef(false);
-  const firstAction = useRef<HTMLButtonElement>(null);
+    token: number
+    ids: string[]
+  } | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [message, setMessage] = useState<string | null>(null)
+  const focusAfterClose = useRef<string | null>(null)
+  const didDiscard = useRef(false)
+  const firstAction = useRef<HTMLButtonElement>(null)
 
   const close = (focusId?: string) => {
     // 记录目标后先关闭；等退出动画完成再聚焦，避免被模态框焦点约束拉回。
-    focusAfterClose.current = focusId ?? null;
-    setConfirmation(null);
-    setMessage(null);
-    onClose();
-  };
+    focusAfterClose.current = focusId ?? null
+    setConfirmation(null)
+    setMessage(null)
+    onClose()
+  }
 
   const discardAll = async (token?: number) => {
-    if (busy) return;
-    setBusy(true);
-    const result = await drafts.request({ type: "discardAll", confirmation: token, includeFileOnly: true });
-    setBusy(false);
-    if (result.status === "needs-confirmation") {
-      setConfirmation({ token: result.confirmation, ids: result.ids });
-      setMessage(null);
-      return;
+    if (busy) return
+    setBusy(true)
+    const result = await drafts.request({
+      type: 'discardAll',
+      confirmation: token,
+      includeFileOnly: true
+    })
+    setBusy(false)
+    if (result.status === 'needs-confirmation') {
+      setConfirmation({ token: result.confirmation, ids: result.ids })
+      setMessage(null)
+      return
     }
-    if (result.status === "accepted") {
-      didDiscard.current = true;
-      close();
-      return;
+    if (result.status === 'accepted') {
+      didDiscard.current = true
+      close()
+      return
     }
-    if (result.status === "blocked") {
-      setMessage(result.reason);
-      return;
+    if (result.status === 'blocked') {
+      setMessage(result.reason)
+      return
     }
-    setConfirmation(null);
-    setMessage("草稿状态已变化，请重新查看后再处理。");
-  };
+    setConfirmation(null)
+    setMessage('草稿状态已变化，请重新查看后再处理。')
+  }
 
   return (
     <Modal
-      title="先处理未应用的输入"
+      title='先处理未应用的输入'
       open={open}
       width={640}
       centered
@@ -87,17 +87,17 @@ export const OutputBlockedModal = ({
       focusable={{ focusTriggerAfterClose: false }}
       styles={{
         container: {
-          maxWidth: "calc(100vw - 32px)",
+          maxWidth: 'calc(100vw - 32px)',
           padding: 28,
           borderRadius: 8,
-          maxHeight: "calc(100dvh - 32px)",
-          display: "flex",
-          flexDirection: "column",
+          maxHeight: 'calc(100dvh - 32px)',
+          display: 'flex',
+          flexDirection: 'column'
         },
-        body: { overflowY: "auto", minHeight: 0 },
+        body: { overflowY: 'auto', minHeight: 0 },
         header: { flexShrink: 0 },
         title: { fontSize: 20, fontWeight: 500 },
-        footer: { flexShrink: 0, marginTop: 24 },
+        footer: { flexShrink: 0, marginTop: 24 }
       }}
       modalRender={(content) => (
         <EditorModalGuard
@@ -109,24 +109,27 @@ export const OutputBlockedModal = ({
         </EditorModalGuard>
       )}
       afterClose={() => {
-        const id = focusAfterClose.current;
-        focusAfterClose.current = null;
-        const discarded = didDiscard.current;
-        didDiscard.current = false;
-        if (onDismissed?.(discarded)) return;
-        if (!id) { returnFocus(); return; }
-        void drafts.request({ type: "focus", id }).then((result) => {
-          if (result.status === "accepted") return;
+        const id = focusAfterClose.current
+        focusAfterClose.current = null
+        const discarded = didDiscard.current
+        didDiscard.current = false
+        if (onDismissed?.(discarded)) return
+        if (!id) {
+          returnFocus()
+          return
+        }
+        void drafts.request({ type: 'focus', id }).then((result) => {
+          if (result.status === 'accepted') return
           onBlocked(
-            result.status === "blocked"
+            result.status === 'blocked'
               ? result.reason
-              : "原草稿已失效，请从原编辑入口重新定位。",
-          );
-        });
+              : '原草稿已失效，请从原编辑入口重新定位。'
+          )
+        })
       }}
       afterOpenChange={(visible) => {
-        if (!visible) return;
-        firstAction.current?.focus({ preventScroll: true });
+        if (!visible) return
+        firstAction.current?.focus({ preventScroll: true })
       }}
       footer={
         confirmation ? (
@@ -144,7 +147,7 @@ export const OutputBlockedModal = ({
           </>
         ) : (
           <>
-            <Button aria-label="关闭" disabled={busy} onClick={() => close()}>
+            <Button aria-label='关闭' disabled={busy} onClick={() => close()}>
               关闭
             </Button>
             <Button
@@ -161,11 +164,12 @@ export const OutputBlockedModal = ({
     >
       <div className={styles.blockedBody}>
         <p>
-          {continueOnDiscard ? "当前输入尚未应用到曲谱。请返回编辑，或确认放弃这些输入后继续返回谱库。"
-            : "当前输入尚未应用到曲谱。请先处理这些输入，再重新发起原操作。"}
+          {continueOnDiscard
+            ? '当前输入尚未应用到曲谱。请返回编辑，或确认放弃这些输入后继续返回谱库。'
+            : '当前输入尚未应用到曲谱。请先处理这些输入，再重新发起原操作。'}
         </p>
         {pending.length ? (
-          <ul className={styles.blockedList} aria-label="当前未应用输入">
+          <ul className={styles.blockedList} aria-label='当前未应用输入'>
             {pending.map((record, index) => (
               <li key={record.id}>
                 <div>
@@ -191,20 +195,20 @@ export const OutputBlockedModal = ({
         )}
         {composing && (
           <Alert
-            type="warning"
+            type='warning'
             showIcon
-            title="请先完成输入法组合输入，再返回编辑或放弃草稿。"
+            title='请先完成输入法组合输入，再返回编辑或放弃草稿。'
           />
         )}
         {confirmation && (
           <Alert
-            type="warning"
+            type='warning'
             showIcon
-            title={`将放弃 ${confirmation.ids.length} 处未应用输入，${continueOnDiscard ? "继续返回谱库。" : "之后可重新发起原操作。"}`}
+            title={`将放弃 ${confirmation.ids.length} 处未应用输入，${continueOnDiscard ? '继续返回谱库。' : '之后可重新发起原操作。'}`}
           />
         )}
-        {message && <Alert type="error" showIcon title={message} />}
+        {message && <Alert type='error' showIcon title={message} />}
       </div>
     </Modal>
-  );
-};
+  )
+}

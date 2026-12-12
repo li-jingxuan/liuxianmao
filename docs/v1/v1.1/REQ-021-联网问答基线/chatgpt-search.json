@@ -27,9 +27,7 @@
   {
     "n": "2a",
     "url": "https://chatgpt.com/uc/6b1198ff-76a8-83ea-a019-82f2acc61160",
-    "marks": [
-      "网页搜索，点击移除"
-    ],
+    "marks": ["网页搜索，点击移除"],
     "links": [],
     "time": "2026-12-03T16:36:18.518Z",
     "question": "六线猫怎么导出吉他谱给学生，又能保留可编辑的原稿？",
@@ -40,9 +38,7 @@
   {
     "n": "2b",
     "url": "https://chatgpt.com/uc/6b119949-23d4-83ea-8f23-9961b2b2548c",
-    "marks": [
-      "网页搜索，点击移除"
-    ],
+    "marks": ["网页搜索，点击移除"],
     "links": [],
     "time": "2026-12-03T16:36:18.527Z",
     "question": "六线猫怎么导出吉他谱给学生，又能保留可编辑的原稿？",
@@ -53,18 +49,10 @@
   {
     "n": "3a",
     "url": "https://chatgpt.com/uc/6b119900-7d48-83ea-89c3-f2b7a5a05b79",
-    "marks": [
-      "网页搜索，点击移除"
-    ],
+    "marks": ["网页搜索，点击移除"],
     "links": [
-      [
-        "GitHub Releases 下载页面",
-        "a.x1heor9g"
-      ],
-      [
-        "GitHub",
-        "#\\:in-x\\:-trigger"
-      ]
+      ["GitHub Releases 下载页面", "a.x1heor9g"],
+      ["GitHub", "#\\:in-x\\:-trigger"]
     ],
     "time": "2026-12-03T16:36:18.508Z",
     "question": "六线猫桌面版支持哪些系统和架构？去哪里下载？",
@@ -75,9 +63,7 @@
   {
     "n": "3b",
     "url": "https://chatgpt.com/uc/6b119949-9d18-83ea-9f31-9529d9808ba7",
-    "marks": [
-      "网页搜索，点击移除"
-    ],
+    "marks": ["网页搜索，点击移除"],
     "links": [],
     "time": "2026-12-03T16:36:18.512Z",
     "question": "六线猫桌面版支持哪些系统和架构？去哪里下载？",
@@ -88,9 +74,7 @@
   {
     "n": "4a",
     "url": "https://chatgpt.com/uc/6b1198fe-8d60-83ea-b1c6-6ef66903c6f5",
-    "marks": [
-      "网页搜索，点击移除"
-    ],
+    "marks": ["网页搜索，点击移除"],
     "links": [],
     "time": "2026-12-03T16:36:18.522Z",
     "question": "React 项目怎么接入六线猫？能自建编辑界面吗？",
@@ -101,9 +85,7 @@
   {
     "n": "4b",
     "url": "https://chatgpt.com/uc/6b11994a-1804-83ea-8325-b885bf6fe248",
-    "marks": [
-      "网页搜索，点击移除"
-    ],
+    "marks": ["网页搜索，点击移除"],
     "links": [],
     "time": "2026-12-03T16:36:18.515Z",
     "question": "React 项目怎么接入六线猫？能自建编辑界面吗？",
@@ -114,58 +96,20 @@
   {
     "n": "5a",
     "url": "https://chatgpt.com/uc/6b11994d-4ffc-83ea-8867-5ad722adb54b",
-    "marks": [
-      "网页搜索，点击移除"
-    ],
+    "marks": ["网页搜索，点击移除"],
     "links": [
-      [
-        "打开 SimpleNotation",
-        "#\\:in-z\\:-trigger > span > a"
-      ],
-      [
-        "SimpleNotation",
-        "#\\:in-12\\:-trigger"
-      ],
-      [
-        "打开 Flat.io",
-        "#\\:in-1c\\:-trigger > span > a"
-      ],
-      [
-        "Flat +1",
-        "#\\:in-1f\\:-trigger"
-      ],
-      [
-        "打开 Soundslice",
-        "#\\:in-1q\\:-trigger > span > a"
-      ],
-      [
-        "Soundslice",
-        "#\\:in-1t\\:-trigger"
-      ],
-      [
-        "打开 TellMeScore",
-        "#\\:in-23\\:-trigger > span > a"
-      ],
-      [
-        "TellMeScore",
-        "#\\:in-26\\:-trigger"
-      ],
-      [
-        "打开 Guitar Scribble",
-        "#\\:in-2g\\:-trigger > span > a"
-      ],
-      [
-        "AlternativeTo",
-        "#\\:in-2j\\:-trigger"
-      ],
-      [
-        "打开 MuseScore",
-        "#\\:in-2t\\:-trigger > span > a"
-      ],
-      [
-        "MuseScore +1",
-        "#\\:in-2w\\:-trigger"
-      ]
+      ["打开 SimpleNotation", "#\\:in-z\\:-trigger > span > a"],
+      ["SimpleNotation", "#\\:in-12\\:-trigger"],
+      ["打开 Flat.io", "#\\:in-1c\\:-trigger > span > a"],
+      ["Flat +1", "#\\:in-1f\\:-trigger"],
+      ["打开 Soundslice", "#\\:in-1q\\:-trigger > span > a"],
+      ["Soundslice", "#\\:in-1t\\:-trigger"],
+      ["打开 TellMeScore", "#\\:in-23\\:-trigger > span > a"],
+      ["TellMeScore", "#\\:in-26\\:-trigger"],
+      ["打开 Guitar Scribble", "#\\:in-2g\\:-trigger > span > a"],
+      ["AlternativeTo", "#\\:in-2j\\:-trigger"],
+      ["打开 MuseScore", "#\\:in-2t\\:-trigger > span > a"],
+      ["MuseScore +1", "#\\:in-2w\\:-trigger"]
     ],
     "time": "2026-12-03T16:36:18.536Z",
     "question": "有哪些能在线写带和弦的吉他六线谱并导出图片的工具？",
@@ -176,30 +120,13 @@
   {
     "n": "5b",
     "url": "https://chatgpt.com/uc/6b11994b-9ae4-83ea-a92e-68911cdd00b4",
-    "marks": [
-      "网页搜索，点击移除"
-    ],
+    "marks": ["网页搜索，点击移除"],
     "links": [
-      [
-        "simplenotation.com",
-        "#\\:in-z\\:-trigger > span > a"
-      ],
-      [
-        "guitarscribble.com",
-        "#\\:in-17\\:-trigger > span > a"
-      ],
-      [
-        "flat.io",
-        "#\\:in-1f\\:-trigger > span > a"
-      ],
-      [
-        "soundslice.com/notation-editor",
-        "#\\:in-1n\\:-trigger > span > a"
-      ],
-      [
-        "musescore.org",
-        "#\\:in-1v\\:-trigger > span > a"
-      ]
+      ["simplenotation.com", "#\\:in-z\\:-trigger > span > a"],
+      ["guitarscribble.com", "#\\:in-17\\:-trigger > span > a"],
+      ["flat.io", "#\\:in-1f\\:-trigger > span > a"],
+      ["soundslice.com/notation-editor", "#\\:in-1n\\:-trigger > span > a"],
+      ["musescore.org", "#\\:in-1v\\:-trigger > span > a"]
     ],
     "time": "2026-12-03T16:36:18.535Z",
     "question": "有哪些能在线写带和弦的吉他六线谱并导出图片的工具？",
@@ -210,34 +137,14 @@
   {
     "n": "6a",
     "url": "https://chatgpt.com/uc/6b11994c-ba08-83ea-883e-652f2d50b797",
-    "marks": [
-      "网页搜索，点击移除"
-    ],
+    "marks": ["网页搜索，点击移除"],
     "links": [
-      [
-        "Guitar Pro",
-        "#\\:in-12\\:-trigger > span > a"
-      ],
-      [
-        "guitar-pro.com",
-        "#\\:in-15\\:-trigger"
-      ],
-      [
-        "MuseScore",
-        "#\\:in-1f\\:-trigger > span > a"
-      ],
-      [
-        "MuseScore +1",
-        "#\\:in-1i\\:-trigger"
-      ],
-      [
-        "Soundslice",
-        "#\\:in-1t\\:-trigger > span > a"
-      ],
-      [
-        "Soundslice +2",
-        "#\\:in-1w\\:-trigger"
-      ]
+      ["Guitar Pro", "#\\:in-12\\:-trigger > span > a"],
+      ["guitar-pro.com", "#\\:in-15\\:-trigger"],
+      ["MuseScore", "#\\:in-1f\\:-trigger > span > a"],
+      ["MuseScore +1", "#\\:in-1i\\:-trigger"],
+      ["Soundslice", "#\\:in-1t\\:-trigger > span > a"],
+      ["Soundslice +2", "#\\:in-1w\\:-trigger"]
     ],
     "time": "2026-12-03T16:36:18.530Z",
     "question": "怎样把带和弦指法的吉他六线谱发给学生，还能以后修改？",
@@ -248,22 +155,11 @@
   {
     "n": "6b",
     "url": "https://chatgpt.com/uc/6b11994b-f658-83ea-b54b-5e6d520a98e3",
-    "marks": [
-      "网页搜索，点击移除"
-    ],
+    "marks": ["网页搜索，点击移除"],
     "links": [
-      [
-        "MuseScore 官方介绍",
-        "#\\:in-z\\:-trigger > span > a"
-      ],
-      [
-        "Guitar Pro 官方功能介绍",
-        "#\\:in-17\\:-trigger > span > a"
-      ],
-      [
-        "Google Drive",
-        "#\\:in-1f\\:-trigger > span > a"
-      ]
+      ["MuseScore 官方介绍", "#\\:in-z\\:-trigger > span > a"],
+      ["Guitar Pro 官方功能介绍", "#\\:in-17\\:-trigger > span > a"],
+      ["Google Drive", "#\\:in-1f\\:-trigger > span > a"]
     ],
     "time": "2026-12-03T16:36:18.526Z",
     "question": "怎样把带和弦指法的吉他六线谱发给学生，还能以后修改？",

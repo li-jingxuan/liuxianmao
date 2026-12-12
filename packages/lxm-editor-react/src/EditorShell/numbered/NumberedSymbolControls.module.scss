@@ -23,7 +23,7 @@
       border: 1px solid var(--ant-color-border-secondary, #e4e9f1);
       border-radius: 6px;
 
-      &[aria-pressed="true"]:not(:disabled) {
+      &[aria-pressed='true']:not(:disabled) {
         border-color: var(--ant-color-primary-border, #b9cdfc);
         color: var(--ant-color-primary, #2459ef);
         background: var(--ant-color-primary-bg, #edf3ff);

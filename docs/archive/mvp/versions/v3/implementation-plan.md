@@ -25,7 +25,7 @@
 - 修改 `packages/lxm-editor/example/index.ts`，新增：
 
   ```ts
-  export * as EXAMPLE_MVP_3 from "./example-mvp3.json";
+  export * as EXAMPLE_MVP_3 from './example-mvp3.json'
   ```
 
 - 新增 `packages/lxm-editor/tests/core/semantic-validation.test.ts` 的合法文档基线用例；此步可先使用将要实现的测试占位，不修改生产功能。

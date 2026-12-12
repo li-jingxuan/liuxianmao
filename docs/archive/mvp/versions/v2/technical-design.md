@@ -55,11 +55,11 @@ apps/website/components/EditorShell/
 
 ```ts
 interface ILXMLayoutOptions {
-  x?: number;
-  y?: number;
-  measureGap?: number;
-  systemWidth?: number;
-  systemGapY?: number;
+  x?: number
+  y?: number
+  measureGap?: number
+  systemWidth?: number
+  systemGapY?: number
 }
 ```
 
@@ -74,22 +74,22 @@ interface ILXMLayoutOptions {
 
 ```ts
 interface ILXMSystemLayout {
-  index: number;
-  x: number;
-  y: number;
-  width: number;
-  height: number;
-  measures: ILXMMeasureLayout[];
+  index: number
+  x: number
+  y: number
+  width: number
+  height: number
+  measures: ILXMMeasureLayout[]
 }
 
 interface ILXMLayout {
-  trackId: string;
-  x: number;
-  y: number;
-  width: number;
-  height: number;
-  systems: ILXMSystemLayout[];
-  hitIndex: ILXMHitIndex;
+  trackId: string
+  x: number
+  y: number
+  width: number
+  height: number
+  systems: ILXMSystemLayout[]
+  hitIndex: ILXMHitIndex
 }
 ```
 
@@ -99,9 +99,9 @@ interface ILXMLayout {
 
 ```ts
 interface ILXMMeasureLayout {
-  id: string;
-  index: number;
-  systemIndex: number;
+  id: string
+  index: number
+  systemIndex: number
   // 其余字段保持现有定义
 }
 ```
@@ -127,23 +127,23 @@ interface ILXMMeasureLayout {
 
 ```ts
 interface ILXMHitTarget {
-  trackId: string;
-  systemIndex: number;
-  measureId: string;
-  beatId: string;
-  string: number;
+  trackId: string
+  systemIndex: number
+  measureId: string
+  beatId: string
+  string: number
 }
 
 interface ILXMHitIndex {
-  measureBounds: ILXMMeasureHitBounds[];
+  measureBounds: ILXMMeasureHitBounds[]
 }
 
-type HitTestResult = ILXMHitTarget | null;
+type HitTestResult = ILXMHitTarget | null
 
 function hitTestLayout(
   layout: ILXMLayout,
-  point: { x: number; y: number },
-): HitTestResult;
+  point: { x: number; y: number }
+): HitTestResult
 ```
 
 小节命中边界为其 `x/y/width/height`。beat 的水平命中范围使用 `ILXMBeatLayout.x` 和 `width`；弦命中范围使用相邻弦中点分割，首末弦向外扩展固定命中半径。
@@ -175,24 +175,24 @@ interface ActiveCursor extends ILXMHitTarget {}
 ```ts
 type ILXMScoreCommand =
   | {
-      type: "note.set";
-      trackId: string;
-      measureId: string;
-      beatId: string;
-      string: number;
-      fret: number;
+      type: 'note.set'
+      trackId: string
+      measureId: string
+      beatId: string
+      string: number
+      fret: number
     }
   | {
-      type: "note.remove";
-      trackId: string;
-      measureId: string;
-      beatId: string;
-      string: number;
-    };
+      type: 'note.remove'
+      trackId: string
+      measureId: string
+      beatId: string
+      string: number
+    }
 
 type ApplyScoreCommandResult =
   | { ok: true; document: ILXMDocument }
-  | { ok: false; code: ScoreCommandErrorCode; message: string };
+  | { ok: false; code: ScoreCommandErrorCode; message: string }
 ```
 
 v2 只接受数值品位 `0–24`。闷音 `x` 需要扩展当前 `ILXMNote.fret: number` 的 schema，因此不应在 v2 偷渡实现；将其留到模型版本明确变更时处理。

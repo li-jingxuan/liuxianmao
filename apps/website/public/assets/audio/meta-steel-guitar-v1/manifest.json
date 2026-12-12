@@ -3,9 +3,7 @@
   "name": "Meta Steel Guitar",
   "category": "instruments",
   "format": "wav",
-  "web_formats": [
-    "ogg"
-  ],
+  "web_formats": ["ogg"],
   "sample_rate": 48000,
   "bit_depth": 24,
   "samples": [

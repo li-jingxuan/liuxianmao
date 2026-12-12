@@ -1,4 +1,6 @@
-.controls { min-width: 0; }
+.controls {
+  min-width: 0;
+}
 
 .heading {
   display: flex;
@@ -7,14 +9,30 @@
   gap: 4px 8px;
   margin-bottom: 6px;
 
-  h3 { margin: 0; color: #202938; font-size: 13px; font-weight: 600; }
-  > span { color: #607084; font-size: 12px; }
-  button { height: 24px; margin-inline-start: auto; padding: 0; font-size: 12px; }
+  h3 {
+    margin: 0;
+    color: #202938;
+    font-size: 13px;
+    font-weight: 600;
+  }
+  > span {
+    color: #607084;
+    font-size: 12px;
+  }
+  button {
+    height: 24px;
+    margin-inline-start: auto;
+    padding: 0;
+    font-size: 12px;
+  }
 }
 
 .candidates {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, max(48px, (100% - 15px) / 4)), 1fr));
+  grid-template-columns: repeat(
+    auto-fit,
+    minmax(min(100%, max(48px, (100% - 15px) / 4)), 1fr)
+  );
   gap: 5px;
 }
 
@@ -24,5 +42,9 @@
   font-size: 12px;
   line-height: 1.6;
 
-  button { height: auto; padding: 0 4px; font-size: inherit; }
+  button {
+    height: auto;
+    padding: 0 4px;
+    font-size: inherit;
+  }
 }

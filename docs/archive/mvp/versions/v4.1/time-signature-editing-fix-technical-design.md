@@ -68,8 +68,8 @@ export const LXM_EDITABLE_TIME_SIGNATURES = [
   { numerator: 2, denominator: 4 },
   { numerator: 3, denominator: 4 },
   { numerator: 4, denominator: 4 },
-  { numerator: 6, denominator: 8 },
-] as const;
+  { numerator: 6, denominator: 8 }
+] as const
 ```
 
 页面选项、命令校验和测试都消费该常量，不各自维护字符串列表。
@@ -89,13 +89,13 @@ export const LXM_EDITABLE_TIME_SIGNATURES = [
 ### 4.1 命令 interface
 
 ```ts
-export type ILXMTimeSignatureChangeScope = "measure" | "untilNextChange";
+export type ILXMTimeSignatureChangeScope = 'measure' | 'untilNextChange'
 
 export interface ILXMSetTimeSignatureCommand extends ILXMScoreCommandBase {
-  type: LXMScoreCommandEnum.SetTimeSignature;
-  measureId: string;
-  timeSignature: ILXMTimeSignature;
-  scope: ILXMTimeSignatureChangeScope;
+  type: LXMScoreCommandEnum.SetTimeSignature
+  measureId: string
+  timeSignature: ILXMTimeSignature
+  scope: ILXMTimeSignatureChangeScope
 }
 ```
 
@@ -105,7 +105,7 @@ export interface ILXMSetTimeSignatureCommand extends ILXMScoreCommandBase {
 新增命令枚举：
 
 ```ts
-SetTimeSignature = "measure.setTimeSignature";
+SetTimeSignature = 'measure.setTimeSignature'
 ```
 
 新增错误码：
@@ -113,9 +113,9 @@ SetTimeSignature = "measure.setTimeSignature";
 ```ts
 type ILXMScoreCommandErrorCode =
   | ExistingErrorCode
-  | "UNSUPPORTED_TIME_SIGNATURE"
-  | "MEASURE_CONTENT_EXCEEDS_TIME_SIGNATURE"
-  | "CHORD_SYMBOL_OUTSIDE_TIME_SIGNATURE";
+  | 'UNSUPPORTED_TIME_SIGNATURE'
+  | 'MEASURE_CONTENT_EXCEEDS_TIME_SIGNATURE'
+  | 'CHORD_SYMBOL_OUTSIDE_TIME_SIGNATURE'
 ```
 
 无法精确生成尾部休止时继续复用 `RHYTHM_NOT_REPRESENTABLE`。

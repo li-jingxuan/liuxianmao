@@ -1,26 +1,26 @@
-"use client";
-import { Button } from "antd";
-import type { ExerciseOption } from "../../lib/guitar-advanced/model";
-import styles from "./LearningUi.module.scss";
+'use client'
+import { Button } from 'antd'
+import type { ExerciseOption } from '../../lib/guitar-advanced/model'
+import styles from './LearningUi.module.scss'
 export const OrderingAnswerInput = ({
   items,
   ids,
   disabled,
-  onChange,
+  onChange
 }: {
-  items: readonly ExerciseOption[];
-  ids: readonly string[];
-  disabled: boolean;
-  onChange: (ids: readonly string[]) => void;
+  items: readonly ExerciseOption[]
+  ids: readonly string[]
+  disabled: boolean
+  onChange: (ids: readonly string[]) => void
 }) => {
   const move = (index: number, delta: number) => {
-    const next = [...ids];
-    const value = next[index];
-    if (value === undefined) return;
-    next.splice(index, 1);
-    next.splice(index + delta, 0, value);
-    onChange(next);
-  };
+    const next = [...ids]
+    const value = next[index]
+    if (value === undefined) return
+    next.splice(index, 1)
+    next.splice(index + delta, 0, value)
+    onChange(next)
+  }
   return (
     <ol className={styles.orderList}>
       {ids.map((id, i) => (
@@ -47,5 +47,5 @@ export const OrderingAnswerInput = ({
         </li>
       ))}
     </ol>
-  );
-};
+  )
+}

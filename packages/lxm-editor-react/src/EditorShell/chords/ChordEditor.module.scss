@@ -46,9 +46,17 @@
   }
 }
 
-.apply { justify-self: end; }
-.emptyPreview { justify-content: center; }
-.emptyCustomAction { justify-self: start; padding-inline: 0; font-size: 12px; }
+.apply {
+  justify-self: end;
+}
+.emptyPreview {
+  justify-content: center;
+}
+.emptyCustomAction {
+  justify-self: start;
+  padding-inline: 0;
+  font-size: 12px;
+}
 
 .previewCaption {
   display: flex;
@@ -104,21 +112,72 @@
   border: 1px solid #dce3eb;
   border-radius: 8px;
   background: #fafbfd;
-  p { margin: 8px 0 12px; color: #607084; font-size: 12px; line-height: 1.7; }
+  p {
+    margin: 8px 0 12px;
+    color: #607084;
+    font-size: 12px;
+    line-height: 1.7;
+  }
 }
-.typeTag { background: #eaf0ff; color: #3156a0 !important; padding: 3px 6px; border-radius: 4px; font-size: 11px; }
-.buttonPair { display: flex; gap: 8px; flex-wrap: wrap; button { min-height: 32px; font-size: 13px; } }
+.typeTag {
+  background: #eaf0ff;
+  color: #3156a0 !important;
+  padding: 3px 6px;
+  border-radius: 4px;
+  font-size: 11px;
+}
+.buttonPair {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  button {
+    min-height: 32px;
+    font-size: 13px;
+  }
+}
 .displaySection {
-  border-top: 1px solid #dce3eb; padding-top: 14px;
-  :global(.ant-form-item-row) { display: flex; flex-direction: column !important; gap: 8px; }
-  :global(.ant-form-item-label) { flex: none; padding: 0; }
-  :global(.ant-form-item-control) { flex: 1; min-width: 0; }
-  :global(.ant-select) { width: 100%; }
-  small { display: block; margin-top: 6px; }
+  border-top: 1px solid #dce3eb;
+  padding-top: 14px;
+  :global(.ant-form-item-row) {
+    display: flex;
+    flex-direction: column !important;
+    gap: 8px;
+  }
+  :global(.ant-form-item-label) {
+    flex: none;
+    padding: 0;
+  }
+  :global(.ant-form-item-control) {
+    flex: 1;
+    min-width: 0;
+  }
+  :global(.ant-select) {
+    width: 100%;
+  }
+  small {
+    display: block;
+    margin-top: 6px;
+  }
 }
-.nameLabel { display: flex; align-items: center; justify-content: space-between; width: 100%; button { padding: 0; height: 24px; font-size: 12px; } }
-.presets :global(.ant-form-item-label) > label { width: 100%; }
-.preview > button { flex: none; padding-inline: 0; font-size: 12px; }
+.nameLabel {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  button {
+    padding: 0;
+    height: 24px;
+    font-size: 12px;
+  }
+}
+.presets :global(.ant-form-item-label) > label {
+  width: 100%;
+}
+.preview > button {
+  flex: none;
+  padding-inline: 0;
+  font-size: 12px;
+}
 
 .sectionHeading {
   display: flex;
@@ -153,7 +212,7 @@
       15px Georgia,
       serif;
 
-    &[aria-pressed="true"] {
+    &[aria-pressed='true'] {
       color: var(--accent);
       border-color: var(--accent);
       background: var(--accent-soft, #edf3ff);
@@ -182,7 +241,7 @@
     }
 
     &::after {
-      content: "";
+      content: '';
       width: 6px;
       height: 6px;
       margin-right: 4px;

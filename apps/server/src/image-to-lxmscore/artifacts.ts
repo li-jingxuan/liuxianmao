@@ -1,175 +1,189 @@
 // @env node
-import { randomBytes } from "node:crypto";
-import { mkdir, open as openFile, rename, rm, unlink } from "node:fs/promises";
-import { join } from "node:path";
-import { and, eq, gt, lte, or } from "drizzle-orm";
-import { imgToLxmArtifacts } from "../db/schema.ts";
-import { HttpError, writeLog } from "../middleware.ts";
-import type { LogWriter } from "../logger-types.ts";
+import { randomBytes } from 'node:crypto'
+import { mkdir, open as openFile, rename, rm, unlink } from 'node:fs/promises'
+import { join } from 'node:path'
+import { and, eq, gt, lte, or } from 'drizzle-orm'
+import { imgToLxmArtifacts } from '../db/schema.ts'
+import { HttpError, writeLog } from '../middleware.ts'
+import type { LogWriter } from '../logger-types.ts'
 import type {
   ArtifactInput,
   ArtifactStore,
   DownloadableArtifact,
   PublishedArtifact,
-  ServerDatabase,
-} from "./artifact-types.ts";
+  ServerDatabase
+} from './artifact-types.ts'
 import {
   artifactIdBytes,
   artifactTtlMs,
   cleanupBatchSize,
-  downloadPath,
-} from "./constants.ts";
+  downloadPath
+} from './constants.ts'
 
-/** 将曲名规范为附件显示名，去除路径分隔符、控制字符及跨平台文件名的保留字符。 */
+/** 清理下载时显示的文件名，把路径分隔符和文件系统不允许的字符替换成下划线。 */
 function safeFileName(fileName: string): string {
   const cleaned = fileName
-    .normalize("NFC")
-    .replace(/[\p{C}<>:"/\\|?*]/gu, "_")
+    .normalize('NFC')
+    .replace(/[\p{C}<>:"/\\|?*]/gu, '_')
     .trim()
-    .replace(/\.lxm$/i, "")
-    .replace(/^[. ]+|[. ]+$/g, "");
+    .replace(/\.lxm$/i, '')
+    .replace(/^[. ]+|[. ]+$/g, '')
   // 按 Unicode 码点截断，保证四字节字符也能连同扩展名放入常见文件系统的 255 字节限制。
   const stem = Array.from(cleaned)
     .slice(0, 60)
-    .join("")
-    .replace(/[. ]+$/, "");
+    .join('')
+    .replace(/[. ]+$/, '')
+  // Windows 的设备保留名即使带扩展名也不能作为普通文件名，已匹配的名称加下划线。
   const portableStem =
     /^(?:CON|PRN|AUX|NUL|COM[1-9¹²³]|LPT[1-9¹²³])(?:\.|$)/i.test(stem)
       ? `_${stem}`
-      : stem;
-  return `${portableStem || "识谱结果"}.lxm`;
+      : stem
+  return `${portableStem || '识谱结果'}.lxm`
 }
 
+/** 只把 ENOENT 视为路径不存在，权限问题等其他文件系统错误仍交给调用方处理。 */
 function isMissingFile(error: unknown): boolean {
-  return error instanceof Error && "code" in error && error.code === "ENOENT";
+  return error instanceof Error && 'code' in error && error.code === 'ENOENT'
 }
 
+/** 磁盘文件名由固定长度的小写十六进制 ID 组成，校验后才允许拼入路径。 */
 function isArtifactId(id: string): boolean {
-  return id.length === artifactIdBytes * 2 && /^[0-9a-f]+$/.test(id);
+  return id.length === artifactIdBytes * 2 && /^[0-9a-f]+$/.test(id)
 }
 
+/** 编号无效、查不到记录或文件已被移除时，使用同一条下载提示。 */
 function notFound(): HttpError {
-  return new HttpError(404, "ARTIFACT_NOT_FOUND", "下载文件不存在。");
+  return new HttpError(404, 'ARTIFACT_NOT_FOUND', '下载文件不存在。')
 }
 
+/** 下载记录仍在数据库、但已超过有效期时，提示用户重新识谱。 */
 function expired(): HttpError {
-  return new HttpError(410, "ARTIFACT_EXPIRED", "下载文件已过期。");
+  return new HttpError(410, 'ARTIFACT_EXPIRED', '下载文件已过期。')
 }
 
-/** 初始化同一数据卷下的私有产物目录。定时任务和数据库连接由服务入口管理。 */
+/** 建立保存成品所需的目录。数据库连接由服务入口传入，定期清理也由它触发。 */
 export async function createArtifactStore(
   dataDirectory: string,
   db: ServerDatabase,
-  logger: LogWriter = { write: writeLog },
+  logger: LogWriter = { write: writeLog }
 ): Promise<ArtifactStore> {
-  const directory = join(dataDirectory, "img-to-lxm");
-  const temporaryDirectory = join(directory, "tmp");
-  const filesDirectory = join(directory, "files");
+  const directory = join(dataDirectory, 'img-to-lxm')
+  // 在同一数据卷内写临时文件，再改名到正式目录。下载只从正式目录打开已登记的文件。
+  const temporaryDirectory = join(directory, 'tmp')
+  const filesDirectory = join(directory, 'files')
 
-  await mkdir(directory, { recursive: true, mode: 0o700 });
+  await mkdir(directory, { recursive: true, mode: 0o700 })
   await Promise.all([
     mkdir(temporaryDirectory, { recursive: true, mode: 0o700 }),
-    mkdir(filesDirectory, { recursive: true, mode: 0o700 }),
-  ]);
+    mkdir(filesDirectory, { recursive: true, mode: 0o700 })
+  ])
 
+  /** 完整写入文件并登记下载信息后，才返回供客户端使用的链接。 */
   async function publish(
     { fileName, bytes }: ArtifactInput,
-    signal: AbortSignal,
+    signal: AbortSignal
   ): Promise<PublishedArtifact> {
-    signal.throwIfAborted();
-    if (bytes.length === 0) throw new Error("无法发布空的识谱产物。");
+    signal.throwIfAborted()
+    if (bytes.length === 0) throw new Error('无法发布空的识谱产物。')
 
-    const id = randomBytes(artifactIdBytes).toString("hex");
-    const name = safeFileName(fileName);
-    const temporaryPath = join(temporaryDirectory, `${id}.lxm`);
-    const finalPath = join(filesDirectory, `${id}.lxm`);
-    let ownedPath: string | undefined;
+    // 随机 ID 用于查找和存储。用户看到的曲名只保存在记录中，用来显示附件名。
+    const id = randomBytes(artifactIdBytes).toString('hex')
+    const name = safeFileName(fileName)
+    const temporaryPath = join(temporaryDirectory, `${id}.lxm`)
+    const finalPath = join(filesDirectory, `${id}.lxm`)
+    // 跟踪本次写入的文件目前位于哪个目录，失败时据此选择要撤销的路径。
+    let ownedPath: string | undefined
 
     try {
       // 独占创建后才记录待清理路径，避免创建失败时误删本次请求未创建的文件。
-      const file = await openFile(temporaryPath, "wx", 0o600);
-      ownedPath = temporaryPath;
+      const file = await openFile(temporaryPath, 'wx', 0o600)
+      ownedPath = temporaryPath
       try {
-        await file.writeFile(bytes, { signal });
+        await file.writeFile(bytes, { signal })
       } finally {
-        await file.close();
+        await file.close()
       }
 
       // 发布文件后才登记元数据。两者之间若取消或登记失败，撤销刚刚写出的文件。
-      signal.throwIfAborted();
-      await rename(temporaryPath, finalPath);
-      ownedPath = finalPath;
-      signal.throwIfAborted();
-      const createdAt = Date.now();
-      const expiresAt = createdAt + artifactTtlMs;
+      signal.throwIfAborted()
+      await rename(temporaryPath, finalPath)
+      ownedPath = finalPath
+      signal.throwIfAborted()
+      // 30 分钟的有效期从正式文件就绪、准备写入数据库时起算，下载时不会续期。
+      const createdAt = Date.now()
+      const expiresAt = createdAt + artifactTtlMs
       db.insert(imgToLxmArtifacts)
         .values({
           id,
           fileName: name,
           sizeBytes: bytes.length,
           createdAt,
-          expiresAt,
+          expiresAt
         })
-        .run();
+        .run()
       return {
         fileName: name,
         downloadUrl: `${downloadPath}/${id}.lxm`,
-        expiresAt: new Date(expiresAt).toISOString(),
-      };
+        expiresAt: new Date(expiresAt).toISOString()
+      }
     } catch (error) {
       if (ownedPath) {
         try {
-          await rm(ownedPath, { force: true });
+          await rm(ownedPath, { force: true })
         } catch {
           // 保留原始失败以便上游按错误类型响应，日志仅记录固定事件，不暴露下载 ID。
-          logger.write("error", "score_recognition.artifact_rollback_failed");
+          logger.write('error', 'score_recognition.artifact_rollback_failed')
         }
       }
       // Node 的文件写入取消会抛自己的 AbortError，这里恢复请求方设置的取消原因。
-      signal.throwIfAborted();
-      throw error;
+      signal.throwIfAborted()
+      throw error
     }
   }
 
+  /** 只有仍在有效期内、已登记且能打开的产物才会交给 HTTP 下载。 */
   async function open(id: string): Promise<DownloadableArtifact> {
-    // 路由负责剥离固定扩展名；裸 ID 校验通过后才查库和拼路径。
-    if (!isArtifactId(id)) throw notFound();
+    // 路由已去掉扩展名。编号格式正确后才用它查询数据库和定位文件。
+    if (!isArtifactId(id)) throw notFound()
     const row = db
       .select()
       .from(imgToLxmArtifacts)
       .where(eq(imgToLxmArtifacts.id, id))
-      .get();
-    if (!row) throw notFound();
-    if (row.expiresAt <= Date.now()) throw expired();
+      .get()
+    if (!row) throw notFound()
+    if (row.expiresAt <= Date.now()) throw expired()
 
     // 先打开文件再返回流，使缺文件能在响应头发出前返回 404。流接管句柄并自动关闭。
-    let file;
+    let file
     try {
-      file = await openFile(join(filesDirectory, `${id}.lxm`), "r");
+      file = await openFile(join(filesDirectory, `${id}.lxm`), 'r')
     } catch (error) {
-      if (isMissingFile(error)) throw notFound();
-      throw error;
+      if (isMissingFile(error)) throw notFound()
+      throw error
     }
+    // 打开文件期间也可能到期，此时关闭句柄并返回 410。交出流后到期不会由这里中断传输。
     if (row.expiresAt <= Date.now()) {
-      await file.close();
-      throw expired();
+      await file.close()
+      throw expired()
     }
     return {
       fileName: row.fileName,
       size: row.sizeBytes,
-      stream: file.createReadStream(),
-    };
+      stream: file.createReadStream()
+    }
   }
 
+  /** 按数据库的到期记录清理成品。意外退出留下的临时文件或未登记文件需要单独处理。 */
   async function sweepExpired(): Promise<void> {
-    const expiresBy = Date.now();
-    let after: { id: string; expiresAt: number } | undefined;
+    // 固定本轮开始时的截止时间，清理期间才到期的记录留给下一轮。
+    const expiresBy = Date.now()
+    let after: { id: string; expiresAt: number } | undefined
     do {
       // 按到期时间和主键分批推进。某个文件删除失败时留给下一轮，仍清理本轮其余记录。
       const rows = db
         .select({
           id: imgToLxmArtifacts.id,
-          expiresAt: imgToLxmArtifacts.expiresAt,
+          expiresAt: imgToLxmArtifacts.expiresAt
         })
         .from(imgToLxmArtifacts)
         .where(
@@ -180,45 +194,44 @@ export async function createArtifactStore(
                 gt(imgToLxmArtifacts.expiresAt, after.expiresAt),
                 and(
                   eq(imgToLxmArtifacts.expiresAt, after.expiresAt),
-                  gt(imgToLxmArtifacts.id, after.id),
-                ),
-              ),
-          ),
+                  gt(imgToLxmArtifacts.id, after.id)
+                )
+              )
+          )
         )
         .orderBy(imgToLxmArtifacts.expiresAt, imgToLxmArtifacts.id)
         .limit(cleanupBatchSize)
-        .all();
+        .all()
 
       for (const { id } of rows) {
         // 仅从已验证的 ID 构造路径。异常元数据没有对应的合法产物路径，可直接回收记录。
         if (isArtifactId(id)) {
           try {
-            await unlink(join(filesDirectory, `${id}.lxm`));
+            await unlink(join(filesDirectory, `${id}.lxm`))
           } catch (error) {
             if (!isMissingFile(error)) {
-              logger.write(
-                "error",
-                "score_recognition.artifact_cleanup_failed",
-              );
-              continue;
+              logger.write('error', 'score_recognition.artifact_cleanup_failed')
+              continue
             }
           }
         }
         // 先删文件再删记录。若删库失败，下次看到文件不存在即可继续删库。
-        db.delete(imgToLxmArtifacts).where(eq(imgToLxmArtifacts.id, id)).run();
+        db.delete(imgToLxmArtifacts).where(eq(imgToLxmArtifacts.id, id)).run()
       }
-      after = rows[cleanupBatchSize - 1];
-    } while (after);
+      // 满批时从最后一条记录之后继续，即使这条记录因删除失败而保留。未满批则结束本轮。
+      after = rows[cleanupBatchSize - 1]
+    } while (after)
   }
 
-  let activeCleanup: Promise<void> | undefined;
+  // 保留正在执行的清理任务，重叠的调用可以等待同一次清理完成。
+  let activeCleanup: Promise<void> | undefined
   function cleanupExpired(): Promise<void> {
     // 定时器触发与停机可能重叠，复用同一次回收，调用方可等待它完成后关闭数据库。
     activeCleanup ??= sweepExpired().finally(() => {
-      activeCleanup = undefined;
-    });
-    return activeCleanup;
+      activeCleanup = undefined
+    })
+    return activeCleanup
   }
 
-  return { publish, open, cleanupExpired };
+  return { publish, open, cleanupExpired }
 }

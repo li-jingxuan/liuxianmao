@@ -5,14 +5,13 @@ const validNumberedTokens = (v: unknown): v is string[] =>
   v.length <= 8 &&
   v.every(
     (t: unknown) =>
-      typeof t === "string" &&
-      /^(?:0|-|[#b]?[1-7](?:'{1,3}|\.{1,2})?)$/.test(t),
+      typeof t === 'string' && /^(?:0|-|[#b]?[1-7](?:'{1,3}|\.{1,2})?)$/.test(t)
   ) &&
-  (v.length === 1 || v.every((t: string) => t !== "0" && t !== "-"));
-import { validateTuning } from "./tuning";
-import { z } from "zod";
-import { normalizeMusicText } from "../music-text/music-text";
-import { validateChordDiagram } from "../chords/chord-diagram";
+  (v.length === 1 || v.every((t: string) => t !== '0' && t !== '-'))
+import { validateTuning } from './tuning'
+import { z } from 'zod'
+import { normalizeMusicText } from '../music-text/music-text'
+import { validateChordDiagram } from '../chords/chord-diagram'
 
 import {
   LXM_KEY_SIGNATURES,
@@ -27,44 +26,44 @@ import {
   LXM_ARPEGGIO_DIRECTIONS,
   LXM_TRACK_START_BARLINE_TYPES,
   MAX_FRET,
-  SCORE_DOCUMENT_SCHEMA,
-} from "../constants";
+  SCORE_DOCUMENT_SCHEMA
+} from '../constants'
 
-const MIN_POSITIVE_INTEGER = 1;
-const MIN_NON_NEGATIVE_INTEGER = 0;
-const MIDI_MIN_VALUE = 0;
-const MIDI_MAX_VALUE = 127;
-const MIN_TIME_SIGNATURE_DENOMINATOR = 1;
-const MAX_TIME_SIGNATURE_DENOMINATOR = 64;
-const MIN_GUITAR_STRING_INDEX = 1;
-const MAX_CAPO = 12;
+const MIN_POSITIVE_INTEGER = 1
+const MIN_NON_NEGATIVE_INTEGER = 0
+const MIDI_MIN_VALUE = 0
+const MIDI_MAX_VALUE = 127
+const MIN_TIME_SIGNATURE_DENOMINATOR = 1
+const MAX_TIME_SIGNATURE_DENOMINATOR = 64
+const MIN_GUITAR_STRING_INDEX = 1
+const MAX_CAPO = 12
 
 /** 可扩展元信息只要求是普通对象，不限制业务侧字段。 */
-export const LXMRecordSchema = z.record(z.unknown());
+export const LXMRecordSchema = z.record(z.unknown())
 
 /** 单根弦的音高定义校验。 */
 export const LXMTuningStringSchema = z
   .object({
     index: z.number().int().min(MIN_GUITAR_STRING_INDEX),
     pitch: z.string(),
-    midi: z.number().int().min(MIDI_MIN_VALUE).max(MIDI_MAX_VALUE),
+    midi: z.number().int().min(MIDI_MIN_VALUE).max(MIDI_MAX_VALUE)
   })
-  .strict();
+  .strict()
 
 /** 弦乐器调弦信息校验。 */
 export const LXMTuningSchema = z
   .object({
-    strings: z.array(LXMTuningStringSchema).length(GUITAR_STRING_COUNT),
+    strings: z.array(LXMTuningStringSchema).length(GUITAR_STRING_COUNT)
   })
   .strict()
   .superRefine((tuning, context) => {
     if (!validateTuning(tuning))
       context.addIssue({
         code: z.ZodIssueCode.custom,
-        path: ["strings"],
-        message: "必须是按 1–6 排列且 pitch/MIDI 一致的六弦调弦",
-      });
-  });
+        path: ['strings'],
+        message: '必须是按 1–6 排列且 pitch/MIDI 一致的六弦调弦'
+      })
+  })
 
 /** 小节拍号校验，例如 4/4。 */
 export const LXMTimeSignatureSchema = z
@@ -74,9 +73,9 @@ export const LXMTimeSignatureSchema = z
       .number()
       .int()
       .min(MIN_TIME_SIGNATURE_DENOMINATOR)
-      .max(MAX_TIME_SIGNATURE_DENOMINATOR),
+      .max(MAX_TIME_SIGNATURE_DENOMINATOR)
   })
-  .strict();
+  .strict()
 
 /** 文本字段必须已规范化；加载时不静默改变用户数据。 */
 const musicTextSchema = (limit: number) =>
@@ -84,15 +83,15 @@ const musicTextSchema = (limit: number) =>
     .string()
     .refine(
       (text) => normalizeMusicText(text, limit) === text,
-      `文本须为规范化的单行非空文字，最多 ${limit} 个字符`,
-    );
+      `文本须为规范化的单行非空文字，最多 ${limit} 个字符`
+    )
 const fingerSchema = z.union([
   z.literal(1),
   z.literal(2),
   z.literal(3),
   z.literal(4),
-  z.literal("T"),
-]);
+  z.literal('T')
+])
 export const LXMChordDiagramSchema = z
   .object({
     startFret: z.number().int().min(1).max(20),
@@ -107,12 +106,12 @@ export const LXMChordDiagramSchema = z
               z.literal(3),
               z.literal(4),
               z.literal(5),
-              z.literal(6),
+              z.literal(6)
             ]),
-            fret: z.union([z.literal("x"), z.number().int().min(0).max(24)]),
-            finger: fingerSchema.nullable(),
+            fret: z.union([z.literal('x'), z.number().int().min(0).max(24)]),
+            finger: fingerSchema.nullable()
           })
-          .strict(),
+          .strict()
       )
       .length(6),
     barres: z
@@ -122,19 +121,19 @@ export const LXMChordDiagramSchema = z
             fret: z.number().int().min(1).max(24),
             minString: z.number().int().min(1).max(6),
             maxString: z.number().int().min(1).max(6),
-            finger: fingerSchema.nullable(),
+            finger: fingerSchema.nullable()
           })
-          .strict(),
+          .strict()
       )
-      .max(4),
+      .max(4)
   })
   .strict()
   .superRefine((diagram, context) => {
-    const message = validateChordDiagram(diagram);
-    if (message) context.addIssue({ code: z.ZodIssueCode.custom, message });
-  });
+    const message = validateChordDiagram(diagram)
+    if (message) context.addIssue({ code: z.ZodIssueCode.custom, message })
+  })
 // 旧歌词没有独立简谱事件锚点；不接受旧绑定，也不在运行时猜测迁移。
-export const LXMLyricSchema = z.never();
+export const LXMLyricSchema = z.never()
 /** 和弦保存局部名称/图快照，不依赖未定义的外部字典。 */
 export const LXMChordSymbolSchema = z
   .object({
@@ -144,23 +143,23 @@ export const LXMChordSymbolSchema = z
     chord: z
       .object({
         name: musicTextSchema(32),
-        diagram: LXMChordDiagramSchema.nullable(),
+        diagram: LXMChordDiagramSchema.nullable()
       })
-      .strict(),
+      .strict()
   })
   .strict()
   .refine(
-    (s) => s.display === "name" || s.chord.diagram !== null,
-    "名称加图模式需要指法图",
-  );
+    (s) => s.display === 'name' || s.chord.diagram !== null,
+    '名称加图模式需要指法图'
+  )
 
 /** 节拍时值描述校验，dots 表示附点数量。 */
 export const LXMRhythmSchema = z
   .object({
     base: z.enum(LXM_RHYTHM_BASES),
-    dots: z.number().int().min(MIN_NON_NEGATIVE_INTEGER),
+    dots: z.number().int().min(MIN_NON_NEGATIVE_INTEGER)
   })
-  .strict();
+  .strict()
 
 /** 六线谱音符校验，string 为弦号，fret 为品位。 */
 export const LXMNoteSchema = z
@@ -168,11 +167,11 @@ export const LXMNoteSchema = z
     id: z.string(),
     string: z.number().int().min(MIN_GUITAR_STRING_INDEX),
     fret: z.union([
-      z.literal("x"),
-      z.number().int().min(MIN_NON_NEGATIVE_INTEGER).max(MAX_FRET),
-    ]),
+      z.literal('x'),
+      z.number().int().min(MIN_NON_NEGATIVE_INTEGER).max(MAX_FRET)
+    ])
   })
-  .strict();
+  .strict()
 
 /**
  * 技巧 schema 与 TypeScript 判别联合保持同构。
@@ -180,87 +179,87 @@ export const LXMNoteSchema = z
  * 每个成员都使用 strict，确保例如 strum 不会意外携带 fromNoteId，或单音技巧
  * 混入 beatId。引用是否存在、两端是否同弦等跨实体规则交给语义校验处理。
  */
-export const LXMTechniqueSchema = z.discriminatedUnion("type", [
+export const LXMTechniqueSchema = z.discriminatedUnion('type', [
   z
     .object({
       id: z.string(),
-      type: z.literal("bend"),
+      type: z.literal('bend'),
       fromNoteId: z.string(),
-      semitones: z.union([z.literal(1), z.literal(2)]),
+      semitones: z.union([z.literal(1), z.literal(2)])
     })
     .strict(),
   ...(
-    ["vibrato", "naturalHarmonic", "artificialHarmonic", "tapping"] as const
+    ['vibrato', 'naturalHarmonic', 'artificialHarmonic', 'tapping'] as const
   ).map((type) =>
     z
       .object({ id: z.string(), type: z.literal(type), fromNoteId: z.string() })
-      .strict(),
+      .strict()
   ),
   z
     .object({
       id: z.string(),
-      type: z.literal("trill"),
+      type: z.literal('trill'),
       fromNoteId: z.string(),
-      auxiliaryFret: z.number().int().min(0).max(MAX_FRET),
+      auxiliaryFret: z.number().int().min(0).max(MAX_FRET)
     })
     .strict(),
-  ...(["hammerOn", "pullOff", "slideUp", "slideDown", "tie"] as const).map(
+  ...(['hammerOn', 'pullOff', 'slideUp', 'slideDown', 'tie'] as const).map(
     (type) =>
       z
         .object({
           id: z.string(),
           type: z.literal(type),
           fromNoteId: z.string(),
-          toNoteId: z.string(),
+          toNoteId: z.string()
         })
-        .strict(),
+        .strict()
   ),
   z
     .object({
       id: z.string(),
-      type: z.literal("strum"),
+      type: z.literal('strum'),
       beatId: z.string(),
       minString: z.number().int().min(1).max(GUITAR_STRING_COUNT),
       maxString: z.number().int().min(1).max(GUITAR_STRING_COUNT),
-      stroke: z.enum(LXM_STROKE_DIRECTIONS),
+      stroke: z.enum(LXM_STROKE_DIRECTIONS)
     })
     .strict(),
   z
     .object({
       id: z.string(),
-      type: z.literal("arpeggio"),
+      type: z.literal('arpeggio'),
       beatId: z.string(),
       minString: z.number().int().min(1).max(GUITAR_STRING_COUNT),
       maxString: z.number().int().min(1).max(GUITAR_STRING_COUNT),
-      direction: z.enum(LXM_ARPEGGIO_DIRECTIONS),
+      direction: z.enum(LXM_ARPEGGIO_DIRECTIONS)
     })
     .strict(),
   z
     .object({
       id: z.string(),
-      type: z.literal("pickStroke"),
+      type: z.literal('pickStroke'),
       beatId: z.string(),
-      stroke: z.enum(LXM_STROKE_DIRECTIONS),
+      stroke: z.enum(LXM_STROKE_DIRECTIONS)
     })
     .strict(),
-  ...(["palmMute", "letRing"] as const).map((type) =>
+  ...(['palmMute', 'letRing'] as const).map((type) =>
     z
       .object({
         id: z.string(),
         type: z.literal(type),
         fromBeatId: z.string(),
-        toBeatId: z.string(),
+        toBeatId: z.string()
       })
-      .strict(),
-  ),
-]);
+      .strict()
+  )
+])
 
 /** 节拍内容校验，tick 表示该节拍在小节中的起始位置。 */
 export const LXMNumberedNotationSchema = z
   .object({
-    tokens: z.array(z.string()).refine(validNumberedTokens, "简谱 token 无效"),
+    tokens: z.array(z.string()).refine(validNumberedTokens, '简谱 token 无效')
   })
-  .strict();
+  .strict()
 
 export const LXMBeatSchema = z
   .object({
@@ -269,31 +268,30 @@ export const LXMBeatSchema = z
     rhythm: LXMRhythmSchema,
     kind: z.enum(LXM_BEAT_KINDS),
     notes: z.array(LXMNoteSchema),
-    numberedNotation: LXMNumberedNotationSchema.optional(),
+    numberedNotation: LXMNumberedNotationSchema.optional()
   })
-  .strict();
+  .strict()
 
 /** 严格比例联合，拒绝未支持比例及附加字段。 */
 const ratioSchema = <A extends number, N extends number>(
   actual: A,
-  normal: N,
-) =>
-  z.object({ actual: z.literal(actual), normal: z.literal(normal) }).strict();
+  normal: N
+) => z.object({ actual: z.literal(actual), normal: z.literal(normal) }).strict()
 export const LXMTupletRatioSchema = z.union([
   ratioSchema(LXM_TUPLET_RATIOS[0].actual, LXM_TUPLET_RATIOS[0].normal),
   ratioSchema(LXM_TUPLET_RATIOS[1].actual, LXM_TUPLET_RATIOS[1].normal),
   ratioSchema(LXM_TUPLET_RATIOS[2].actual, LXM_TUPLET_RATIOS[2].normal),
   ratioSchema(LXM_TUPLET_RATIOS[3].actual, LXM_TUPLET_RATIOS[3].normal),
   ratioSchema(LXM_TUPLET_RATIOS[4].actual, LXM_TUPLET_RATIOS[4].normal),
-  ratioSchema(LXM_TUPLET_RATIOS[5].actual, LXM_TUPLET_RATIOS[5].normal),
-]);
+  ratioSchema(LXM_TUPLET_RATIOS[5].actual, LXM_TUPLET_RATIOS[5].normal)
+])
 export const LXMTupletSchema = z
   .object({
     id: z.string(),
     beatIds: z.array(z.string()),
-    ratio: LXMTupletRatioSchema,
+    ratio: LXMTupletRatioSchema
   })
-  .strict();
+  .strict()
 
 /** 一个小节内包含节拍、和弦标记和小节线信息。 */
 export const LXMMeasureSchema = z
@@ -305,9 +303,9 @@ export const LXMMeasureSchema = z
     lyrics: z.array(LXMLyricSchema),
     beats: z.array(LXMBeatSchema),
     tuplets: z.array(LXMTupletSchema),
-    sectionLabel: musicTextSchema(32).optional(),
+    sectionLabel: musicTextSchema(32).optional()
   })
-  .strict();
+  .strict()
 
 /** 单个演奏轨道校验，MVP 中对应一把吉他。 */
 export const LXMTrackSchema = z
@@ -319,9 +317,9 @@ export const LXMTrackSchema = z
     capo: z.number().int().min(0).max(MAX_CAPO),
     startBarline: z.enum(LXM_TRACK_START_BARLINE_TYPES),
     measures: z.array(LXMMeasureSchema),
-    techniques: z.array(LXMTechniqueSchema),
+    techniques: z.array(LXMTechniqueSchema)
   })
-  .strict();
+  .strict()
 
 /** 乐谱主体信息校验。 */
 export const LXMScoreSchema = z
@@ -330,20 +328,20 @@ export const LXMScoreSchema = z
     title: z
       .string()
       .refine(
-        (t) => t === "" || normalizeMusicText(t, 128) === t,
-        "歌曲名称须为单行文字，最多 128 个字符",
+        (t) => t === '' || normalizeMusicText(t, 128) === t,
+        '歌曲名称须为单行文字，最多 128 个字符'
       ),
     arranger: z
       .string()
       .refine(
-        (t) => t === "" || normalizeMusicText(t, 64) === t,
-        "编谱作者须为单行文字，最多 64 个字符",
+        (t) => t === '' || normalizeMusicText(t, 64) === t,
+        '编谱作者须为单行文字，最多 64 个字符'
       ),
     keySignature: z.enum(LXM_KEY_SIGNATURES).nullable(),
     meta: LXMRecordSchema,
-    tracks: z.array(LXMTrackSchema),
+    tracks: z.array(LXMTrackSchema)
   })
-  .strict();
+  .strict()
 
 /** 乐谱文档根节点校验。 */
 export const LXMDocumentSchema = z
@@ -351,6 +349,6 @@ export const LXMDocumentSchema = z
     schema: z.literal(SCORE_DOCUMENT_SCHEMA),
     schemaVersion: z.literal(7),
     documentRevision: z.number().int().min(MIN_POSITIVE_INTEGER),
-    score: LXMScoreSchema,
+    score: LXMScoreSchema
   })
-  .strict();
+  .strict()

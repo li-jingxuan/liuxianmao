@@ -79,14 +79,14 @@ TabCellSelection
 
 ```ts
 export interface ILXMBeatReference {
-  measureId: string;
-  beatId: string;
+  measureId: string
+  beatId: string
 }
 
 export interface ILXMBeatRange {
-  trackId: string;
-  anchor: ILXMBeatReference;
-  focus: ILXMBeatReference;
+  trackId: string
+  anchor: ILXMBeatReference
+  focus: ILXMBeatReference
 }
 ```
 
@@ -131,14 +131,14 @@ export const resolveBeatRange = (
 
 ```ts
 export interface ILXMSetBeatKindRangeCommand {
-  type: LXMScoreCommandEnum.SetBeatKindRange;
-  range: ILXMBeatRange;
-  kind: ILXMBeat["kind"];
+  type: LXMScoreCommandEnum.SetBeatKindRange
+  range: ILXMBeatRange
+  kind: ILXMBeat['kind']
 }
 
 export enum LXMScoreCommandEnum {
   // existing commands
-  SetBeatKindRange = "beat.setKindRange",
+  SetBeatKindRange = 'beat.setKindRange'
 }
 ```
 
@@ -147,8 +147,8 @@ export enum LXMScoreCommandEnum {
 ```ts
 type ILXMScoreCommandErrorCode =
   | ExistingErrorCode
-  | "INVALID_BEAT_RANGE"
-  | "BEAT_RANGE_TOO_LARGE";
+  | 'INVALID_BEAT_RANGE'
+  | 'BEAT_RANGE_TOO_LARGE'
 ```
 
 保留既有 `beat.setKind`，避免无关调用方迁移；单 Beat 工具未来可以统一改发范围命令，但不是本 Fix
@@ -205,18 +205,18 @@ type ILXMScoreCommandErrorCode =
 
 ```ts
 const toSelectedBeatRange = (
-  selection: ILXMTabCellSelection,
+  selection: ILXMTabCellSelection
 ): ILXMBeatRange => ({
   trackId: selection.anchor.trackId,
   anchor: {
     measureId: selection.anchor.measureId,
-    beatId: selection.anchor.beatId,
+    beatId: selection.anchor.beatId
   },
   focus: {
     measureId: selection.focus.measureId,
-    beatId: selection.focus.beatId,
-  },
-});
+    beatId: selection.focus.beatId
+  }
+})
 ```
 
 ### 6.2 键盘解析
@@ -224,9 +224,9 @@ const toSelectedBeatRange = (
 在 `editor-interaction.ts` 增加可独立测试的纯函数：
 
 ```ts
-type BeatKindShortcutAction = "setRest" | "unsetRest";
+type BeatKindShortcutAction = 'setRest' | 'unsetRest'
 
-resolveBeatKindShortcut({ key, metaKey, ctrlKey, altKey, shiftKey });
+resolveBeatKindShortcut({ key, metaKey, ctrlKey, altKey, shiftKey })
 // R       => setRest
 // Shift+R => unsetRest
 // modifiers / other keys => null

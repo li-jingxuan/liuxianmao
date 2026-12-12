@@ -101,23 +101,23 @@
   text-align: left;
 }
 
-.option:hover:not([data-disabled="true"]),
-.option[data-selected="true"] {
+.option:hover:not([data-disabled='true']),
+.option[data-selected='true'] {
   border-color: #285be0;
   background: #f0f7ff;
 }
 
-.option[data-correct="true"] {
+.option[data-correct='true'] {
   border-color: #19734f;
   background: #eaf7f0;
 }
 
-.option[data-wrong="true"] {
+.option[data-wrong='true'] {
   border-color: #bc3547;
   background: #fff0f2;
 }
 
-.option[data-disabled="true"] {
+.option[data-disabled='true'] {
   cursor: default;
 }
 
@@ -146,11 +146,11 @@
   border-radius: 50%;
 }
 
-.option[data-selected="true"] .radioDot {
+.option[data-selected='true'] .radioDot {
   border: 6px solid #285be0;
 }
 
-.option[data-correct="true"] svg {
+.option[data-correct='true'] svg {
   margin-left: auto;
   color: #19734f;
 }
@@ -166,7 +166,7 @@
   color: #bc3547;
 }
 
-.feedback[data-correct="true"] {
+.feedback[data-correct='true'] {
   background: #eaf7f0;
   color: #19734f;
 }

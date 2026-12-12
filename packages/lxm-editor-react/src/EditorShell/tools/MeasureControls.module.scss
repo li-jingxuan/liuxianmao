@@ -1,35 +1,107 @@
-.boundarySection, .symbolSection {
-  h4 { margin: 0 0 8px; font-size: 12px; color: var(--muted, #63748a); }
+.boundarySection,
+.symbolSection {
+  h4 {
+    margin: 0 0 8px;
+    font-size: 12px;
+    color: var(--muted, #63748a);
+  }
 }
-.boundaries { display: grid; grid-template-columns: repeat(7, 40px); gap: 4px; }
-.boundaryItem, .markItem {
+.boundaries {
+  display: grid;
+  grid-template-columns: repeat(7, 40px);
+  gap: 4px;
+}
+.boundaryItem,
+.markItem {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   justify-items: center;
   gap: 3px;
 }
 .boundaryItem {
-  > button { width: 40px; height: 30px; padding: 0; border-radius: 5px; }
-  &:focus-visible { outline: 2px solid var(--accent, #1677ff); outline-offset: 2px; border-radius: 5px; }
+  > button {
+    width: 40px;
+    height: 30px;
+    padding: 0;
+    border-radius: 5px;
+  }
+  &:focus-visible {
+    outline: 2px solid var(--accent, #1677ff);
+    outline-offset: 2px;
+    border-radius: 5px;
+  }
 }
-.boundaryLabel, .markLabel { color: var(--muted, #63748a); font-size: 10px; white-space: nowrap; }
-.markLabel { font-weight: 400; }
-.actionSection, .symbolSection { border-top: 1px solid var(--border, #d8e0eb); padding-top: 12px; }
-.actions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: center; padding: 3px; background: var(--panel-muted, #f4f6fa); border: 1px solid var(--border, #e9edf3); border-radius: 6px; box-sizing: border-box;
-  > span { display: flex; min-width: 0; justify-content: center; border-right: 1px solid var(--border, #e9edf3); &:last-child { border-right: 0; } }
-  button { height: 29px; width: 100%; padding: 0 3px; gap: 5px; font-size: 12px; }
-  svg { width: 15px; height: 15px; flex-shrink: 0; }
+.boundaryLabel,
+.markLabel {
+  color: var(--muted, #63748a);
+  font-size: 10px;
+  white-space: nowrap;
 }
-.insert { color: var(--accent, #1677ff); }
-.remove { color: var(--foreground, #26364a); svg { color: #ff4d4f; } &:not(:disabled):hover { color: #ff4d4f !important; background: #fff1f0 !important; } }
-.measureMenu { display: grid; gap: 12px; }
+.markLabel {
+  font-weight: 400;
+}
+.actionSection,
+.symbolSection {
+  border-top: 1px solid var(--border, #d8e0eb);
+  padding-top: 12px;
+}
+.actions {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: center;
+  padding: 3px;
+  background: var(--panel-muted, #f4f6fa);
+  border: 1px solid var(--border, #e9edf3);
+  border-radius: 6px;
+  box-sizing: border-box;
+  > span {
+    display: flex;
+    min-width: 0;
+    justify-content: center;
+    border-right: 1px solid var(--border, #e9edf3);
+    &:last-child {
+      border-right: 0;
+    }
+  }
+  button {
+    height: 29px;
+    width: 100%;
+    padding: 0 3px;
+    gap: 5px;
+    font-size: 12px;
+  }
+  svg {
+    width: 15px;
+    height: 15px;
+    flex-shrink: 0;
+  }
+}
+.insert {
+  color: var(--accent, #1677ff);
+}
+.remove {
+  color: var(--foreground, #26364a);
+  svg {
+    color: #ff4d4f;
+  }
+  &:not(:disabled):hover {
+    color: #ff4d4f !important;
+    background: #fff1f0 !important;
+  }
+}
+.measureMenu {
+  display: grid;
+  gap: 12px;
+}
 .symbols {
   // 工具栏和右键入口默认六列，所有入口的中文名称均与对应符号纵向对齐。
   display: grid;
   grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: 7px 2px;
 
-  .markItem > span:first-child { width: 100%; }
+  .markItem > span:first-child {
+    width: 100%;
+  }
 
   button {
     width: 100% !important;
@@ -37,47 +109,100 @@
     height: 30px !important;
     padding: 0 !important;
 
-    &[aria-pressed="true"] { background: var(--accent-soft, #edf4ff); }
-    &[aria-disabled="true"] {
+    &[aria-pressed='true'] {
+      background: var(--accent-soft, #edf4ff);
+    }
+    &[aria-disabled='true'] {
       color: var(--muted, #63748a);
       border-color: var(--border, #d8e0eb);
       background: var(--panel-muted, #f4f6fa);
       cursor: not-allowed;
     }
-    &:focus-visible { outline: 2px solid var(--accent, #1677ff); outline-offset: 2px; }
-    svg { width: 23px; height: 20px; }
+    &:focus-visible {
+      outline: 2px solid var(--accent, #1677ff);
+      outline-offset: 2px;
+    }
+    svg {
+      width: 23px;
+      height: 20px;
+    }
   }
 }
 // 侧栏的 12 个记号按既有顺序排成三行四列。标题、常显标签和按钮状态沿用气泡的共享组件，
 // 仅在侧栏的小节控件内调整记号列数，避免影响同区的小节线或其他入口。
-.sidebarControls .symbols { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.sidebarControls .symbols {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
 .sidebarControls .symbols,
-:global([role="dialog"]:not([data-score-context-panel])) .measureMenu .symbols { gap: 8px 6px; }
+:global([role='dialog']:not([data-score-context-panel])) .measureMenu .symbols {
+  gap: 8px 6px;
+}
 
 // 工具栏弹层给两组谱面符号增加横向点击面积，并保留七个小节线同排、跳转记号每排六个的布局。
-:global([role="dialog"]:not([data-score-context-panel])) .measureMenu {
+:global([role='dialog']:not([data-score-context-panel])) .measureMenu {
   .boundaries {
     gap: 8px 6px;
     max-width: 386px; // 七个 50px 按钮与六个 6px 列间距。
     grid-template-columns: repeat(7, minmax(0, 1fr));
   }
-  .boundaryItem > button { width: 100%; }
+  .boundaryItem > button {
+    width: 100%;
+  }
 }
-.musicSymbol { font-family: Bravura, serif; font-size: 20px; line-height: 1; }
+.musicSymbol {
+  font-family: Bravura, serif;
+  font-size: 20px;
+  line-height: 1;
+}
 // Segno 和 Coda 的墨迹偏上，向下校准以留出按钮上边距。
-.jumpGlyph { transform: translateY(6px); }
+.jumpGlyph {
+  transform: translateY(6px);
+}
 .jumpText {
-  font: italic 600 15px/1.05 Georgia, serif;
+  font:
+    italic 600 15px/1.05 Georgia,
+    serif;
   text-align: center;
   white-space: nowrap;
   // 双行跳转缩写的续行使用常规字重，与首行的粗斜体区分。
-  span { display: block; font-size: 10px; font-weight: 400; }
+  span {
+    display: block;
+    font-size: 10px;
+    font-weight: 400;
+  }
 }
-.header { display: flex; align-items: center; gap: 8px; margin-bottom: 14px; color: var(--foreground, #26364a);
-  h3 { margin: 0 !important; flex: 1; font-size: 16px; }
-  > span { color: var(--muted, #63748a); font-size: 12px; }
-  > button { width: 24px; height: 24px; padding: 0; }
+.header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 14px;
+  color: var(--foreground, #26364a);
+  h3 {
+    margin: 0 !important;
+    flex: 1;
+    font-size: 16px;
+  }
+  > span {
+    color: var(--muted, #63748a);
+    font-size: 12px;
+  }
+  > button {
+    width: 24px;
+    height: 24px;
+    padding: 0;
+  }
 }
-.sidebarControls { display: grid; gap: 12px; }
-.durationControl { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: center; }
-.copyPosition { display: grid; gap: 6px; }
+.sidebarControls {
+  display: grid;
+  gap: 12px;
+}
+.durationControl {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: center;
+}
+.copyPosition {
+  display: grid;
+  gap: 6px;
+}

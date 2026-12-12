@@ -1,8 +1,8 @@
-import type { Middleware } from "koa";
-import type { LogWriter } from "./logger-types.ts";
-import type { RouteDependencies } from "./router/types.ts";
+import type { Middleware } from 'koa'
+import type { LogWriter } from './logger-types.ts'
+import type { RouteDependencies } from './router/types.ts'
 
 export interface AppOptions extends RouteDependencies {
-  logger?: LogWriter;
-  devRequestLogger?: Middleware;
+  logger?: LogWriter
+  devRequestLogger?: Middleware
 }

@@ -2,10 +2,10 @@
 export const shouldIgnoreMusicTextKey = (
   event: { isComposing: boolean; keyCode: number; timeStamp: number },
   composing: boolean,
-  compositionEndedAt: number,
+  compositionEndedAt: number
 ): boolean =>
   composing ||
   event.isComposing ||
   event.keyCode === 229 ||
   (event.timeStamp >= compositionEndedAt &&
-    event.timeStamp - compositionEndedAt < 50);
+    event.timeStamp - compositionEndedAt < 50)

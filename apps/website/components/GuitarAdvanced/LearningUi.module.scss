@@ -97,14 +97,16 @@
   cursor: pointer;
   min-width: 0;
 }
-.option[data-selected="true"] {
+.option[data-selected='true'] {
   border-color: #285be0;
   background: #f0f7ff;
 }
-.option :global(.ant-radio), .option :global(.ant-checkbox) {
+.option :global(.ant-radio),
+.option :global(.ant-checkbox) {
   margin-top: 3px;
 }
-.option :global(.ant-radio-label), .option :global(.ant-checkbox-label) {
+.option :global(.ant-radio-label),
+.option :global(.ant-checkbox-label) {
   flex: 1;
   min-width: 0;
 }
@@ -164,7 +166,7 @@
   height: auto;
   display: block;
 }
-.diagram [role="checkbox"]:focus {
+.diagram [role='checkbox']:focus {
   outline: none;
   stroke: #285be0;
   stroke-width: 3;

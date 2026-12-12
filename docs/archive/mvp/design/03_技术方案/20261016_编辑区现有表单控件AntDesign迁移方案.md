@@ -10,15 +10,15 @@
 
 ## 组件与状态契约
 
-| 原控件 | 目标组件 | 适配要求 |
-| --- | --- | --- |
-| 文本/多行输入 | Input / Input.TextArea | 受控草稿保持在原 owner；回调取实际 DOM input/textarea，保留焦点恢复、Enter、IME 和草稿登记 |
-| 单选下拉 | Select + options | onChange 直接取值；保留禁用候选、只读拍号、空值和原类型；不通过伪事件兼容；覆盖时长候选去除相同 value |
-| 数字输入 | InputNumber | 清空映射为非法草稿 NaN，显示为空并交原整数校验；changeOnBlur=false，避免失焦自动钳制成合法数据；禁止无效技巧提交 |
-| 覆盖确认 | Checkbox | 复用原 checked/确认逻辑，不扩大覆盖权限 |
-| 普通/主要/危险动作 | Button | type、danger 使用组件契约；取消/应用/删除仍调用原入口，和弦主操作由主题提供白字蓝底 |
-| 段落子栏目 | Segmented | 受控切换继续经 request 闸门；方向键/Home/End 与焦点恢复保留；导航不激活音乐文本输入 |
-| 字段标签 | Form.Item | 只做布局，不加 name/initialValues 或第二份 FormStore；显式 htmlFor/id；表单间距与标签色使用全局 Form token |
+| 原控件             | 目标组件               | 适配要求                                                                                                         |
+| ------------------ | ---------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| 文本/多行输入      | Input / Input.TextArea | 受控草稿保持在原 owner；回调取实际 DOM input/textarea，保留焦点恢复、Enter、IME 和草稿登记                       |
+| 单选下拉           | Select + options       | onChange 直接取值；保留禁用候选、只读拍号、空值和原类型；不通过伪事件兼容；覆盖时长候选去除相同 value            |
+| 数字输入           | InputNumber            | 清空映射为非法草稿 NaN，显示为空并交原整数校验；changeOnBlur=false，避免失焦自动钳制成合法数据；禁止无效技巧提交 |
+| 覆盖确认           | Checkbox               | 复用原 checked/确认逻辑，不扩大覆盖权限                                                                          |
+| 普通/主要/危险动作 | Button                 | type、danger 使用组件契约；取消/应用/删除仍调用原入口，和弦主操作由主题提供白字蓝底                              |
+| 段落子栏目         | Segmented              | 受控切换继续经 request 闸门；方向键/Home/End 与焦点恢复保留；导航不激活音乐文本输入                              |
+| 字段标签           | Form.Item              | 只做布局，不加 name/initialValues 或第二份 FormStore；显式 htmlFor/id；表单间距与标签色使用全局 Form token       |
 
 Select 的方向键、Enter、Esc 不上交侧栏退出逻辑。根编辑器识别 combobox/listbox/下拉浮层，避免触发谱面历史快捷键。所有业务命令、撤销事务、简谱独立时间窗和 A→B 缓存沿用现有实现。
 

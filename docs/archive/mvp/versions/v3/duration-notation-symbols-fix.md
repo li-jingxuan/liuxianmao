@@ -85,8 +85,8 @@ rhythm lane        ●        ●────●
 
 ```ts
 interface ILXMRhythm {
-  base: "whole" | "half" | "quarter" | "eighth" | "sixteenth" | "thirtySecond";
-  dots: number;
+  base: 'whole' | 'half' | 'quarter' | 'eighth' | 'sixteenth' | 'thirtySecond'
+  dots: number
 }
 ```
 
@@ -98,33 +98,33 @@ interface ILXMRhythm {
 
 ```ts
 export interface ILXMDurationGlyphLayout {
-  glyph: string;
-  x: number;
-  y: number;
-  fontSize: number;
+  glyph: string
+  x: number
+  y: number
+  fontSize: number
 }
 
 export interface ILXMDurationMarkLayout {
-  beatId: string;
-  measureId: string;
+  beatId: string
+  measureId: string
 
   /** 固定 rhythm lane 中的节奏头。 */
-  head: ILXMDurationGlyphLayout;
+  head: ILXMDurationGlyphLayout
 
   /** whole 为 false；half 及更短时值为 true。 */
-  stemVisible: boolean;
-  stemX: number;
-  stemY1: number;
-  stemY2: number;
+  stemVisible: boolean
+  stemX: number
+  stemY1: number
+  stemY2: number
 
-  beamY: number;
-  beamLevel: number;
+  beamY: number
+  beamLevel: number
 
   /** 仅孤立短时值生成；连续短时值继续使用 beamSegments。 */
-  flag: ILXMDurationGlyphLayout | null;
+  flag: ILXMDurationGlyphLayout | null
 
-  dots: number;
-  dotAnchors: ILXMDurationDotAnchor[];
+  dots: number
+  dotAnchors: ILXMDurationDotAnchor[]
 }
 ```
 
@@ -139,15 +139,15 @@ export interface ILXMDurationMarkLayout {
 在 `layout-constants.ts` 中集中增加建议初值：
 
 ```ts
-export const LXM_DURATION_HEAD_OFFSET_Y = 10;
-export const LXM_DURATION_HEAD_FONT_SIZE = 16;
-export const LXM_DURATION_STEM_ATTACH_OFFSET_X = 4;
-export const LXM_DURATION_STEM_LENGTH = 28;
-export const LXM_DURATION_FLAG_FONT_SIZE = 18;
-export const LXM_DURATION_FLAG_OFFSET_X = 0;
-export const LXM_DURATION_FLAG_OFFSET_Y = 0;
-export const LXM_DURATION_FLAG_DESCENT = 36;
-export const LXM_DURATION_LANE_BOTTOM_PADDING = 12;
+export const LXM_DURATION_HEAD_OFFSET_Y = 10
+export const LXM_DURATION_HEAD_FONT_SIZE = 16
+export const LXM_DURATION_STEM_ATTACH_OFFSET_X = 4
+export const LXM_DURATION_STEM_LENGTH = 28
+export const LXM_DURATION_FLAG_FONT_SIZE = 18
+export const LXM_DURATION_FLAG_OFFSET_X = 0
+export const LXM_DURATION_FLAG_OFFSET_Y = 0
+export const LXM_DURATION_FLAG_DESCENT = 36
+export const LXM_DURATION_LANE_BOTTOM_PADDING = 12
 ```
 
 最终数值允许在浏览器视觉验收阶段小幅调整，但各模块必须只读取这些常量，不复制魔法数字。`FLAG_DESCENT` 不能直接等于 `FLAG_FONT_SIZE`：Bravura flag 的 glyph bounding box 明显大于 CSS 字号，当前值由目标浏览器实测包围框向上取整得到。
@@ -173,13 +173,13 @@ beamY       = stemY2
 
 ```ts
 const DURATION_HEAD_GLYPH = {
-  whole: "\uE0A2",
-  half: "\uE0A3",
-  quarter: "\uE0A4",
-  eighth: "\uE0A4",
-  sixteenth: "\uE0A4",
-  thirtySecond: "\uE0A4",
-} satisfies Record<ILXMRhythmBase, string>;
+  whole: '\uE0A2',
+  half: '\uE0A3',
+  quarter: '\uE0A4',
+  eighth: '\uE0A4',
+  sixteenth: '\uE0A4',
+  thirtySecond: '\uE0A4'
+} satisfies Record<ILXMRhythmBase, string>
 
 const DURATION_HAS_STEM = {
   whole: false,
@@ -187,8 +187,8 @@ const DURATION_HAS_STEM = {
   quarter: true,
   eighth: true,
   sixteenth: true,
-  thirtySecond: true,
-} satisfies Record<ILXMRhythmBase, boolean>;
+  thirtySecond: true
+} satisfies Record<ILXMRhythmBase, boolean>
 ```
 
 `buildDurationMark` 不再读取 `noteLayouts` 来决定纵坐标。`noteLayouts` 可以从该函数参数中移除；是否生成 mark 仍由上层对 `beat.kind === "notes" && beat.notes.length > 0` 的过滤决定。
@@ -210,23 +210,23 @@ flag 映射：
 
 ```ts
 const DURATION_FLAG_GLYPH = {
-  eighth: "\uE241",
-  sixteenth: "\uE243",
-  thirtySecond: "\uE245",
-} as const;
+  eighth: '\uE241',
+  sixteenth: '\uE243',
+  thirtySecond: '\uE245'
+} as const
 ```
 
 判定规则：
 
 ```ts
 const coveredBeatIds = new Set(
-  beamSegments.flatMap((segment) => segment.beatIds),
-);
+  beamSegments.flatMap((segment) => segment.beatIds)
+)
 
 flag =
   mark.beamLevel > 0 && !coveredBeatIds.has(mark.beatId)
     ? glyphFor(mark.rhythm.base)
-    : null;
+    : null
 ```
 
 当前 `layoutBeamSegments` 对一个有邻居的短时值会为所需层级生成 shared 或 partial beam；只有完全孤立的短时值不会出现在任何 segment 中。因此使用 beat 级覆盖集合足够，不需要在本次 fix 中引入 `beatId + level` 覆盖矩阵。

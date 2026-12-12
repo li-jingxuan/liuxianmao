@@ -24,7 +24,7 @@
 - 修改 `packages/lxm-editor/example/index.ts`，新增：
 
   ```ts
-  export * as EXAMPLE_MVP_2 from "./example-mvp2.json";
+  export * as EXAMPLE_MVP_2 from './example-mvp2.json'
   ```
 
 - 新增 `packages/lxm-editor/tests/layout/system-layout.test.ts`，从 `EXAMPLE_MVP_2.default` 加载 fixture。

@@ -9,8 +9,8 @@
 const rests = createRestBeats(
   0,
   getMeasureCapacityTicks(source.timeSignature),
-  factory.createBeatId,
-);
+  factory.createBeatId
+)
 ```
 
 `createRestBeats` 内部复用 `createRestRhythmsForTicks`。后者的职责是把任意一段静音
@@ -57,10 +57,10 @@ const rests = createRestBeats(
 ```ts
 export const createMeasureRestBeats = (
   timeSignature: ILXMTimeSignature,
-  createBeatId: () => string,
+  createBeatId: () => string
 ): ILXMBeat[] | null => {
   // 具体实现见第 4 节
-};
+}
 ```
 
 函数接收完整拍号而不是已经合并后的总 tick。只有保留 `numerator` 和 `denominator`，
@@ -73,8 +73,8 @@ export const createMeasureRestBeats = (
 以下现有接口及语义保持不变：
 
 ```ts
-createRestRhythmsForTicks(ticks);
-createRestBeats(startTick, ticks, createBeatId);
+createRestRhythmsForTicks(ticks)
+createRestBeats(startTick, ticks, createBeatId)
 ```
 
 它们继续使用从长到短的贪心策略，服务于：
@@ -108,10 +108,10 @@ createRestBeats(startTick, ticks, createBeatId);
 `BASE_RHYTHM_TICKS` 作为唯一时值来源：
 
 ```ts
-const unitTicks = (TICKS_PER_QUARTER * 4) / timeSignature.denominator;
+const unitTicks = (TICKS_PER_QUARTER * 4) / timeSignature.denominator
 const unitBase = Object.entries(BASE_RHYTHM_TICKS).find(
-  ([, ticks]) => ticks === unitTicks,
-)?.[0] as ILXMRhythm["base"] | undefined;
+  ([, ticks]) => ticks === unitTicks
+)?.[0] as ILXMRhythm['base'] | undefined
 ```
 
 当前可以直接表达的分母为：
@@ -135,16 +135,16 @@ const unitBase = Object.entries(BASE_RHYTHM_TICKS).find(
 ```ts
 const rhythms = Array.from(
   { length: timeSignature.numerator },
-  () => ({ base: unitBase, dots: 0 }) as const,
-);
+  () => ({ base: unitBase, dots: 0 }) as const
+)
 
 return rhythms.map((rhythm, index) => ({
   id: createBeatId(),
   tick: index * unitTicks,
   rhythm,
-  kind: "rest",
-  notes: [],
-}));
+  kind: 'rest',
+  notes: []
+}))
 ```
 
 实现必须先验证：
@@ -185,17 +185,14 @@ return rhythms.map((rhythm, index) => ({
 const rests = createRestBeats(
   0,
   getMeasureCapacityTicks(source.timeSignature),
-  factory.createBeatId,
-);
+  factory.createBeatId
+)
 ```
 
 替换为：
 
 ```ts
-const rests = createMeasureRestBeats(
-  source.timeSignature,
-  factory.createBeatId,
-);
+const rests = createMeasureRestBeats(source.timeSignature, factory.createBeatId)
 ```
 
 其余流程不变：

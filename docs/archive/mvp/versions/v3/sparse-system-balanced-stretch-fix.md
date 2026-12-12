@@ -13,7 +13,7 @@
 现有关键逻辑等价于：
 
 ```ts
-const targetSystemWidth = Math.max(pendingWidth, options.systemWidth);
+const targetSystemWidth = Math.max(pendingWidth, options.systemWidth)
 ```
 
 因此，只要 System 固有宽度没有超过行宽，无论它是否为末行、包含多少小节，都会被
@@ -73,7 +73,7 @@ horizontalPadding = leftPadding + rightPadding
 在核心 layout 常量模块增加内部常量：
 
 ```ts
-const LXM_SPARSE_SYSTEM_MAX_CONTENT_SCALE = 1.6;
+const LXM_SPARSE_SYSTEM_MAX_CONTENT_SCALE = 1.6
 ```
 
 `1.6` 表示受限 System 的节奏内容区总宽度最多扩张到固有内容宽度总和的 `1.6`
@@ -89,37 +89,37 @@ const LXM_SPARSE_SYSTEM_MAX_CONTENT_SCALE = 1.6;
 
 ```ts
 interface ILXMResolveSystemTargetWidthContext {
-  systemWidth: number;
-  intrinsicSystemWidth: number;
-  measures: ILXMPendingMeasure[];
-  isFinalSystem: boolean;
+  systemWidth: number
+  intrinsicSystemWidth: number
+  measures: ILXMPendingMeasure[]
+  isFinalSystem: boolean
 }
 
 const resolveSystemTargetWidth = ({
   systemWidth,
   intrinsicSystemWidth,
   measures,
-  isFinalSystem,
+  isFinalSystem
 }: ILXMResolveSystemTargetWidthContext): number => {
   if (intrinsicSystemWidth >= systemWidth) {
-    return intrinsicSystemWidth;
+    return intrinsicSystemWidth
   }
 
-  const shouldLimitStretch = isFinalSystem || measures.length === 1;
+  const shouldLimitStretch = isFinalSystem || measures.length === 1
   if (!shouldLimitStretch) {
-    return systemWidth;
+    return systemWidth
   }
 
   const totalContentWidth = measures.reduce(
     (total, measure) => total + measure.intrinsicContentWidth,
-    0,
-  );
-  const fixedWidth = intrinsicSystemWidth - totalContentWidth;
+    0
+  )
+  const fixedWidth = intrinsicSystemWidth - totalContentWidth
   const maxReadableWidth =
-    fixedWidth + totalContentWidth * LXM_SPARSE_SYSTEM_MAX_CONTENT_SCALE;
+    fixedWidth + totalContentWidth * LXM_SPARSE_SYSTEM_MAX_CONTENT_SCALE
 
-  return Math.min(systemWidth, maxReadableWidth);
-};
+  return Math.min(systemWidth, maxReadableWidth)
+}
 ```
 
 这里的 `fixedWidth` 已包含所有小节的左右 padding 和小节之间的 `measureGap`。这些
@@ -131,31 +131,31 @@ const resolveSystemTargetWidth = ({
 目标宽度函数可靠区分正文换行和文档末行，应显式传入提交原因：
 
 ```ts
-type ILXMSystemFlushReason = "wrapped" | "final";
+type ILXMSystemFlushReason = 'wrapped' | 'final'
 
 const flushSystem = (reason: ILXMSystemFlushReason) => {
-  if (pendingMeasures.length === 0) return;
+  if (pendingMeasures.length === 0) return
 
   const targetSystemWidth = resolveSystemTargetWidth({
     systemWidth: options.systemWidth,
     intrinsicSystemWidth: pendingWidth,
     measures: pendingMeasures,
-    isFinalSystem: reason === "final",
-  });
+    isFinalSystem: reason === 'final'
+  })
 
   // 继续执行既有剩余空间分配和最终布局。
-};
+}
 ```
 
 调用点必须分别表达语义：
 
 ```ts
 if (pendingMeasures.length > 0 && nextWidth > options.systemWidth) {
-  flushSystem("wrapped");
+  flushSystem('wrapped')
 }
 
 // measures 遍历结束后
-flushSystem("final");
+flushSystem('final')
 ```
 
 不能使用 `systemIndex === systems.length - 1` 判断末行，因为在布局尚未结束时无法知道
@@ -165,7 +165,7 @@ flushSystem("final");
 分配：
 
 ```ts
-const remainingWidth = targetSystemWidth - pendingWidth;
+const remainingWidth = targetSystemWidth - pendingWidth
 ```
 
 后续既有的 System → Measure、Measure → Beat column 剩余空间分配逻辑保持不变。
@@ -219,11 +219,11 @@ targetSystemWidth = min(733, 844) = 733
 ```ts
 const contentWidth = systems.reduce(
   (maxWidth, system) => Math.max(maxWidth, system.width),
-  0,
-);
+  0
+)
 
 const layoutWidth =
-  systems.length === 0 ? 0 : Math.max(resolvedSystemWidth, contentWidth);
+  systems.length === 0 ? 0 : Math.max(resolvedSystemWidth, contentWidth)
 ```
 
 最终语义为：
@@ -257,8 +257,8 @@ const layoutWidth =
 ```ts
 buildLayout(document, {
   systemWidth: 733,
-  density: "compact",
-});
+  density: 'compact'
+})
 ```
 
 调用方式保持不变，行为调整集中在核心 layout 内部。

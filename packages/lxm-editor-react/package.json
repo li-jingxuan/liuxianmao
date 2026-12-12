@@ -17,8 +17,15 @@
       "default": "./page.css"
     }
   },
-  "files": ["dist", "page.css", "README.md", "Bravura-OFL.txt"],
-  "sideEffects": ["**/*.css"],
+  "files": [
+    "dist",
+    "page.css",
+    "README.md",
+    "Bravura-OFL.txt"
+  ],
+  "sideEffects": [
+    "**/*.css"
+  ],
   "scripts": {
     "dev": "tsc -p tsconfig.build.json && vite build --watch --emptyOutDir false",
     "build": "vite build && tsc -p tsconfig.build.json",

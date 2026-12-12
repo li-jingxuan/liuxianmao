@@ -28,17 +28,23 @@ node edit-score.mjs
 宿主需要 React 19 和 React DOM 19。正式版可从提供该版本的 registry 安装 `@liuxianmao/lxm-editor-react@1.0.0`。使用候选包时，在同一次 `npm install` 中传入 Core 和 React 的两个 tarball。可直接复制随附的 Vite 示例，按说明安装后运行 `npm run dev`。[示例项目与安装命令](examples/react/README.md)
 
 ```tsx
-"use client";
+'use client'
 
-import { useState } from "react";
-import { createEditorSession, LxmEditor } from "@liuxianmao/lxm-editor-react";
-import "@liuxianmao/lxm-editor-react/styles.css";
+import { useState } from 'react'
+import { createEditorSession, LxmEditor } from '@liuxianmao/lxm-editor-react'
+import '@liuxianmao/lxm-editor-react/styles.css'
 
 export function ScoreEditor({ initialScore }: { initialScore?: unknown }) {
   const [session] = useState(() =>
-    createEditorSession(initialScore, { onError: ({ message }) => console.error(message) }),
-  );
-  return <div style={{ height: 640 }}><LxmEditor session={session} /></div>;
+    createEditorSession(initialScore, {
+      onError: ({ message }) => console.error(message)
+    })
+  )
+  return (
+    <div style={{ height: 640 }}>
+      <LxmEditor session={session} />
+    </div>
+  )
 }
 ```
 
