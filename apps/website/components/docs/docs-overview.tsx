@@ -3,6 +3,7 @@ import { BookOpen, ChevronRight, CodeXml } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { docsGroups } from "../../lib/docs/catalog";
+import { docsName } from "../../lib/docs/seo";
 import { marketingAsset } from "../marketing/marketing-assets";
 import site from "../marketing/site.module.scss";
 import styles from "./docs-layout.module.scss";
@@ -19,7 +20,7 @@ export function DocsOverview(): ReactElement {
     >
       <div className={styles.hero}>
         <div>
-          <h1 tabIndex={-1}>文档库</h1>
+          <h1 tabIndex={-1}>{docsName}</h1>
           <p>学习写谱、试听和导出，或在应用中接入六线猫。</p>
           <DocsSearch variant="overview" />
         </div>
@@ -47,23 +48,30 @@ export function DocsOverview(): ReactElement {
               </h2>
               <p>{group.description}</p>
               <ul>
-                {group.entries.map((entry) => (
-                  <li key={entry.slug}>
-                    <Link href={entry.href}>
-                      <span>
-                        <span className={styles.entryName}>{entry.title}</span>
-                        <span className={styles.entryMeta}>
-                          {entry.summary}
+                {/* 概览只展示各条接入路径，详细接口由 API 左侧目录和全库搜索提供。 */}
+                {group.entries
+                  .filter(
+                    (entry) => entry.group !== "api" || !entry.referenceFor,
+                  )
+                  .map((entry) => (
+                    <li key={entry.slug}>
+                      <Link href={entry.href}>
+                        <span>
+                          <span className={styles.entryName}>
+                            {entry.title}
+                          </span>
+                          <span className={styles.entryMeta}>
+                            {entry.summary}
+                          </span>
                         </span>
-                      </span>
-                      <ChevronRight
-                        size={18}
-                        strokeWidth={1.7}
-                        aria-hidden="true"
-                      />
-                    </Link>
-                  </li>
-                ))}
+                        <ChevronRight
+                          size={18}
+                          strokeWidth={1.7}
+                          aria-hidden="true"
+                        />
+                      </Link>
+                    </li>
+                  ))}
               </ul>
             </section>
           );

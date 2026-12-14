@@ -3,6 +3,7 @@
 // @env browser
 import type { ReactElement, ReactNode } from "react";
 import { useEffect, useRef, useState } from "react";
+import { Copy } from "lucide-react";
 
 const copyLabels = {
   ready: "复制代码",
@@ -13,8 +14,10 @@ const copyLabels = {
 
 export function DocsCodeBlock({
   children,
+  label,
 }: {
   children: ReactNode;
+  label?: string;
 }): ReactElement {
   const [status, setStatus] = useState<keyof typeof copyLabels>("ready");
   const codeBlock = useRef<HTMLPreElement>(null);
@@ -51,6 +54,32 @@ export function DocsCodeBlock({
     window.clearTimeout(resetTimer.current);
     resetTimer.current = window.setTimeout(() => setStatus("ready"), 2200);
   }
+
+  // 文件名和按钮放在 pre 外，复制和无权限降级选区均只包含示例源码。
+  if (label !== undefined)
+    return (
+      <figure data-sample={label ? "code" : "terminal"}>
+        <figcaption>
+          {label && <span>{label}</span>}
+          <button
+            type="button"
+            onClick={() => void copy()}
+            aria-label={`复制${label || "命令"}`}
+          >
+            <Copy size={15} aria-hidden="true" />
+            <span
+              aria-live="polite"
+              className={!label && status === "ready" ? "sr-only" : undefined}
+            >
+              {status === "ready" ? "复制" : copyLabels[status]}
+            </span>
+          </button>
+        </figcaption>
+        <pre ref={codeBlock} tabIndex={0}>
+          {children}
+        </pre>
+      </figure>
+    );
 
   return (
     <>

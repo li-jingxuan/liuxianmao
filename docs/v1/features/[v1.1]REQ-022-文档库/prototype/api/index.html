@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="zh-CN">
+  <meta charset="utf-8" />
+  <title>六线猫 API 文档</title>
+  <p>
+    评审稿已接入官网。请启动本地 Website，<a
+      href="http://localhost:3000/docs/api/core"
+      >打开 API 文档</a
+    >。
+  </p>
+  <script>
+    // 保留旧评审稿 #document/load-document 等链接。接口和示例只维护网站这一份。
+    const match = location.hash.match(/^#([a-z-]+)(?:\/([a-z-]+))?$/);
+    const page = match?.[1] || "core";
+    const anchor = match?.[2] ? `#${match[2]}` : "";
+    location.replace(`http://localhost:3000/docs/api/${page}${anchor}`);
+  </script>
+</html>

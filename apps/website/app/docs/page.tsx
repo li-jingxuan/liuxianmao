@@ -1,14 +1,19 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import { DocsOverview } from "../../components/docs/docs-overview";
-import { siteUrls } from "../../lib/site-seo";
+import { SiteNav } from "../../components/marketing/site-chrome";
+import { JsonLd } from "../../components/seo/json-ld";
+import { docsSeo } from "../../lib/docs/seo";
 
-export const metadata: Metadata = {
-  title: "文档库 | 六线猫",
-  description: "查阅六线猫编辑器的使用帮助和 API 文档。",
-  alternates: { canonical: siteUrls.docs },
-};
+const overview = docsSeo();
+export const metadata: Metadata = overview.metadata;
 
 export default function DocsPage(): ReactNode {
-  return <DocsOverview />;
+  return (
+    <>
+      <JsonLd data={overview.jsonLd} />
+      <SiteNav active="docs" />
+      <DocsOverview />
+    </>
+  );
 }

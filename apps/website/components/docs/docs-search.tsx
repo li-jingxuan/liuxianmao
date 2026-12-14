@@ -28,6 +28,12 @@ import styles from "./docs-search.module.scss";
 
 const SearchContext = createContext<DocsSearchContext | null>(null);
 
+export function useDocsSearch() {
+  const context = useContext(SearchContext);
+  if (!context) throw new Error("文档搜索需要 DocsSearchProvider");
+  return context;
+}
+
 function subscribeToShortcut() {
   return () => {};
 }
@@ -67,16 +73,8 @@ export function DocsSearchProvider({
   const cachedCorpus = useRef<Promise<SearchCorpus> | null>(null);
   const pendingNavigation = useRef<URL | null>(null);
 
-  const openSearch = useCallback((origin: HTMLElement | null) => {
-    const originPath = window.location.pathname;
-    if (activeRequest.current?.originPath === originPath) return;
-    const request = { origin, originPath };
-    activeRequest.current = request;
-    setSession(null);
-    setFailed(false);
-
-    // 弹窗与索引并行加载，弹窗先到时仍可输入。文档库布局复用准备好的语料，失败后清除缓存以便下次打开重试。
-    const dialog = import("./docs-search-dialog");
+  // 快捷键弹窗和 API 左栏共享同一索引。正文阅读不触发下载，并发输入也只发一次请求。
+  const loadCorpus = useCallback(() => {
     if (!cachedCorpus.current) {
       const corpus = fetch(sitePath("/docs/search-index"))
         .then((response) => {
@@ -89,28 +87,45 @@ export function DocsSearchProvider({
         if (cachedCorpus.current === corpus) cachedCorpus.current = null;
       });
     }
-    const corpus = cachedCorpus.current;
-
-    void dialog
-      .then(({ DocsSearchDialog: Dialog }) => {
-        // 用户可能在代码下载时切换文章并重新搜索，旧请求不得覆盖新的会话。
-        if (
-          activeRequest.current === request &&
-          window.location.pathname === originPath
-        )
-          setSession({ request, Dialog, corpus });
-      })
-      .catch(() => {
-        if (activeRequest.current !== request) return;
-        activeRequest.current = null;
-        if (window.location.pathname === originPath) setFailed(true);
-      });
+    return cachedCorpus.current;
   }, []);
+
+  const openSearch = useCallback(
+    (origin: HTMLElement | null) => {
+      const originPath = window.location.pathname;
+      if (activeRequest.current?.originPath === originPath) return;
+      const request = { origin, originPath };
+      activeRequest.current = request;
+      setSession(null);
+      setFailed(false);
+
+      // 弹窗与索引并行加载，弹窗先到时仍可输入。文档库布局复用准备好的语料，失败后清除缓存以便下次打开重试。
+      const dialog = import("./docs-search-dialog");
+      const corpus = loadCorpus();
+
+      void dialog
+        .then(({ DocsSearchDialog: Dialog }) => {
+          // 用户可能在代码下载时切换文章并重新搜索，旧请求不得覆盖新的会话。
+          if (
+            activeRequest.current === request &&
+            window.location.pathname === originPath
+          )
+            setSession({ request, Dialog, corpus });
+        })
+        .catch(() => {
+          if (activeRequest.current !== request) return;
+          activeRequest.current = null;
+          if (window.location.pathname === originPath) setFailed(true);
+        });
+    },
+    [loadCorpus],
+  );
 
   useEffect(() => {
     function handleShortcut(event: KeyboardEvent) {
       if (
         event.defaultPrevented ||
+        document.querySelector("dialog[open]") ||
         event.isComposing ||
         (!event.metaKey && !event.ctrlKey) ||
         event.shiftKey ||
@@ -182,7 +197,9 @@ export function DocsSearchProvider({
   }
 
   return (
-    <SearchContext value={{ openSearch, isOpen: Boolean(session), failed }}>
+    <SearchContext
+      value={{ loadCorpus, openSearch, isOpen: Boolean(session), failed }}
+    >
       {children}
       {session && (
         <session.Dialog

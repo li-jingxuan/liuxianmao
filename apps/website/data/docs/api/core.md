@@ -1,36 +1,45 @@
-用 JavaScript 读取和校验 `.lxm`、提交编辑命令，或以布局和播放计划搭建自有谱面。
+## 从源码构建 Core {#install}
 
-## 安装候选包 {#install}
-
-1.0 正式版尚未发布到公共 npm 注册表。拿到候选包后，把它放入仓库外的空目录运行以下命令。建议使用 Node.js 22 或更新版本。
+准备 Git、Node.js 22.12+ 和 pnpm 9.15.9。示例已用 [GitHub 源码 1.0.0](https://github.com/li-jingxuan/liuxianmao/tree/c09b713a369caaf4eb1fccc2781436a96940581e) 验证。
 
 ```sh
-npm init -y
-npm install --omit=dev ./liuxianmao-lxm-editor-1.0.0.tgz
+git clone --depth 1 https://github.com/li-jingxuan/liuxianmao.git
+cd liuxianmao && pnpm install
+cd packages/lxm-editor && pnpm build
 ```
 
-## 读取与校验曲谱 {#load-document}
+## 读取曲谱并生成播放计划 {#load-document}
 
-`loadDocument` 接收 `.lxm` 的 UTF-8 JSON 文本，执行版本检查、结构和语义校验。
+在 `packages/lxm-editor` 中保存 [理想.lxm](/docs/ideal.lxm) 和 `demo.mjs`，运行 `node demo.mjs`。
 
-```ts
-import { loadDocument } from "@liuxianmao/lxm-editor";
+```js demo.mjs
+import { readFile } from "node:fs/promises";
+import * as lxm from "@liuxianmao/lxm-editor";
 
-const result = loadDocument(jsonText);
-if (result.ok) {
-  console.log(result.document.score.title);
-} else {
-  console.error(result.errors);
-}
+const text = await readFile("理想.lxm", "utf8");
+const result = lxm.loadDocument(text);
+if (!result.ok) throw new Error(result.errors.join("\n"));
+const plan = lxm.createPlaybackPlan(result.document);
+console.log(result.document.score.title, plan.sounds.length);
 ```
 
-> Core 的包版本与曲谱 Schema 独立。常规加载要求 Schema 8。已解析的 Schema 4–7 曲谱可通过 `upgradeDocumentToCurrent` 显式升级。
+> 预期输出 `理想 1376`
+
+`loadDocument` 校验整份文档。1376 是全曲展开反复后的声音事件数。首小节试听只播放其中 10 个声音事件。
 
 ## 常用 API {#public-api}
 
-| 名称 | 用途 |
-| --- | --- |
-| `applyScoreCommand` | 提交编辑命令，例如用 `LXMScoreCommandEnum.SetNote` 写入 TAB 品位。 |
-| `buildLayout`、`hitTestLayout` | 生成谱面布局，定位点击命中的拍点与弦号。 |
-| `buildScoreScene` | 获取绘制谱面所需图元。 |
-| `createPlaybackPlan` | 生成播放时间线，由宿主调度声音。 |
+- [读写与校验](/docs/api/document)　读取 Schema 8 文档，迁移旧谱并保存。
+- [编辑命令](/docs/api/commands)　用 `applyScoreCommand` 在指定弦上写入品位。
+- [撤销与重做](/docs/api/history)　在编辑前后切换文档快照。
+- [布局与命中](/docs/api/layout)　用 `buildLayout` 和 `hitTestLayout` 定位点击。
+- [绘制与分页](/docs/api/scene)　用 `buildScoreScene` 生成图元并按 A4 分页。
+- [播放计划](/docs/api/playback)　用 `createPlaybackPlan` 计算时长，定位拍点。
+
+## 在自己的项目中安装 {#pack}
+
+在 `packages/lxm-editor` 运行 `pnpm pack`，把生成的 `.tgz` 复制到项目根目录。以 1.0.0 为例，运行以下命令。请按实际版本替换文件名。
+
+```sh
+npm install ./liuxianmao-lxm-editor-1.0.0.tgz
+```

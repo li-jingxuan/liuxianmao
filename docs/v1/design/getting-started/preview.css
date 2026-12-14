@@ -183,7 +183,7 @@ main {
   min-width: 0;
 }
 article {
-  font-size: 16px;
+  font-size: 14px;
   line-height: 1.85;
 }
 article:not([hidden]) + article:not([hidden]) {
@@ -191,8 +191,8 @@ article:not([hidden]) + article:not([hidden]) {
 }
 article h1 {
   margin: 0 0 15px;
-  font-size: clamp(32px, 3vw, 42px);
-  font-weight: 740;
+  font-size: 32px;
+  font-weight: 600;
   line-height: 1.26;
   letter-spacing: -0.045em;
   text-wrap: balance;
@@ -200,7 +200,8 @@ article h1 {
 
 article h2 {
   margin: 30px 0 9px;
-  font-size: 22px;
+  font-size: 20px;
+  font-weight: 500;
   line-height: 1.4;
 }
 article p,
@@ -210,7 +211,6 @@ article ol {
 }
 article .intro {
   color: var(--muted);
-  font-size: 18px;
   margin-bottom: 24px;
 }
 article ol {
@@ -231,7 +231,7 @@ code {
   border: 1px solid var(--rule);
   border-radius: 4px;
   background: var(--white);
-  font-size: 0.91em;
+  font-size: inherit;
 }
 
 .checkpoint {
@@ -267,6 +267,29 @@ code {
 }
 .capture-tab img {
   width: 340px;
+}
+
+/* 两张弦格特写等宽并排，便于沿同一拍对照蓝框上下移动的位置。 */
+#workspace-tools .tools-positions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  max-width: 816px;
+  margin-block: 24px;
+}
+#workspace-tools .tools-positions .capture {
+  margin: 0;
+}
+#workspace-tools .tools-positions img,
+#workspace-tools .tools-score-detail img {
+  width: 100%;
+}
+#workspace-tools .tools-selection,
+#workspace-tools .tools-score-detail {
+  max-width: 400px;
+}
+#workspace-tools .tools-panel-detail {
+  max-width: 462px;
 }
 
 .zoom-label {
@@ -307,7 +330,7 @@ code {
   margin-bottom: 12px;
   color: var(--blue);
   font-size: 20px;
-  font-weight: 650;
+  font-weight: 500;
   line-height: 1.5;
 }
 

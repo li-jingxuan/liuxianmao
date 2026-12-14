@@ -1,5 +1,29 @@
 # REQ-022 六线猫文档库
 
+## API 文档实现
+
+[JavaScript Core](http://localhost:3000/docs/api/core) · [React 编辑器](http://localhost:3000/docs/api/react) · [Skills](http://localhost:3000/docs/api/skills) · [旧评审链接](prototype/api/README.md)
+
+三个接入页与 11 篇接口参考共用[官网正文](../../../../apps/website/data/docs/api)。示例按 [GitHub 公开版 1.0.0](https://github.com/li-jingxuan/liuxianmao/tree/c09b713a369caaf4eb1fccc2781436a96940581e) 的源码构建和同版本本地包验证。浏览器验收见 [docs-api.browser.cjs](../../../../apps/website/tests/docs-api.browser.cjs)。
+
+下载和试听沿用 `LXM_WEBSITE_IDEAL_PREVIEW`。开发环境默认开启，生产环境核实曲谱再分发授权后设为 `1`。关闭时正文引导读者使用仓库中的谱例。下载包含 42 小节，首小节试听约 2.67 秒。整谱展开反复后有 1376 个声音事件，时长 168 秒。
+
+### API 搜索与引用
+
+[站点地图](../../../../apps/website/public/sitemap.xml) 包含 3 篇接入指南和 11 篇接口参考。新增文章时同步更新[文档目录](../../../../apps/website/lib/docs/catalog.ts)与地图。每页独立的搜索标题与描述用于 HTML、Open Graph、Twitter 卡片和 JSON-LD。分享图使用公开品牌标志。站内搜索索引与谱例下载响应带 `X-Robots-Tag: noindex`。
+
+[结构化数据](../../../../apps/website/lib/docs/seo.ts) 用 `WebPage` 关联 `TechArticle` 或 `APIReference`，附带面包屑、GitHub 引用及对应正文标题的章节链接。[浏览器验收](../../../../apps/website/tests/docs-seo.browser.cjs) 覆盖首份 HTML、查询参数、无脚本访问和模拟爬虫请求。上线后需复核正式站响应与收录情况。验收全部 21 个网址时请确认部署已开放 `/editor`。
+
+## 使用手册重设计 · 三章评审稿
+
+[打开《理想》图文手册](prototype/guide/index.html) · [编辑器基础](prototype/guide/index.html#basics) · [节奏型练习](prototype/guide/index.html#rhythm) · [小节编辑](prototype/guide/index.html#measures)
+
+本轮只评审使用帮助。第一章通过工作台上的四个编号认识功能区，第二章对照谱面与面板读懂当前选区，第三章在同一份示例谱上练习快捷键、节奏型、小节编辑和调速。正文与图注在 [chapters.js](prototype/guide/chapters.js)，配图取自当前分支的编辑器。原型可直接打开，右上角的「打开编辑器」指向本地 `http://localhost:3000/editor`。
+
+以下记录对应原版文档库，API 接入方式以本页顶部的实现说明为准。
+
+## 原版需求记录
+
 原型已确认。需求位于飞书「v1.0」工作表 A23，条目版本为 v1.1，本专题按条目版本命名。[飞书需求](https://pcnhehlhivqu.feishu.cn/wiki/UEivw1G7Liuaqnk20d1cqCoxnHb?sheet=D9eELE&range=A23%3AJ23)
 
 ## 需求与范围

@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>六线猫使用手册</title>
+    <link rel="icon" href="images/logo.png" />
+    <link rel="stylesheet" href="guide.css" />
+  </head>
+  <body>
+    <a class="skip" href="#reader">跳到正文</a>
+    <header>
+      <div class="wrap mast">
+        <a class="brand" href="#"
+          ><img
+            src="images/logo.png"
+            width="38"
+            height="38"
+            alt=""
+          />六线猫<span>使用手册</span></a
+        >
+        <a
+          class="editor"
+          href="http://localhost:3000/editor"
+          target="_blank"
+          rel="noopener"
+          >打开编辑器
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M5 19 19 5M6 5h13v13" />
+          </svg>
+        </a>
+      </div>
+    </header>
+    <div class="wrap layout">
+      <div class="sidebar">
+        <label class="search">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="10" cy="10" r="7" />
+            <path d="m15 15 6 6" />
+          </svg>
+          <input
+            type="search"
+            aria-label="搜索手册"
+            placeholder="搜索手册"
+            autocomplete="off"
+            aria-keyshortcuts="/"
+          />
+          <kbd>/</kbd>
+        </label>
+        <nav aria-label="章节目录"></nav>
+        <div class="matches" hidden>
+          <p role="status"></p>
+          <nav aria-label="搜索结果"></nav>
+        </div>
+      </div>
+      <main id="reader" tabindex="-1"></main>
+    </div>
+    <dialog aria-label="查看大图">
+      <button aria-label="关闭大图">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M5 5l14 14M19 5 5 19" />
+        </svg>
+      </button>
+      <img alt="" />
+    </dialog>
+    <!-- 本地双击打开也能读取同目录数据，不依赖网络或模块加载器。 -->
+    <script src="chapters.js"></script>
+    <script src="guide.js"></script>
+  </body>
+</html>

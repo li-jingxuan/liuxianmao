@@ -1,4 +1,4 @@
-:is(.overview, .reader, .missing) {
+:is(.overview, .missing) {
   &:focus {
     outline: none;
   }
@@ -6,9 +6,7 @@
 
 .hero h1,
 .catalog h2,
-.sidebarGroup h2,
 .toc h2,
-.articleTitle,
 .missing h1 {
   line-height: 1.25;
 }
@@ -127,121 +125,21 @@
   font-weight: 400;
 }
 .catalog ul,
-.sidebar ul,
 .toc ul {
   padding: 0;
   margin: 0;
   list-style: none;
 }
 
-.reader {
-  // 阅读列允许在两侧导航之间收缩，并由文章列承接宽内容的横向滚动。
-  display: grid;
-  grid-template-columns: 228px minmax(0, 1fr) 184px;
-  align-items: start;
-  gap: clamp(48px, 4.2vw, 68px);
-}
-
-.sidebar,
-.toc {
-  position: sticky;
-  top: var(--mast);
-  max-height: calc(100dvh - var(--mast));
-  overflow: auto;
-}
-
-.sidebar {
-  padding: 35px 20px 35px 0;
-}
-.sidebarSearch {
-  margin: 19px 0 28px;
-}
-.sidebarHome {
-  color: var(--ink);
-  font-size: 19px;
-  font-weight: 700;
-}
-.sidebarHome:hover {
-  color: var(--blue);
-}
-
-.sidebarGroup {
-  & + & {
-    margin-top: 23px;
-  }
-  h2 {
-    margin: 0 0 6px 10px;
-    font-size: 14px;
-  }
-
-  a {
-    display: block;
-    min-height: 38px;
-    margin-top: 3px;
-    padding: 7px 9px;
-    border-left: 2px solid transparent;
-    border-radius: 3px 5px 5px 3px;
-    font-size: 14px;
-    color: var(--muted);
-  }
-
-  a:is(:hover, [aria-current]) {
-    color: var(--blue);
-    background: var(--tint);
-  }
-  [aria-current] {
-    border-left-color: var(--blue);
-    font-weight: 650;
-  }
-}
-
-.article {
-  min-width: 0;
-  max-width: 760px;
-  padding-block: 37px 83px;
-  overflow-x: auto;
-}
-
-.breadcrumbs {
-  ol {
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 9px;
-    list-style: none;
-    margin: 0 0 17px;
-    padding: 0;
-    font-size: 14px;
-    color: var(--muted);
-  }
-
-  li {
-    display: inline-flex;
-    align-items: center;
-    gap: 9px;
-  }
-  a:hover {
-    color: var(--blue);
-    text-decoration: underline;
-  }
-}
-
-.articleTitle,
 .missing h1 {
   font-size: 30px;
   font-weight: 600;
   letter-spacing: -0.045em;
   margin: 15px 0;
 }
-.package {
-  display: inline-block;
-  margin-top: 9px;
-  color: var(--blue);
-  font: 14px/1.7 var(--mono);
-}
-
 .toc {
-  margin-top: 38px;
+  max-height: calc(100dvh - 170px);
+  overflow: auto;
   padding: 8px 0 18px 17px;
   border-left: 1px solid var(--line);
 
@@ -266,35 +164,10 @@
 }
 
 // 目录位于独立滚动容器，焦点描边收在条目内，避免边缘被裁切。
-.reader :is(.sidebar, .toc) a:focus-visible {
+.toc a:focus-visible {
   outline-offset: -3px;
 }
 
-.docNeighbors {
-  display: flex;
-  justify-content: space-between;
-  gap: 24px;
-  margin-top: 36px;
-  padding-top: 18px;
-  border-top: 1px solid var(--line);
-
-  a {
-    color: var(--blue);
-  }
-  a:hover {
-    text-decoration: underline;
-  }
-  span {
-    display: block;
-    color: var(--muted);
-    font-size: 13px;
-  }
-}
-
-.nextDoc {
-  margin-left: auto;
-  text-align: right;
-}
 .missing {
   padding-block: 100px 120px;
 }

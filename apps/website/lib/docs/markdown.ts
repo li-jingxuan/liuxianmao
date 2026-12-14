@@ -37,6 +37,12 @@ function takeExplicitId(heading: Heading): string | undefined {
   return anchor[1];
 }
 
+// 图片的标题会作为图注展示。递归收集并排截图、引用块内的图注，让两种搜索都能命中。
+function captions(node: RootContent): string[] {
+  if (node.type === "image" && node.title) return [node.title];
+  return "children" in node ? node.children.flatMap(captions) : [];
+}
+
 export function parseMarkdown(source: string): ParsedMarkdown {
   const tree = markdown.parse(source);
   const headings: ParsedMarkdown["headings"] = [];
@@ -70,7 +76,7 @@ export function parseMarkdown(source: string): ParsedMarkdown {
       sections.push({ id, title, text: "" });
       continue;
     }
-    const text = toString(node).trim();
+    const text = [toString(node), ...captions(node)].join("\n").trim();
     if (!text) continue;
     const section = sections.at(-1);
     if (section) section.text = [section.text, text].filter(Boolean).join("\n");
