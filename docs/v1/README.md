@@ -6,6 +6,8 @@
 
 双包公开发布见 [REQ-023 npm 首发方案](features/%5Bv1.0%5DREQ-023-npm公开发布/README.md)。
 
+宣传短片见 [REQ-010《理想》90 秒动态分镜](features/%5Bv1.0%5DREQ-010-宣发视频脚本与录制形式/README.md)，含[横竖屏审片页](features/%5Bv1.0%5DREQ-010-宣发视频脚本与录制形式/prototype/index.html)、33 镜操作说明、MP4 小样和[录制与拼接单](features/%5Bv1.0%5DREQ-010-宣发视频脚本与录制形式/recording.md)。
+
 搜索交付方案集中在 `v1.1/`。[REQ-011 GEO](v1.1/REQ-011-GEO交付方案.md) · [REQ-001 SEO](v1.1/REQ-001-SEO交付方案.md)
 
 ## 开始一个需求
