@@ -54,7 +54,7 @@ import type {
   GuitarProgressV3,
   GuitarProgressV4,
   LastVisitedContent
-} from '../lib/guitar-advanced/model'
+} from '../lib/guitar-advanced/types'
 
 /** ok 表示动作已在内存生效；是否落盘需单独检查 persisted。 */
 export type ActionResult =

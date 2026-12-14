@@ -1,5 +1,5 @@
 import { loadDocument } from '@liuxianmao/lxm-editor'
-import type { GuitarAdvancedData, ScoreExampleRef } from './model'
+import type { GuitarAdvancedData, ScoreExampleRef } from './types'
 /** 素材来源显式注入；正式 loader 同时验证 schema、拍点和技巧关联。 */
 export const resolveScoreExample = (
   reference: ScoreExampleRef,

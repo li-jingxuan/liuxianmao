@@ -1,7 +1,9 @@
 'use client'
 
 import { useStore } from 'zustand'
-import { useRef, type RefObject } from 'react'
+import { useEffect, useMemo, useRef, type RefObject } from 'react'
+import type { ScoreRecognition } from '../../score-recognition'
+import { createRecognitionBatch } from '../recognition/batch'
 import type { StoreApi } from 'zustand/vanilla'
 import { EditorStoreContext } from '../../stores/editor-context'
 import type { EditorStoreState } from '../../stores/editor-store'
@@ -22,11 +24,13 @@ export const EditorSession = ({
   navigation,
   resources,
   toolbar,
+  scoreRecognition,
   host,
   boundFileRef
 }: {
   session: StoreApi<EditorStoreState>
   host?: EditorHost
+  scoreRecognition?: ScoreRecognition
   navigation?: LxmEditorNavigation
   resources?: LxmEditorResources
   toolbar?: LxmEditorToolbar
@@ -34,6 +38,12 @@ export const EditorSession = ({
 }) => {
   const sessionId = useStore(session, (state) => state.sessionId)
   const version = useStore(session, (state) => state.sessionVersion)
+  // 批次属于工作区。换谱只重建下方编辑区，成品在有效期内仍可下载。宿主或会话句柄切换时终止旧请求。
+  const recognition = useMemo(
+    () => scoreRecognition && createRecognitionBatch(scoreRecognition),
+    [scoreRecognition]
+  )
+  useEffect(() => () => recognition?.reset(), [recognition, sessionId])
   // 文件绑定来自公开会话。换谱会重建工作区，并用会话身份过滤旧的授权。
   const localFileRef = useRef<BoundScoreFile | undefined>(undefined)
   return (
@@ -41,6 +51,7 @@ export const EditorSession = ({
       <EditorStoreContext.Provider value={session}>
         <EditorSessionRuntime key={`${sessionId}:${version}`} session={session}>
           <EditorShell
+            recognition={recognition}
             navigation={navigation}
             toolbar={toolbar}
             host={host}

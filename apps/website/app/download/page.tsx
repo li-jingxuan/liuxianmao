@@ -1,19 +1,19 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
-import { EditorGallery } from '../../components/marketing/EditorGallery'
-import { ReleaseEntry } from '../../components/marketing/ReleaseEntry'
-import { MarketingIcon, SiteNav } from '../../components/marketing/SiteChrome'
+import { EditorGallery } from '../../components/marketing/editor-gallery'
+import { ReleaseEntry } from '../../components/marketing/release-entry'
+import { MarketingIcon, SiteNav } from '../../components/marketing/site-chrome'
 import { scoreMedia } from '../../components/marketing/marketing-assets'
 import styles from '../../components/marketing/download.module.scss'
 import site from '../../components/marketing/site.module.scss'
-import { JsonLd } from '../../components/seo/JsonLd'
+import { JsonLd } from '../../components/seo/json-ld'
 import {
   schemaContext,
   siteLanguage,
   siteUrls,
   websiteRef
-} from '../../lib/site-seo'
-import { readWebsiteRelease, webReleaseNotice } from '../../lib/website-release'
+} from '../../lib/site/seo'
+import { readWebsiteRelease, webReleaseNotice } from '../../lib/site/release'
 
 // 下载页的标题和描述也用于页面实体，平台范围对应当前发布的两种桌面安装包。
 const title = '六线猫桌面编辑器下载'

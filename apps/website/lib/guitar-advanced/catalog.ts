@@ -3,7 +3,7 @@ import type {
   GuitarAdvancedData,
   LastVisitedContent,
   LearningTarget
-} from './model'
+} from './types'
 export const findModule = (data: GuitarAdvancedData, id: string) =>
   data.modules.find((item) => item.id === id) ?? null
 export const findLesson = (data: GuitarAdvancedData, id: string) =>
@@ -51,7 +51,8 @@ export const getLearningSequence = (
           ].filter((t): t is LearningTarget => t !== null)
         )
     )
-export const getOrderedLessons = (data: GuitarAdvancedData) =>
+
+const getOrderedLessons = (data: GuitarAdvancedData) =>
   getLearningSequence(data)
     .filter((t) => t.kind === 'lesson')
     .map((t) => findLesson(data, t.id)!)

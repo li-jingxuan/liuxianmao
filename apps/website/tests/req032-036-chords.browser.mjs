@@ -33,7 +33,6 @@ const server = await createServer({
       'next/link'
     ]
   },
-  define: { 'process.env.NEXT_PUBLIC_BASE_PATH': '""' },
   server: {
     host: '127.0.0.1',
     port: 0,

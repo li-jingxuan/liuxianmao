@@ -2,9 +2,9 @@
 
 ## 学习与考试
 
-`/guitar-advanced` 提供节奏与拍点、和弦与进行、音阶与指板、弹奏技巧四个模块。用户可从总览继续理论课或练习。练习提交后显示得分依据与解析，更新模块进度。完成 8 节理论与 6 项练习后，`/guitar-advanced/exam` 解锁综合考试。[学习总览](../../../apps/website/components/GuitarAdvanced/LearningPathOverview.tsx) · [课程与题目](../../../apps/website/data/guitar-advanced/) · [评分测试](../../../apps/website/tests/guitar-advanced/grading.test.ts)
+`/guitar-advanced` 提供节奏与拍点、和弦与进行、音阶与指板、弹奏技巧四个模块。用户可从总览继续理论课或练习。练习提交后显示得分依据与解析，更新模块进度。完成 8 节理论与 6 项练习后，`/guitar-advanced/exam` 解锁综合考试。[学习总览](../../../apps/website/components/guitar-advanced/learning-path-overview.tsx) · [课程与题目](../../../apps/website/data/guitar-advanced/) · [评分测试](../../../apps/website/tests/guitar-advanced/grading.test.ts)
 
-考试支持暂存、刷新后继续作答。交卷后根据该次答卷快照生成成绩和错题记录。结果页可查看模块得分与错题，进度页可标记已复习。再次考试后，按新答卷计算同题的复习状态。[考试入口](../../../apps/website/components/GuitarAdvanced/ExamLandingPage.tsx) · [续答与交卷测试](../../../apps/website/tests/guitar-advanced/exam-store.test.ts) · [成绩与复习测试](../../../apps/website/tests/guitar-advanced/results.test.ts)
+考试支持暂存、刷新后继续作答。交卷后根据该次答卷快照生成成绩和错题记录。结果页可查看模块得分与错题，进度页可标记已复习。再次考试后，按新答卷计算同题的复习状态。[考试入口](../../../apps/website/components/guitar-advanced/exam-landing-page.tsx) · [续答与交卷测试](../../../apps/website/tests/guitar-advanced/exam-store.test.ts) · [成绩与复习测试](../../../apps/website/tests/guitar-advanced/results.test.ts)
 
 ## 本地记录
 

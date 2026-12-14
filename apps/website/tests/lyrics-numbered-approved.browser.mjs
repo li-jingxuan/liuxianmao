@@ -21,7 +21,6 @@ await mkdir(output, { recursive: true })
 const server = await createServer({
   root: website,
   configFile: false,
-  define: { 'process.env.NEXT_PUBLIC_BASE_PATH': '""' },
   cacheDir: path.resolve(
     website,
     'node_modules/.vite/lyrics-numbered-approved'

@@ -1,7 +1,14 @@
 'use client'
 
 import { useEffect, useId, useMemo, useState, type Ref } from 'react'
-import { History, Redo2, Undo2, X, ChevronDown } from 'lucide-react'
+import {
+  History,
+  Image as ImageIcon,
+  Redo2,
+  Undo2,
+  X,
+  ChevronDown
+} from 'lucide-react'
 import type { ILXMCommandEffect } from '@liuxianmao/lxm-editor'
 import {
   formatHistoryImpacts,
@@ -40,6 +47,12 @@ export const reconcileExpandedHistoryIds = (
 }
 
 export interface EditorHistoryRailProps {
+  recognition?: {
+    open: boolean
+    panelId: string
+    onToggle: () => void
+  }
+  recognitionRef?: Ref<HTMLButtonElement>
   open: boolean
   disabled?: boolean
   panelId?: string
@@ -48,13 +61,34 @@ export interface EditorHistoryRailProps {
 }
 
 export const EditorHistoryRail = ({
+  recognition,
+  recognitionRef,
   open,
   disabled = false,
   panelId = 'editor-history-panel',
   onToggle,
   buttonRef
 }: EditorHistoryRailProps) => (
-  <nav className={styles.rail} data-history-rail aria-label='编辑历史入口'>
+  <nav
+    className={styles.rail}
+    data-history-rail
+    aria-label={recognition ? '左侧工具' : '编辑历史入口'}
+  >
+    {recognition && (
+      <button
+        ref={recognitionRef}
+        type='button'
+        className={styles.railButton}
+        aria-label='AI 图片识谱'
+        title={disabled ? '试听期间无法打开识谱' : 'AI 图片识谱'}
+        disabled={disabled}
+        aria-expanded={recognition.open}
+        aria-controls={recognition.panelId}
+        onClick={recognition.onToggle}
+      >
+        <ImageIcon size={18} aria-hidden='true' />
+      </button>
+    )}
     <button
       ref={buttonRef}
       type='button'

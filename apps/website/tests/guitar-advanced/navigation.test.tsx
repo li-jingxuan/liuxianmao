@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { MouseEvent } from 'react'
-import { LearningButton } from '../../components/GuitarAdvanced/LearningButton'
+import { LearningButton } from '../../components/guitar-advanced/learning-button'
 import { createGuitarProgressStore } from '../../stores/guitar-advanced-store'
 import {
   GUITAR_ADVANCED_DATA as data,

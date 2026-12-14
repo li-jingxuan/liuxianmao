@@ -1,4 +1,4 @@
-import type { GuitarProgressV4 } from '../../lib/guitar-advanced/model'
+import type { GuitarProgressV4 } from '../../lib/guitar-advanced/types'
 export const GUITAR_ADVANCED_INITIAL_PROGRESS = {
   schemaVersion: 4,
   completedLessonIds: [],

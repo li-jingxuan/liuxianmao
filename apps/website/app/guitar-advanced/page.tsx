@@ -1,4 +1,4 @@
-import { LearningPathOverview } from '../../components/GuitarAdvanced/LearningPathOverview'
+import { LearningPathOverview } from '../../components/guitar-advanced/learning-path-overview'
 import {
   GUITAR_ADVANCED_DATA,
   GUITAR_ADVANCED_EXAM

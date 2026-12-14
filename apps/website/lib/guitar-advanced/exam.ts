@@ -10,10 +10,10 @@ import type {
   GuitarModuleId,
   GuitarProgressV2,
   LearningTarget
-} from './model'
+} from './types'
 import { getLearningSequence } from './catalog'
 
-export type ExamReadiness = {
+type ExamReadiness = {
   readonly eligible: boolean
   readonly pendingTargets: readonly LearningTarget[]
 }
@@ -24,14 +24,14 @@ export type ExamActionFailure =
   | 'notActive'
   | 'invalidAnswer'
   | 'invalidExam'
-export type ExamActionResult<T> =
+type ExamActionResult<T> =
   | {
       readonly ok: true
       readonly value: T
       readonly alreadySubmitted?: boolean
     }
   | { readonly ok: false; readonly reason: ExamActionFailure }
-export type ExamGradeResult =
+type ExamGradeResult =
   | { readonly ok: true; readonly grade: ExamGrade }
   | { readonly ok: false; readonly reason: 'invalidAttempt' }
 
@@ -311,15 +311,3 @@ export const getBestExamScore = (
     .map((attempt) => attempt.score as number)
   return submitted.length ? Math.max(...submitted) : null
 }
-
-/** 按提交时间选最近记录，同时间用 ID 稳定排序；草稿不参与。 */
-export const getLatestExamAttempt = (
-  attempts: readonly ExamAttempt[]
-): ExamAttempt | null =>
-  [...attempts]
-    .filter((attempt) => attempt.status === 'submitted')
-    .sort(
-      (a, b) =>
-        (b.submittedAt ?? '').localeCompare(a.submittedAt ?? '') ||
-        a.id.localeCompare(b.id)
-    )[0] ?? null

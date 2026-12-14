@@ -16,6 +16,9 @@ import { matchesPassword, passwordHash } from './password.ts'
 
 type User = typeof users.$inferSelect
 type Contact = Pick<typeof requests.$inferSelect, 'kind' | 'target'>
+type LoginProof =
+  | { requestId: string }
+  | { userId: string; passwordHash: string }
 type Body = Record<string, unknown>
 const minute = 60000
 const day = 86400000
@@ -34,6 +37,8 @@ export class AuthError extends Error {
   }
 }
 const invalidCode = () => new AuthError(400, '验证码错误或已失效')
+const wrongPassword = () => new AuthError(400, '当前密码不正确')
+const alreadySet = () => new AuthError(409, '已设置密码')
 const tooOften = (ms: number) => new AuthError(429, '操作过于频繁', seconds(ms))
 
 // 统一登录和发码入口的规范化，否则同一手机号的多种写法会绕过冷却或创建重复账号。
@@ -56,10 +61,15 @@ function validPassword(value: unknown): value is string {
   const length = Array.from(value).length
   return length >= 8 && length <= 128
 }
+function checkNewPassword(value: unknown): asserts value is string {
+  if (!validPassword(value))
+    throw new AuthError(400, '密码须为 8 至 128 个字符，且不能全为空白')
+}
 function profile(user: User) {
-  const { id, phone, email, passwordHash } = user
+  const { id, username, phone, email, passwordHash } = user
   return {
     id,
+    username,
     phone: phone ? `${phone.slice(3, 6)}****${phone.slice(-4)}` : null,
     email: email ? `${email[0]}***${email.slice(email.indexOf('@'))}` : null,
     hasPassword: !!passwordHash
@@ -187,19 +197,19 @@ export function createAuth(
     })
   }
   // 请求消费、首次注册、最近登录时间和会话必须一起提交。调用方只在事务成功返回后写 Cookie。
-  function issue({ kind, target }: Contact, requestId?: string) {
+  function issue({ kind, target }: Contact, proof: LoginProof) {
     return db.transaction(
       (tx) => {
         const time = now(),
           expiresAt = time + 30 * day,
           token = randomBytes(32).toString('hex')
-        if (requestId) {
+        if ('requestId' in proof) {
           const consumed = tx
             .update(requests)
             .set({ status: 'closed' })
             .where(
               and(
-                eq(requests.id, requestId),
+                eq(requests.id, proof.requestId),
                 eq(requests.status, 'ready'),
                 gt(requests.expiresAt, time)
               )
@@ -208,13 +218,25 @@ export function createAuth(
           if (!consumed.changes) throw invalidCode()
         }
         const times = { updatedAt: time, lastLoginAt: time }
+        // 密码校验在事务外异步执行。签发前同时匹配原账号和校验过的哈希，防止改密已
+        // 撤销旧会话后，仍有旧密码登录完成。未命中沿用统一登录错误，只有验码允许注册。
         let user = tx
           .update(users)
           .set(times)
-          .where(eq(users[kind], target))
+          .where(
+            and(
+              eq(users[kind], target),
+              'passwordHash' in proof
+                ? and(
+                    eq(users.id, proof.userId),
+                    eq(users.passwordHash, proof.passwordHash)
+                  )
+                : undefined
+            )
+          )
           .returning()
           .get()
-        if (!user && requestId)
+        if (!user && 'requestId' in proof)
           user = tx
             .insert(users)
             .values({
@@ -247,10 +269,14 @@ export function createAuth(
         .get()
       if (
         !validPassword(password) ||
-        !(await matchesPassword(password, user?.passwordHash))
+        !(await matchesPassword(password, user?.passwordHash)) ||
+        !user?.passwordHash
       )
         throw new AuthError(401, '账号或密码错误')
-      return issue(account)
+      return issue(account, {
+        userId: user.id,
+        passwordHash: user.passwordHash
+      })
     }
     if (method !== 'code') throw new AuthError(400, '登录方式无效')
     if (
@@ -293,11 +319,11 @@ export function createAuth(
           .run()
         throw invalidCode()
       }
-      return issue(row, requestId)
+      return issue(row, { requestId })
     })
   }
-  function current(token: string) {
-    const row = db
+  function current(token: string, reader: Pick<typeof db, 'select'> = db) {
+    const row = reader
       .select({ user: users })
       .from(sessions)
       .innerJoin(users, eq(users.id, sessions.userId))
@@ -311,29 +337,102 @@ export function createAuth(
     if (!row) throw new AuthError(401, '请先登录')
     return row.user
   }
+  // 沿用登录的十分钟 IP 与账号双限频。两项操作单独计数，换会话不重置账号额度，
+  // 修改展示名也不会消耗密码校验或正常登录的次数。键中不含用户提交的名称和密码。
+  function limitUpdate(
+    action: 'username' | 'password',
+    ip: string,
+    id: string
+  ) {
+    limit(`${action}-ip:${ip}`, 60)
+    limit(`${action}:${id}`, 15)
+  }
+  function setUsername(token: string, value: unknown, ip: string) {
+    return db.transaction(
+      (tx) => {
+        const user = current(token, tx)
+        limitUpdate('username', ip, user.id)
+        // 展示名只去首尾空白。按码点计数，避免把一个补充平面字符算作两个字符。
+        // 账号始终由会话确定，不查询重名，也不接受请求体指定的账号或其他资料字段。
+        const username = typeof value === 'string' ? value.trim() : ''
+        if (!username || Array.from(username).length > 20)
+          throw new AuthError(400, '用户名须为 1 至 20 个字符')
+        const updated = tx
+          .update(users)
+          .set({ username, updatedAt: now() })
+          .where(eq(users.id, user.id))
+          .returning()
+          .get()!
+        return profile(updated)
+      },
+      { behavior: 'immediate' }
+    )
+  }
+  function savePassword(token: string, user: User, hash: string) {
+    db.transaction(
+      (tx) => {
+        // 校验与派生不占用 SQLite 写锁。拿到写锁后重查会话，退出、过期或被其他
+        // 设备撤销均返回 401。同一会话并发提交时，只允许第一个请求替换原密码。
+        current(token, tx)
+        const previous = user.passwordHash
+        const result = tx
+          .update(users)
+          .set({ passwordHash: hash, updatedAt: now() })
+          .where(
+            and(
+              eq(users.id, user.id),
+              previous === null
+                ? isNull(users.passwordHash)
+                : eq(users.passwordHash, previous)
+            )
+          )
+          .run()
+        if (!result.changes)
+          throw previous === null ? alreadySet() : wrongPassword()
+        // 首次设置仍保留其他会话。改密只保留当前会话且不续期，撤销失败须连同
+        // 密码更新一起回滚，否则用户会误以为其他设备已经退出。
+        if (previous !== null)
+          tx.delete(sessions)
+            .where(
+              and(
+                eq(sessions.userId, user.id),
+                ne(sessions.tokenHash, digest(token))
+              )
+            )
+            .run()
+      },
+      { behavior: 'immediate' }
+    )
+    return { hasPassword: true }
+  }
   async function setPassword(token: string, password: unknown) {
     const user = current(token)
-    if (!validPassword(password))
-      throw new AuthError(400, '密码须为 8 至 128 个字符，且不能全为空白')
-    const conflict = () => new AuthError(409, '已设置密码')
-    if (user.passwordHash) throw conflict()
-    const hash = await passwordHash(password)
-    // 派生期间可能已退出，或另一个请求先完成。重查会话并对空密码做条件写入。
-    current(token)
+    checkNewPassword(password)
+    if (user.passwordHash) throw alreadySet()
+    return savePassword(token, user, await passwordHash(password))
+  }
+  async function changePassword(token: string, body: Body, ip: string) {
+    const user = current(token)
+    limitUpdate('password', ip, user.id)
+    if (!user.passwordHash) throw new AuthError(409, '尚未设置密码')
+    const { currentPassword, newPassword } = body
+    checkNewPassword(newPassword)
+    // 密码保留首尾空白。当前密码错误并不表示会话失效，返回 400 供原地重试。
     if (
-      !db
-        .update(users)
-        .set({ passwordHash: hash, updatedAt: now() })
-        .where(and(eq(users.id, user.id), isNull(users.passwordHash)))
-        .run().changes
+      !validPassword(currentPassword) ||
+      !(await matchesPassword(currentPassword, user.passwordHash))
     )
-      throw conflict()
-    return { hasPassword: true }
+      throw wrongPassword()
+    if (currentPassword === newPassword)
+      throw new AuthError(400, '新密码不能与当前密码相同')
+    return savePassword(token, user, await passwordHash(newPassword))
   }
   return {
     send,
     login,
+    setUsername,
     setPassword,
+    changePassword,
     cleanup,
     me: (token: string) => profile(current(token)),
     logout: (token: string) =>

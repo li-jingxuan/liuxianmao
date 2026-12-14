@@ -4,7 +4,7 @@ import {
   GUITAR_ADVANCED_EXAM
 } from '../../../../data/guitar-advanced'
 import { findModule } from '../../../../lib/guitar-advanced/catalog'
-import { ModuleDetailView } from '../../../../components/GuitarAdvanced/ModuleDetailView'
+import { ModuleDetailView } from '../../../../components/guitar-advanced/module-detail-view'
 export default async function ModulePage({
   params
 }: {

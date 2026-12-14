@@ -34,11 +34,6 @@
 
 - 在本项目中运行 `lark-cli` 时，每次都显式传入 `--profile nice007`，例如 `lark-cli --profile nice007 whoami`。
 
-## 飞牛 NAS 连接
-
-- 通过飞牛 skill、已配置的 SSH 密钥或本地连接配置访问。
-- 需要临时凭证时，通过 OpenChamber 的私密凭证卡输入。
-
 ## 任务进行注意事项
 
 - 【重要】优先把任务分配给子智能体，自己做统筹，有需要确认口径的提前与我确认，不要等。
@@ -55,7 +50,7 @@
 - 域名：解析 www.liuxianmao.com、liuxianmao.com -> www.liuxianmao.com
 - aliyun 轻量服务器实例ID：b3a7d9e4749c43799c40501ab2221c6e
 - 警告！！！禁止运行本地Docker
-- 构建脚本在 deploy/aliyun/ 目录中
+- 阿里云构建脚本在 `deploy/aliyun-v2/`，官网和服务端可独立发布。
 
 ## SEO & GEO
 

@@ -7,7 +7,7 @@ import {
 } from '../../data/guitar-advanced'
 import type { ProgressStorage } from '../../lib/guitar-advanced/storage'
 import { createGuitarProgressStore } from '../../stores/guitar-advanced-store'
-import type { GuitarAdvancedExam } from '../../lib/guitar-advanced/model'
+import type { GuitarAdvancedExam } from '../../lib/guitar-advanced/types'
 
 const completedProgress = () => ({
   ...initial,

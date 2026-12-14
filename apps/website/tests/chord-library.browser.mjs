@@ -46,7 +46,6 @@ const server = await createServer({
     ]
   },
   esbuild: { jsx: 'automatic' },
-  define: { 'process.env.NEXT_PUBLIC_BASE_PATH': '""' },
   server: {
     host: '127.0.0.1',
     port,

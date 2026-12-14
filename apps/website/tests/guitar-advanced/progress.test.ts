@@ -18,7 +18,7 @@ import {
 import type {
   ExerciseResult,
   GuitarProgressV4
-} from '../../lib/guitar-advanced/model'
+} from '../../lib/guitar-advanced/types'
 const id = 'rhythm-identify-eighth-notes'
 const result = (correct: boolean): ExerciseResult => ({
   exerciseId: id,

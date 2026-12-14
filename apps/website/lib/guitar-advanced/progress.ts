@@ -7,7 +7,7 @@ import type {
   GuitarProgressV3,
   GuitarProgressV4,
   LastVisitedContent
-} from './model'
+} from './types'
 const unique = (ids: readonly string[]) => [...new Set(ids)]
 type LearningProgress = GuitarProgressV2 | GuitarProgressV3 | GuitarProgressV4
 export const markLessonComplete = <T extends LearningProgress>(
@@ -58,14 +58,17 @@ export const setLastVisited = <T extends LearningProgress>(
     lastVisited: { kind: target.kind, id: target.id },
     updatedAt: time
   }) as T
-export const isLessonComplete = (
+
+const isLessonComplete = (
   p: Pick<LearningProgress, 'completedLessonIds'>,
   id: string
-) => p.completedLessonIds.includes(id)
-export const isExerciseComplete = (
+): boolean => p.completedLessonIds.includes(id)
+
+const isExerciseComplete = (
   p: Pick<LearningProgress, 'completedExerciseIds'>,
   id: string
-) => p.completedExerciseIds.includes(id)
+): boolean => p.completedExerciseIds.includes(id)
+
 export const isTargetComplete = (
   p: Pick<LearningProgress, 'completedLessonIds' | 'completedExerciseIds'>,
   target: LastVisitedContent

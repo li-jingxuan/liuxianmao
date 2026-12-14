@@ -1,5 +1,5 @@
 import { isValidElement, type ReactElement, type ReactNode } from 'react'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   keySignatureForTonality,
   LXMScoreCommandEnum,
@@ -12,6 +12,9 @@ import {
   selectScoreFileStatus
 } from '../../../packages/lxm-editor-react/src/stores/editor-store'
 import { ScoreImportModal } from '../../../packages/lxm-editor-react/src/EditorShell/output/ScoreImportModal'
+import { ScoreFilePanels } from '../../../packages/lxm-editor-react/src/EditorShell/output/ScoreFilePanels'
+import * as scoreFile from '../../../packages/lxm-editor-react/src/EditorShell/output/score-file'
+import { createEditorDraftCoordinator } from '../../../packages/lxm-editor-react/src/EditorShell/session/editor-draft-coordinator'
 import {
   useScoreFileFlow,
   type BoundScoreFile
@@ -60,12 +63,18 @@ beforeEach(() => {
   harness.cursor = 0
 })
 
+afterEach(() => {
+  vi.unstubAllGlobals()
+  vi.restoreAllMocks()
+})
+
 type NodeProps = {
   children?: ReactNode
   onClick?: () => void
   onChange?: (event: unknown) => void
   type?: string
   disabled?: boolean
+  'data-initial-focus'?: boolean
 }
 const nodes = (tree: ReactNode): ReactElement<NodeProps>[] => {
   if (Array.isArray(tree)) return tree.flatMap(nodes)
@@ -146,6 +155,311 @@ function desktopFileHarness() {
   }
   return { session, host, render: useFileFlowForTest, boundFileRef }
 }
+
+/** 保留真实字节解码、面板回调和会话替换链路。下载仅模拟浏览器接受请求，不代表文件已落盘。 */
+function recognitionHarness(tempoBpm?: number) {
+  const session = createEditorSession(EXAMPLE_MVP_7_2_DOCUMENT)
+  const score = createBlankScore({
+    title: '识谱整谱',
+    arranger: '编谱人',
+    tonality: { version: 1, mode: 'major', tonic: 'G' },
+    timeSignature: { numerator: 3, denominator: 4 }
+  })
+  if (tempoBpm !== undefined) score.score.tempoBpm = tempoBpm
+  const encoded = serializeScoreFile(score)
+  if (!encoded.ok) throw new Error(encoded.errors.join('\n'))
+  const bytes = new TextEncoder().encode(encoded.text).buffer
+  const trigger = {
+    isConnected: true,
+    focus: vi.fn()
+  } as unknown as HTMLElement
+  const isBlocked = vi.fn(() => false)
+  const onBlocked = vi.fn()
+  const download = vi.spyOn(scoreFile, 'downloadScoreFile').mockReturnValue({
+    ok: true,
+    name: '导出副本.lxm'
+  })
+  vi.stubGlobal('requestAnimationFrame', (run: FrameRequestCallback) => run(0))
+  const render = function useFileFlowForTest() {
+    harness.cursor = 0
+    return useScoreFileFlow({ session, isBlocked, onBlocked })
+  }
+  const panel = () => {
+    const flow = render()
+    const tree = nodes(
+      ScoreFilePanels({ flow, session, document: session.getState().document })
+    )
+    const modal = tree.find((node) => node.type === ScoreImportModal)
+    if (!modal) return tree
+    // 模拟新打开的预览组件挂载，沿用上层文件流程的 hook 状态。
+    harness.values.length = harness.cursor
+    return nodes(
+      ScoreImportModal(modal.props as Parameters<typeof ScoreImportModal>[0])
+    )
+  }
+  const preview = (
+    data = bytes,
+    version = captureEditorVersion(session.getState())
+  ) => {
+    render().openRecognizedScore('整谱.lxm', data, version, trigger)
+  }
+  const click = (label: string) => {
+    const button = panel().find((node) => node.props.children === label)
+    expect(button?.props.disabled).not.toBe(true)
+    button!.props.onClick!()
+  }
+  const open = () => {
+    preview()
+    click('确认打开')
+  }
+  const status = () => selectScoreFileStatus(session.getState())
+  return {
+    session,
+    score,
+    trigger,
+    isBlocked,
+    onBlocked,
+    download,
+    render,
+    panel,
+    preview,
+    click,
+    open,
+    status
+  }
+}
+
+describe('识谱成品与编辑器文件保护', () => {
+  it('从真实字节预览整谱，默认聚焦取消，取消后回焦并保留旧谱历史', () => {
+    const { session, score, trigger, preview, panel, click, render } =
+      recognitionHarness()
+    rename(session, '原谱')
+    const previous = session.getState()
+    preview()
+    const tree = panel()
+    const texts = tree.map(({ props }) => props.children)
+    expect(texts).toContain('识谱整谱')
+    expect(texts).toContain(score.score.tracks[0]!.name)
+    expect(texts).toContain(score.score.tracks[0]!.measures.length)
+    expect(texts).toContain('1=G')
+    expect(texts).toContain('3/4')
+    expect(texts[texts.indexOf('速度') + 1]).toBe('未设置')
+    expect(texts).toContainEqual(['.lxm v', score.schemaVersion])
+    expect(texts).toContainEqual(expect.arrayContaining(['原谱']))
+    expect(tree.some(({ props }) => props.type === 'file')).toBe(false)
+    expect(
+      tree.find(({ props }) => props['data-initial-focus'])?.props.children
+    ).toBe('取消')
+    click('取消')
+    expect(trigger.focus).toHaveBeenCalledOnce()
+    expect(session.getState()).toBe(previous)
+    render().showPanel('import', null)
+    expect(render().recognizedImport).toBeUndefined()
+    expect(panel().some(({ props }) => props.type === 'file')).toBe(true)
+  })
+
+  it('拒绝无效文件、取件期间改后撤销及预览期间被修改的旧快照', () => {
+    const { session, preview, panel, click, render } = recognitionHarness(93)
+    preview(new ArrayBuffer(0))
+    expect(
+      panel().some(
+        ({ props }) => props.children === '识谱成品无法打开，请取消后重试。'
+      )
+    ).toBe(true)
+    expect(
+      panel().find(({ props }) => props.children === '确认打开')?.props.disabled
+    ).toBe(true)
+    render().cancel()
+    const version = captureEditorVersion(session.getState())
+    rename(session, '取件期间修改')
+    session.getState().undo()
+    preview(undefined, version)
+    expect(render().panel).toBeUndefined()
+    expect(render().notice).toContain('取件期间曲谱已变化')
+    preview()
+    expect(panel().some(({ props }) => props.children === '93 BPM')).toBe(true)
+    const confirm = panel().find(({ props }) => props.children === '确认打开')!
+    rename(session, '预览期间修改')
+    confirm.props.onClick!()
+    expect(render().pending).toBeUndefined()
+    expect(session.getState().document?.score.title).toBe('预览期间修改')
+    click('取消')
+    expect(session.getState().sessionVersion).toBe(0)
+  })
+
+  it('迟到的取件回调不会将已经打开的本地文件面板切换成识谱预览', () => {
+    const { session, render } = recognitionHarness()
+    const { openRecognizedScore } = render()
+    const version = captureEditorVersion(session.getState())
+    render().showPanel('import', null)
+    openRecognizedScore('整谱.lxm', new ArrayBuffer(0), version, null)
+    expect(render().notice).toContain('请先完成当前文件操作')
+    expect(render().panel).toBe('import')
+    expect(render().recognizedImport).toBeUndefined()
+  })
+
+  it('草稿优先于待导出保护，取消换谱不改动原会话，明确放弃后新谱仍待导出', () => {
+    const {
+      session,
+      isBlocked,
+      onBlocked,
+      preview,
+      open,
+      click,
+      render,
+      status
+    } = recognitionHarness()
+    rename(session, '未导出的原谱')
+    const previous = session.getState()
+    isBlocked.mockReturnValue(true)
+    preview()
+    expect(render().panel).toBeUndefined()
+    isBlocked.mockReturnValue(false)
+    preview()
+    isBlocked.mockReturnValue(true)
+    click('确认打开')
+    expect(onBlocked).toHaveBeenCalledTimes(2)
+    expect(render().pending).toBeUndefined()
+    isBlocked.mockReturnValue(false)
+    open()
+    click('继续编辑')
+    expect(session.getState()).toBe(previous)
+    open()
+    click('不导出并继续')
+    expect(session.getState().document?.score.title).toBe('识谱整谱')
+    expect(session.getState().pastEntries).toHaveLength(0)
+    expect(session.getState().selection).toBeNull()
+    expect(status()).toBe('pending')
+  })
+
+  it('首次主动导出取消、重下或改后撤销均保留离开保护，确认当前快照后恢复普通导出', () => {
+    const { session, open, render, click, download, status } =
+      recognitionHarness()
+    open()
+    // 工作台换谱后重建文件流程。独立订阅实际的 beforeunload，验证保护随基线切换。
+    vi.stubGlobal('window', new EventTarget())
+    useScoreFileFlow({
+      session,
+      drafts: createEditorDraftCoordinator(session.getState)
+    })
+    const canUnload = () =>
+      window.dispatchEvent(new Event('beforeunload', { cancelable: true }))
+    expect(canUnload()).toBe(false)
+    render().showPanel('json', null)
+    expect(download).toHaveBeenCalledOnce()
+    click('继续编辑')
+    expect(status()).toBe('pending')
+    render().showPanel('json', null)
+    click('重新下载')
+    expect(download).toHaveBeenCalledTimes(3)
+    rename(session, '下载之后')
+    session.getState().undo()
+    click('已下载')
+    expect(render().error).toContain('曲谱已变化')
+    expect(session.getState().fileBaseline).toBeNull()
+    expect(canUnload()).toBe(false)
+    render().exportJson(false)
+    click('已下载')
+    expect(status()).toBe('exported')
+    expect(canUnload()).toBe(true)
+    rename(session, '确认后继续修改')
+    expect(status()).toBe('pending')
+    render().showPanel('json', null)
+    expect(render().downloaded).toBe('')
+    render().exportJson(false)
+    expect(status()).toBe('exported')
+  })
+
+  it('首次下载失败后可以重试，换回普通本地谱后导出不再等待确认', () => {
+    const { session, open, render, click, download, status } =
+      recognitionHarness()
+    open()
+    download.mockReturnValueOnce({ ok: false, errors: ['下载失败'] })
+    render().showPanel('json', null)
+    expect(render().error).toBe('下载失败')
+    expect(render().downloaded).toBe('')
+    expect(status()).toBe('pending')
+    click(`导出${scoreFile.SCORE_FILE_LABEL}`)
+    expect(render().downloaded).toBe('导出副本.lxm')
+    click('继续编辑')
+    render().requestReplacement(
+      EXAMPLE_MVP_7_2_DOCUMENT,
+      'file',
+      captureEditorVersion(session.getState()),
+      '普通文件.lxm'
+    )
+    click('不导出并继续')
+    expect(status()).toBe('imported')
+    render().showPanel('json', null)
+    expect(download).toHaveBeenCalledTimes(2)
+    click(`导出${scoreFile.SCORE_FILE_LABEL}`)
+    expect(status()).toBe('exported')
+  })
+
+  it('未编辑就换谱也要求导出，撤回下载确认后保留旧谱，确认后为同一成品另开待导出会话', () => {
+    const { session, open, click, status } = recognitionHarness()
+    open()
+    const previous = session.getState()
+    open()
+    click('导出 .lxm')
+    click('继续编辑')
+    expect(session.getState()).toBe(previous)
+    open()
+    click('导出 .lxm')
+    expect(status()).toBe('pending')
+    const record = vi.spyOn(session.getState(), 'recordScoreExport')
+    click('已下载，继续')
+    expect(record).toHaveBeenCalledWith(
+      previous.document,
+      previous.sessionVersion
+    )
+    expect(session.getState().sessionVersion).toBe(previous.sessionVersion + 1)
+    expect(status()).toBe('pending')
+    expect(session.getState().requiresExportConfirmation).toBe(true)
+  })
+
+  it('站内离开需确认下载，快照过期或新增草稿时禁止继续', () => {
+    const { session, open, render, click, isBlocked, status } =
+      recognitionHarness()
+    const navigate = vi.fn()
+    const leave = () => {
+      expect(render().requestNavigation('返回首页', null, navigate)).toBe(false)
+      click('导出 .lxm')
+      expect(status()).toBe('pending')
+    }
+    open()
+    leave()
+    click('继续编辑')
+    leave()
+    rename(session, '保护中的修改')
+    click('已下载，继续')
+    expect(render().error).toContain('曲谱已变化')
+    click('继续编辑')
+    leave()
+    isBlocked.mockReturnValue(true)
+    click('已下载，继续')
+    expect(navigate).not.toHaveBeenCalled()
+    expect(session.getState().fileBaseline).toBeNull()
+    isBlocked.mockReturnValue(false)
+    leave()
+    click('已下载，继续')
+    expect(navigate).toHaveBeenCalledWith(false)
+    expect(status()).toBe('exported')
+  })
+
+  it('桌面宿主忽略识谱预览入口', () => {
+    const { session, render, host } = desktopFileHarness()
+    render().openRecognizedScore(
+      '整谱.lxm',
+      new ArrayBuffer(0),
+      captureEditorVersion(session.getState()),
+      null
+    )
+    expect(render().panel).toBeUndefined()
+    expect(host.openScore).not.toHaveBeenCalled()
+    expect(selectScoreFileStatus(session.getState())).toBe('example')
+  })
+})
 
 describe('曲谱文件流程', () => {
   it('读取期间新增草稿时拒绝旧候选，重新选择同名文件可以继续', async () => {

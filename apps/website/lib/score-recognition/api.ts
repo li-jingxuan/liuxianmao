@@ -1,0 +1,117 @@
+// @env browser
+import {
+  downloadBlob,
+  type ScoreRecognition,
+  type RecognitionResult
+} from '@liuxianmao/lxm-editor-react'
+import { readJson, request } from '../http/client'
+import { recognitionPath } from './constants'
+import {
+  RecognitionError,
+  invalidResponse,
+  parseArtifact,
+  publicFailure,
+  readRecognitionResult
+} from './protocol'
+
+/** 忽略字符集参数。上传成功应当返回事件流，取件成功才允许读取整谱字节。 */
+function mediaType(response: Response): string | undefined {
+  return response.headers
+    .get('content-type')
+    ?.split(';')[0]
+    .trim()
+    .toLowerCase()
+}
+
+/** 断网和读流异常不向外传原文。主动取消保留 AbortSignal 的语义，让面板直接回到待提交。 */
+function requestFailure(error: unknown, signal: AbortSignal): RecognitionError {
+  signal.throwIfAborted()
+  if (error instanceof RecognitionError) return error
+  if (error instanceof SyntaxError) return invalidResponse()
+  return new RecognitionError('NETWORK_ERROR', '连接中断，请检查网络后重试。')
+}
+
+/** 官网只负责传输和下载。图片排序、同批重提及过期恢复由共享编辑器管理。 */
+export const webRecognition: ScoreRecognition = {
+  async recognize(files, onProgress, signal): Promise<RecognitionResult> {
+    const count = files.length
+    const body = new FormData()
+    // 保留调用时的显示顺序和原图，multipart 的边界由浏览器随请求生成。
+    for (const file of files) body.append('images', file)
+    try {
+      const response = await request(recognitionPath, {
+        method: 'POST',
+        headers: { Accept: 'text/event-stream' },
+        body,
+        signal
+      })
+      if (!response.ok) {
+        // 代理可能直接返回空体或 HTML，无法解出服务错误时按 HTTP 状态给短提示。
+        const failure = publicFailure(await readJson(response), count)
+        if (failure) throw failure
+        if (response.status === 413)
+          throw new RecognitionError(
+            'UPLOAD_TOO_LARGE',
+            '上传超过服务限制，请减小图片后重试。'
+          )
+        throw new RecognitionError(
+          `HTTP_${response.status}`,
+          `识谱请求失败（${response.status}），请重试。`
+        )
+      }
+      if (mediaType(response) !== 'text/event-stream' || !response.body)
+        throw invalidResponse()
+      return await readRecognitionResult(
+        response.body,
+        count,
+        onProgress,
+        signal
+      )
+    } catch (error) {
+      throw requestFailure(error, signal)
+    }
+  },
+
+  async retrieve({ downloadUrl, expiresAt }, signal): Promise<ArrayBuffer> {
+    signal.throwIfAborted()
+    const { deadline } = parseArtifact(downloadUrl, expiresAt)
+    const expired = new RecognitionError(
+      'EXPIRED',
+      '识谱结果已过期，请重新提交图片。'
+    )
+    if (deadline <= Date.now()) throw expired
+    try {
+      const response = await request(downloadUrl, { signal })
+      // 清理前过期返回 410，清理后同一路径返回 404，两者都要重提。其余故障允许重试取件。
+      if (response.status === 410 || response.status === 404) throw expired
+      if (!response.ok)
+        throw new RecognitionError(
+          `HTTP_${response.status}`,
+          '取件失败，请稍后重试。'
+        )
+      if (mediaType(response) !== 'application/json') throw invalidResponse()
+      // .lxm 虽然采用 JSON 格式，下载和 ZIP 必须保留原始字节。预览时再交给 Core 解码。
+      const bytes = await response.arrayBuffer()
+      signal.throwIfAborted()
+      if (!bytes.byteLength) throw invalidResponse()
+      return bytes
+    } catch (error) {
+      throw requestFailure(error, signal)
+    }
+  },
+
+  async save(name, bytes): Promise<void> {
+    // ZIP 已由面板生成。两种下载都原样交给浏览器，不触发编辑器当前谱的保存基线更新。
+    const type = name.endsWith('.zip')
+      ? 'application/zip'
+      : 'application/json;charset=utf-8'
+    try {
+      downloadBlob(name, new Blob([bytes], { type }))
+    } catch {
+      throw new RecognitionError(
+        'DOWNLOAD_FAILED',
+        '浏览器未能发起下载，请重试。'
+      )
+    }
+  }
+}

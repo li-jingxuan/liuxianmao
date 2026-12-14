@@ -122,6 +122,8 @@ export const selectScoreFileStatus = ({
 
 export interface EditorStore {
   document: ILXMDocument | null
+  /** 识谱成品尚无已确认的本地副本。标记随曲谱会话保留，不随左栏任务或编辑区重建而丢失。 */
+  requiresExportConfirmation: boolean
   fileBaseline: {
     document: ILXMDocument
     status: Exclude<ScoreFileStatus, 'pending'>
@@ -148,7 +150,7 @@ export interface EditorStore {
   dismissFeedback: (eventId: string) => void
   replaceDocument: (
     input: unknown,
-    source?: 'file' | 'new',
+    source?: 'file' | 'new' | 'recognized',
     filename?: string,
     showImportNotice?: boolean
   ) => DocumentLoadResult
@@ -354,9 +356,12 @@ export const createEditorStore = (
           set({ feedbackEvent: null })
       },
       recordScoreExport: (document, sessionVersion) => {
-        // 保存基线对应实际交给下载的快照。旧文件的下载结果不能覆盖替换后会话的基线。
+        // 识谱首次导出由文件流程核对用户确认的快照后调用。旧会话的回执不能解除新谱的保护。
         if (get().sessionVersion === sessionVersion)
-          set({ fileBaseline: { document, status: 'exported' } })
+          set({
+            fileBaseline: { document, status: 'exported' },
+            requiresExportConfirmation: false
+          })
       },
       replaceDocument: (input, source, filename, showImportNotice = true) => {
         const result = loadEditorDocument(input)
@@ -372,8 +377,10 @@ export const createEditorStore = (
         // 外部替换即使具有相同文档 ID，也明确开启新会话边界并取消旧草稿。
         set({
           document: result.document,
+          // 识谱与空白新谱都从待导出开始。识谱已有完整内容，不选中首拍，交由工作台聚焦标题。
+          requiresExportConfirmation: source === 'recognized',
           fileBaseline:
-            source === 'new'
+            source === 'new' || source === 'recognized'
               ? null
               : {
                   document: result.document,
@@ -419,6 +426,7 @@ export const createEditorStore = (
         return result
       },
       document: initialDocument,
+      requiresExportConfirmation: false,
       fileBaseline: initialDocument
         ? { document: initialDocument, status: 'example' }
         : null,

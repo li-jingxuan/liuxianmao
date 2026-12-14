@@ -18,7 +18,7 @@ import {
   SCORE_FILE_LABEL,
   SCORE_FILE_MAX_BYTES
 } from './score-file'
-import type { NativeImport } from './use-score-file-flow'
+import type { NativeImport, RecognizedImport } from './use-score-file-flow'
 import styles from './score-file.module.scss'
 
 type Candidate = {
@@ -28,11 +28,12 @@ type Candidate = {
   version: EditorSessionVersion
 }
 
-/** 桌面和 Web 共用严格解码、失败分类和预览，文件来源仅影响选择入口。 */
+/** 本地文件、桌面候选和识谱整谱共用严格解码与失败分类，未经校验的字节不能进入编辑会话。 */
 function inspectCandidate(
   name: string,
   bytes: ArrayBuffer,
-  version: EditorSessionVersion
+  version: EditorSessionVersion,
+  recognized = false
 ) {
   const checked = decodeScoreFile(bytes)
   if (checked.ok) {
@@ -44,6 +45,13 @@ function inspectCandidate(
     }
     return { candidate, errors: [], summary: '' }
   }
+  // 识谱预览没有本地选文件入口。保留解码详情，但失败提示指向可执行的重试操作。
+  if (recognized)
+    return {
+      candidate: undefined,
+      errors: checked.errors,
+      summary: '识谱成品无法打开，请取消后重试。'
+    }
   const summary =
     checked.reason === 'format'
       ? ''
@@ -60,6 +68,7 @@ export function ScoreImportModal({
   canContinue,
   onClose,
   onOpen,
+  recognizedFile,
   nativeFile,
   nativeBusy,
   nativeError
@@ -73,6 +82,7 @@ export function ScoreImportModal({
     version: EditorSessionVersion,
     sourceVersion?: number
   ) => void
+  recognizedFile?: RecognizedImport
   nativeFile?: NativeImport
   nativeBusy?: boolean
   nativeError?: string
@@ -82,13 +92,16 @@ export function ScoreImportModal({
   const request = useRef(0)
   const reading = useRef(false)
   const [busy, setBusy] = useState(false)
+  // 已取回的成品与桌面候选都可直接预览。此后只使用解码快照，链接过期不影响本次确认。
+  const providedFile = recognizedFile ?? nativeFile
   const [{ candidate, errors, summary: errorSummary }, setPreview] = useState(
     () =>
-      nativeFile
+      providedFile
         ? inspectCandidate(
-            nativeFile.name,
-            nativeFile.bytes,
-            nativeFile.version
+            providedFile.name,
+            providedFile.bytes,
+            providedFile.version,
+            !!recognizedFile
           )
         : { candidate: undefined, errors: [], summary: '' }
   )
@@ -157,7 +170,11 @@ export function ScoreImportModal({
   const open = () => {
     if (!candidate) return
     if (!sameEditorVersion(session.getState(), candidate.version)) {
-      clearCandidate(['当前曲谱已变化，请重新选择文件。'])
+      clearCandidate([
+        recognizedFile
+          ? '当前曲谱已变化，请重新打开识谱预览。'
+          : '当前曲谱已变化，请重新选择文件。'
+      ])
       return
     }
     onOpen(
@@ -173,11 +190,11 @@ export function ScoreImportModal({
 
   return (
     <ScoreFileDialog
-      title={nativeFile ? '打开曲谱预览' : '导入曲谱'}
+      title={providedFile ? '打开曲谱预览' : '导入曲谱'}
       onClose={close}
       busy={nativeBusy}
     >
-      {!nativeFile && (
+      {!providedFile && (
         <div
           className={styles.dropZone}
           onDragOver={(event) => {
@@ -247,6 +264,24 @@ export function ScoreImportModal({
             )}
             <dt>曲名</dt>
             <dd>{score.title.trim() || '未命名曲谱'}</dd>
+            {recognizedFile && (
+              <>
+                <dt>音轨</dt>
+                <dd>{score.tracks[0]?.name || '未命名音轨'}</dd>
+                <dt>速度</dt>
+                {/* 原图可能没有速度标记，不能用试听默认值冒充识谱结果。 */}
+                <dd>
+                  {score.tempoBpm === undefined
+                    ? '未设置'
+                    : `${score.tempoBpm} BPM`}
+                </dd>
+                <dt>格式版本</dt>
+                <dd>
+                  .lxm v
+                  {candidate.sourceVersion ?? candidate.document.schemaVersion}
+                </dd>
+              </>
+            )}
             <dt>编谱作者</dt>
             <dd>{score.arranger || '未填写'}</dd>
             <dt>拍号</dt>
@@ -255,7 +290,7 @@ export function ScoreImportModal({
             </dd>
             <dt>小节</dt>
             <dd>{measures?.length}</dd>
-            <dt>数字 1</dt>
+            <dt>{recognizedFile ? '调号' : '数字 1'}</dt>
             <dd>{score.keySignature ? `1=${score.keySignature}` : '未设置'}</dd>
             <dt>调性</dt>
             <dd>
@@ -269,11 +304,23 @@ export function ScoreImportModal({
               版本 {candidate.sourceVersion} 将升级后打开，原文件不会被覆盖。
             </p>
           )}
+          {recognizedFile && (
+            <>
+              <p>
+                确认后将在当前会话打开整谱，替换《
+                {candidate.version.document?.score.title.trim() || '未命名曲谱'}
+                》。
+              </p>
+              <p>
+                打开后请导出 .lxm 到本地。新建转换任务会保留编辑器中的曲谱。
+              </p>
+            </>
+          )}
         </>
       )}
       <div className={styles.actions}>
         <Button
-          data-initial-focus={nativeFile ? true : undefined}
+          data-initial-focus={providedFile ? true : undefined}
           disabled={nativeBusy}
           onClick={close}
         >
@@ -285,7 +332,7 @@ export function ScoreImportModal({
           disabled={!candidate || busy}
           loading={nativeBusy}
         >
-          打开曲谱
+          {recognizedFile ? '确认打开' : '打开曲谱'}
         </Button>
       </div>
     </ScoreFileDialog>

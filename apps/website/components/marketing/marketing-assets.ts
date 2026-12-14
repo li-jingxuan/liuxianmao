@@ -1,14 +1,12 @@
-import { sitePath } from '../../lib/site-path'
-
-export function marketingAsset(file: string) {
-  return sitePath(`/assets/marketing/${file}`)
+export function marketingAsset(file: string): string {
+  return `/assets/marketing/${file}`
 }
 
 export function scoreMedia(ideal: boolean) {
   // 评审保持原稿截图。生产默认展示本仓库的自有样谱、实际编辑器及实际 A4 导出。
   const image = (file: string, extension = 'webp') =>
     ideal
-      ? sitePath(`/previews/ideal/${file}.${extension}`)
+      ? `/previews/ideal/${file}.${extension}`
       : marketingAsset(`${file}.webp`)
 
   return {

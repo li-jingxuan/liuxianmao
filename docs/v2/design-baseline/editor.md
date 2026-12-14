@@ -2,6 +2,8 @@
 
 ## 工作台与会话
 
+首页的[官网账号入口（REQ-v2.0-008）](../features/REQ-v2.0-008-登录注册、密码修改功能界面设计与实现/README.md#官网验收)不影响写谱权限。匿名用户也可进入已开放的编辑器，编辑会话与账号登录会话相互独立。
+
 Web 写谱开放时，用户可从首页新建、导入或直接进入 `/editor`。桌面用户从[本机谱库](desktop-library.md)进入同一工作台。点选谱面会定位到小节、拍、弦或文字，工具栏与右侧面板据此提供操作。提交编辑后，会话生成新快照并刷新谱面。撤销与重做沿已提交的历史移动。换谱或离开时，先处理未应用草稿，再检查文件保存状态。[工作台模块](../../../packages/lxm-editor-react/src/EditorShell/README.md) · [会话接口](../../../packages/lxm-editor-react/src/editor-session.ts) · [离开与换谱](../../../packages/lxm-editor-react/src/EditorShell/output/use-score-file-flow.ts)
 
 ## TAB、节奏与技巧
@@ -14,4 +16,4 @@ Web 写谱开放时，用户可从首页新建、导入或直接进入 `/editor`
 
 ## 网站示例
 
-《理想》的宣传预览有独立开关。Web 会话初始化和放弃编辑后的重置均直接加载《理想》，按生产环境切换默认样谱的代码仍是注释。调整公开样谱时需同时核对宣传入口和编辑会话。[预览开关](../../../apps/website/lib/website-release.ts) · [网站会话](../../../apps/website/app/website-editor-session.ts)
+《理想》的宣传预览有独立开关。Web 会话初始化和放弃编辑后的重置均直接加载《理想》，按生产环境切换默认样谱的代码仍是注释。调整公开样谱时需同时核对宣传入口和编辑会话。[预览开关](../../../apps/website/lib/site/release.ts) · [网站会话](../../../apps/website/app/website-editor-session.ts)

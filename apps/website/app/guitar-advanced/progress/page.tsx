@@ -1,4 +1,4 @@
-import { ProgressPage } from '../../../components/GuitarAdvanced/ProgressPage'
+import { ProgressPage } from '../../../components/guitar-advanced/progress-page'
 import {
   GUITAR_ADVANCED_DATA,
   GUITAR_ADVANCED_EXAM

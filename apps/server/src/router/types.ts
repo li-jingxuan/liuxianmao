@@ -4,6 +4,8 @@ import type { createAuth } from '../auth/service.ts'
 
 export interface RouteDependencies {
   auth?: ReturnType<typeof createAuth>
+  /** 只由显式 --dev 启动的回环服务开启，其他启动方式沿用官网 HTTPS。 */
+  localAuth?: boolean
   checkDatabase: () => void
   isAccepting: () => boolean
   recognition?: RecognitionDependencies

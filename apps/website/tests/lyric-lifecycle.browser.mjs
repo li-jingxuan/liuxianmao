@@ -17,10 +17,7 @@ const server = await createServer({
   root: website,
   configFile: false,
   cacheDir: path.resolve(website, 'node_modules/.vite/lyric-lifecycle'),
-  define: {
-    ...nextBrowserDefines,
-    'process.env.NEXT_PUBLIC_BASE_PATH': JSON.stringify('')
-  },
+  define: nextBrowserDefines,
   optimizeDeps: {
     entries: ['tests/lyric-lifecycle.browser.tsx'],
     include: ['react/jsx-dev-runtime']

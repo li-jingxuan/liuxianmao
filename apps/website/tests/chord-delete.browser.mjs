@@ -18,7 +18,6 @@ const artifacts = path.resolve(website, '../../artifacts/chord-delete')
 const server = await createServer({
   root: website,
   configFile: false,
-  define: { 'process.env.NEXT_PUBLIC_BASE_PATH': '""' },
   cacheDir: path.resolve(website, 'node_modules/.vite/chord-delete'),
   optimizeDeps: {
     entries: ['tests/music-text-coexist.browser.tsx'],

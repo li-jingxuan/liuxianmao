@@ -146,6 +146,10 @@ aside {
   line-height: 1.65;
   color: #40536b;
 }
+.limits {
+  margin-top: 5px;
+  font-size: 11px;
+}
 #sortHint {
   color: #556980;
   font-size: 12px;
@@ -188,6 +192,12 @@ li span {
   display: block;
   overflow-wrap: anywhere;
 }
+.filename {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
 li b {
   color: #465b72;
   font-size: 11px;
@@ -207,15 +217,6 @@ li a {
 }
 .moves,
 .reason {
-  position: absolute;
-  grid-column: auto;
-  z-index: 2;
-  right: 0;
-  bottom: calc(100% - 4px);
-  width: max-content;
-  max-width: 100%;
-  box-shadow: 0 2px 8px #27394b22;
-  border: 1px solid #d4a598;
   grid-column: 1/-1;
   margin-top: 6px;
 }
@@ -245,13 +246,12 @@ li a {
   color: #8b382a;
   background: #fff0e9;
 }
-[data-state='转换中'] .state,
-[data-state='核对中'] .state {
+[data-state='识别中'] .state,
+[data-state='已替换，待重试'] .state {
   color: #23558f;
   background: #e9f2ff;
 }
-[data-state='转换中'] .state::before,
-[data-state='核对中'] .state::before {
+[data-state='识别中'] .state::before {
   content: '';
   width: 8px;
   height: 8px;
@@ -281,20 +281,47 @@ li a {
 }
 .reason {
   border-radius: 4px;
-  padding: 5px 8px;
+  padding: 7px 9px;
+  overflow-wrap: anywhere;
 }
-li .replace {
-  grid-column: 2/-1;
-  justify-self: start;
-  margin-top: 4px;
+.repairActions {
+  display: flex;
+  gap: 6px;
+  grid-column: 1/-1;
+  justify-self: end;
+  margin-top: 6px;
+}
+.replace {
+  color: #205993;
+  border-color: #c3d5ec;
 }
 #pick {
   margin-top: 8px;
   color: #265c9c;
 }
-#notice {
+#notice,
+#skipped {
   color: #77451e;
   font-size: 12px;
+}
+#notice:not(:empty),
+#skipped {
+  margin-bottom: 8px;
+}
+#skipped {
+  background: #fff5e5;
+  border-radius: 5px;
+  padding: 6px 9px;
+}
+#skipped summary {
+  padding: 0;
+}
+#skipped ul {
+  max-height: 88px;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  padding: 0 0 0 15px;
+  margin: 6px 0 0;
 }
 #feed:not(:empty) {
   margin-top: 12px;
@@ -307,9 +334,10 @@ li .replace {
   margin: 4px 0;
 }
 #feed:has([data-state='ready']) {
-  padding: 0;
-  border: 0;
-  background: transparent;
+  padding: 10px 10px 7px;
+  border: 1px solid #d6e3f5;
+  border-radius: 6px;
+  background: #f7faff;
 }
 #feed [data-state='ready'] {
   display: grid;
@@ -318,10 +346,15 @@ li .replace {
 #feed [data-state='ready'] p {
   margin: 0;
 }
+#feed [data-state='ready'] p + p {
+  color: #536479;
+  font-size: 12px;
+}
 .resultActions {
   display: flex;
   justify-content: flex-end;
   gap: 6px;
+  font-weight: 600;
 }
 .textAction {
   display: inline-flex;
@@ -343,14 +376,26 @@ button.textAction:hover:enabled,
   text-decoration: underline;
   text-underline-offset: 3px;
 }
-#feed button:not(.textAction) {
-  margin-top: 5px;
-}
 .compose {
   padding: 10px 14px;
   border-top: 1px solid #e5e9ef;
 }
-.compose button {
+#recovery {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: -4px -6px 6px;
+  font-size: 13px;
+}
+#discard,
+#skipExport,
+#confirmDiscard {
+  color: #a43928;
+}
+#discard {
+  margin-left: auto;
+}
+#send {
   display: block;
   width: 100%;
   margin: 0;
@@ -359,8 +404,17 @@ button.textAction:hover:enabled,
   border-color: #285eac;
   font-weight: 600;
 }
-.compose button:hover:enabled {
+#send:hover:enabled {
   background: #1e5096;
+}
+#send.secondary {
+  border-color: #d4deeb;
+  background: white;
+  color: #425873;
+  font-weight: 500;
+}
+#send.secondary:hover:enabled {
+  background: #f2f6fc;
 }
 .historyBody {
   padding: 12px 14px;
@@ -392,7 +446,40 @@ button.textAction:hover:enabled,
   background: white;
   font-weight: 600;
 }
-#preview {
+#sessionActions {
+  position: absolute;
+  top: 0;
+  right: 0;
+  height: 44px;
+  padding: 0 18px;
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  background: white;
+  font-size: 13px;
+}
+#leaveEditor {
+  color: #48596e;
+}
+#saveState {
+  font-size: 12px;
+  color: #126147;
+  padding-right: 16px;
+  border-right: 1px solid #d6dfe9;
+}
+#saveState.pending {
+  color: #99510e;
+}
+#saveState::before {
+  content: '';
+  display: inline-block;
+  background: currentColor;
+  border-radius: 50%;
+  width: 6px;
+  height: 6px;
+  margin: 0 6px 2px 0;
+}
+dialog {
   width: 408px;
   padding: 22px 24px;
   border: 1px solid #cfdae7;
@@ -400,7 +487,7 @@ button.textAction:hover:enabled,
   color: inherit;
   box-shadow: 0 12px 40px #20304730;
 }
-#preview::backdrop {
+dialog::backdrop {
   background: #17253455;
 }
 #preview h3 {
@@ -412,19 +499,30 @@ button.textAction:hover:enabled,
   color: #52657a;
   font-size: 13px;
 }
-#replaceHint {
+#replaceHint,
+#discardHint,
+#guardHint {
   margin: 18px 0;
 }
-#preview form {
+.hint {
+  color: #52657a;
+  font-size: 13px;
+  margin: -8px 0 18px;
+}
+dialog form {
   display: flex;
   gap: 8px;
   justify-content: flex-end;
 }
-#confirmOpen {
+#confirmOpen,
+#confirmSaved,
+#downloadScore:has(+ [hidden]) {
   color: white;
   background: #285eac;
 }
-#confirmOpen:hover {
+#confirmOpen:hover,
+#confirmSaved:hover,
+#downloadScore:has(+ [hidden]):hover {
   background: #1e5096;
 }
 .sampleSheet {

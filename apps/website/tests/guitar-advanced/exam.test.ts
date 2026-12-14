@@ -8,18 +8,18 @@ import {
   createExamAttempt,
   getBestExamScore,
   getExamReadiness,
-  getLatestExamAttempt,
   gradeExamAttempt,
   setExamAnswer,
   setExamQuestionIndex,
   submitExamAttempt,
   validateExamContent
 } from '../../lib/guitar-advanced/exam'
+import { getLatestExamAttempt } from '../../lib/guitar-advanced/results'
 import type {
   ExamAttempt,
   GuitarAdvancedExam,
   GuitarProgressV4
-} from '../../lib/guitar-advanced/model'
+} from '../../lib/guitar-advanced/types'
 
 const time = '2026-10-18T12:00:00.000Z'
 const completed = (): GuitarProgressV4 => ({

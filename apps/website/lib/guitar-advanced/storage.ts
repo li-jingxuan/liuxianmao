@@ -6,7 +6,7 @@ import type {
   ExamQuestion,
   GuitarProgress,
   GuitarModuleId
-} from './model'
+} from './types'
 
 /** 同步存储边界；实现可抛出读写异常，由 store 决定保护或重试策略。 */
 export interface ProgressStorage {

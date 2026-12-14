@@ -1,4 +1,4 @@
-import { ExamAttemptPage } from '../../../../../components/GuitarAdvanced/ExamAttemptPage'
+import { ExamAttemptPage } from '../../../../../components/guitar-advanced/exam-attempt-page'
 import {
   GUITAR_ADVANCED_DATA,
   GUITAR_ADVANCED_EXAM

@@ -4,12 +4,14 @@ import type { ILXMScoreCommand } from '@liuxianmao/lxm-editor'
 import { useEditorHostWidth } from './workspace/use-editor-host-width'
 import { useWorkspaceOverlays } from './workspace/use-workspace-overlays'
 import { useScoreView } from './score/use-score-view'
-import { SCORE_ZOOM_LEVELS } from './score/score-view'
+import { SCORE_ZOOM_LEVELS, scoreZoomSteps } from './score/score-view'
 import {
   EditorHistoryPanel,
   EditorHistoryRail
 } from './workspace/EditorHistoryPanel'
 import { EditorFeedback } from './workspace/EditorFeedback'
+import type { RecognitionBatch } from './recognition/batch'
+import { RecognitionPanel } from './recognition/recognition-panel'
 
 import {
   buildLayout,
@@ -318,16 +320,18 @@ function isScoreScrollbarPointerDown(
 }
 
 export const EditorShell: React.FC<{
+  recognition?: RecognitionBatch
   navigation?: LxmEditorNavigation
   toolbar?: LxmEditorToolbar
   host?: EditorHost
   boundFileRef?: React.RefObject<BoundScoreFile | undefined>
-}> = ({ navigation, toolbar, host, boundFileRef }) => {
+}> = ({ navigation, toolbar, host, boundFileRef, recognition }) => {
   const session = useEditorSessionStore()
   const { token } = theme.useToken()
   const [messages, messageHolder] = message.useMessage()
   const { drafts, modals, idPrefix } = useEditorRuntime()
   const historyPanelId = `${idPrefix}editor-history-panel`
+  const recognitionPanelId = `${idPrefix}recognition-panel`
   const activeModal = useSyncExternalStore(
     modals.subscribe,
     modals.getSnapshot,
@@ -573,6 +577,14 @@ export const EditorShell: React.FC<{
   )
   const narrowPanels = layoutMode === 'compact' || layoutMode === 'narrow'
   const [editHistoryOpen, setHistoryOpen] = useState(false)
+  const [showRecognition, setShowRecognition] = useState(true)
+  const recognitionTrigger = useRef<HTMLButtonElement>(null)
+  const recognitionOpen =
+    !!recognition && showRecognition && !editHistoryOpen && !scoreReadOnly
+  const closeRecognition = () => {
+    setShowRecognition(false)
+    recognitionTrigger.current?.focus({ preventScroll: true })
+  }
   // 试听只覆盖面板的可见性。保留编辑时的布局偏好以及侧栏 owner，退出后自动恢复原布局和未应用草稿。
   const sidebarCollapsed = scoreReadOnly || editSidebarCollapsed
   const historyOpen = !scoreReadOnly && editHistoryOpen
@@ -641,6 +653,7 @@ export const EditorShell: React.FC<{
     }
     pendingPanel.current = null
     if (narrowPanels) setSidebarCollapsed(true)
+    setShowRecognition(false)
     setHistoryOpen(true)
     return true
   }, [scoreReadOnly, narrowPanels, sidebarCollapsed, canHideSidebar, session])
@@ -998,6 +1011,7 @@ export const EditorShell: React.FC<{
     window.dispatchEvent(new Event('resize'))
   }, [clearScorePointerInteraction])
   const scoreView = useScoreView({
+    fitPage: recognitionOpen,
     viewportRef: pageViewportRef,
     layoutWidth: lxmLayout?.width ?? 0,
     layoutHeight: lxmLayout?.height ?? 0,
@@ -1005,6 +1019,7 @@ export const EditorShell: React.FC<{
     onGeometryChange: onScoreGeometryChange
   })
   const scoreZoomTriggerRef = useRef<HTMLButtonElement>(null)
+  const { previousZoom, nextZoom } = scoreZoomSteps(scoreView.zoom)
 
   /** 音乐图元与图片渲染共享，选区变化不重新生成全部音乐。 */
   const scoreScene = useMemo(
@@ -1310,6 +1325,15 @@ export const EditorShell: React.FC<{
   ])
   useEffect(() => {
     const state = session.getState()
+    // 识谱结果没有本地文件基线或初始选区。换谱后先让用户核对标题和待导出状态。
+    if (state.requiresExportConfirmation) {
+      const frame = requestAnimationFrame(() =>
+        editorRootRef.current
+          ?.querySelector<HTMLElement>('[data-score-title]')
+          ?.focus({ preventScroll: true })
+      )
+      return () => cancelAnimationFrame(frame)
+    }
     if (!state.loadNotice && (state.fileBaseline || !state.selection)) return
     const frame = requestAnimationFrame(focusScore)
     return () => cancelAnimationFrame(frame)
@@ -4099,16 +4123,46 @@ export const EditorShell: React.FC<{
           className={styles.editorWorkspace}
           data-layout={layoutMode}
           data-history-open={historyOpen}
+          data-recognition-open={recognitionOpen || undefined}
           data-sidebar-collapsed={sidebarCollapsed}
           data-jump-audition-open={Boolean(playback.jumpRoute) || undefined}
         >
           <EditorHistoryRail
+            recognitionRef={recognitionTrigger}
+            recognition={
+              recognition && {
+                open: recognitionOpen,
+                panelId: recognitionPanelId,
+                onToggle: () => {
+                  if (recognitionOpen) return closeRecognition()
+                  pendingPanel.current = null
+                  setHistoryOpen(false)
+                  setShowRecognition(true)
+                  requestAnimationFrame(() =>
+                    workspaceRef.current
+                      ?.querySelector<HTMLElement>(
+                        '[data-recognition-panel] h2'
+                      )
+                      ?.focus()
+                  )
+                }
+              }
+            }
             open={historyOpen}
             panelId={historyPanelId}
             disabled={scoreReadOnly}
             buttonRef={historyTriggerRef}
             onToggle={() => (historyOpen ? closeHistory() : openHistory())}
           />
+          {recognition && (
+            <RecognitionPanel
+              id={recognitionPanelId}
+              batch={recognition}
+              open={recognitionOpen}
+              onClose={closeRecognition}
+              onPreview={fileFlow.openRecognizedScore}
+            />
+          )}
           <EditorHistoryPanel
             open={historyOpen}
             id={historyPanelId}
@@ -4596,14 +4650,8 @@ export const EditorShell: React.FC<{
               className={styles.scoreZoomStep}
               aria-label='缩小谱面'
               icon={<MinusOutlined />}
-              disabled={scoreView.zoom === SCORE_ZOOM_LEVELS[0]}
-              onClick={() =>
-                scoreView.setZoom(
-                  SCORE_ZOOM_LEVELS[
-                    SCORE_ZOOM_LEVELS.indexOf(scoreView.zoom) - 1
-                  ]
-                )
-              }
+              disabled={!previousZoom}
+              onClick={() => previousZoom && scoreView.setZoom(previousZoom)}
             />
             <Dropdown
               autoFocus
@@ -4613,10 +4661,15 @@ export const EditorShell: React.FC<{
               getPopupContainer={(trigger) => trigger.parentElement!}
               menu={{
                 selectable: true,
-                selectedKeys: [String(scoreView.zoom)],
-                items: SCORE_ZOOM_LEVELS.map((zoom) => ({
-                  key: String(zoom),
-                  label: `${zoom}%`,
+                selectedKeys: [
+                  scoreView.fitting ? 'fit' : String(scoreView.zoom)
+                ],
+                items: [
+                  ...(recognitionOpen ? [undefined] : []),
+                  ...SCORE_ZOOM_LEVELS
+                ].map((zoom) => ({
+                  key: zoom ? String(zoom) : 'fit',
+                  label: zoom ? `${zoom}%` : '适应宽度',
                   onClick: () => {
                     scoreView.setZoom(zoom)
                     // 选择档位后归还焦点；方向键和 Escape 仍由 Dropdown 处理。
@@ -4639,17 +4692,8 @@ export const EditorShell: React.FC<{
               className={styles.scoreZoomStep}
               aria-label='放大谱面'
               icon={<PlusOutlined />}
-              disabled={
-                scoreView.zoom ===
-                SCORE_ZOOM_LEVELS[SCORE_ZOOM_LEVELS.length - 1]
-              }
-              onClick={() =>
-                scoreView.setZoom(
-                  SCORE_ZOOM_LEVELS[
-                    SCORE_ZOOM_LEVELS.indexOf(scoreView.zoom) + 1
-                  ]
-                )
-              }
+              disabled={!nextZoom}
+              onClick={() => nextZoom && scoreView.setZoom(nextZoom)}
             />
           </div>
           <MusicTextSidebar

@@ -2,29 +2,31 @@ import type { Metadata } from 'next'
 import Image from 'next/image'
 import Link from 'next/link'
 import { ExternalLink } from 'lucide-react'
-import { HeroPreview } from '../components/marketing/HeroPreview'
-import { NewScoreEntry } from '../components/marketing/NewScoreEntry'
-import { ReleaseEntry } from '../components/marketing/ReleaseEntry'
+import { HeroPreview } from '../components/marketing/hero-preview'
+import { NewScoreEntry } from '../components/marketing/new-score-entry'
+import { ReleaseEntry } from '../components/marketing/release-entry'
 import {
   MarketingIcon,
   SiteFooter,
   SiteNav
-} from '../components/marketing/SiteChrome'
+} from '../components/marketing/site-chrome'
 import { scoreMedia } from '../components/marketing/marketing-assets'
 import styles from '../components/marketing/home.module.scss'
 import site from '../components/marketing/site.module.scss'
-import { JsonLd } from '../components/seo/JsonLd'
+import { JsonLd } from '../components/seo/json-ld'
 import {
   schemaContext,
   siteLanguage,
   siteUrls,
   websiteRef
-} from '../lib/site-seo'
-import { readWebsiteRelease, webReleaseNotice } from '../lib/website-release'
+} from '../lib/site/seo'
+import { readWebsiteRelease, webReleaseNotice } from '../lib/site/release'
 
 function homeDescription(webEditorOpen: boolean) {
   // 简介与首页入口使用同一发布开关。关闭期间只移除「在线」两字，元描述和结构化数据仍沿用同一份文案。
-  return `六线猫是一款吉他谱制作软件，支持${webEditorOpen ? '在线编辑' : '编辑'}吉他六线谱（TAB），添加简谱、歌词与和弦指法。可以试听曲谱、保存 .lxm 原谱或导出 A4 谱页，也提供 Windows 和 macOS 桌面版下载。`
+  return `六线猫是一款吉他谱制作软件，支持${
+    webEditorOpen ? '在线编辑' : '编辑'
+  }吉他六线谱（TAB），添加简谱、歌词与和弦指法。可以试听曲谱、保存 .lxm 原谱或导出 A4 谱页，也提供 Windows 和 macOS 桌面版下载。`
 }
 
 export function generateMetadata(): Metadata {

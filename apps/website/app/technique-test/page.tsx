@@ -12,7 +12,7 @@ import { createQualityScore } from '../../../../packages/lxm-editor/example/qual
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useCallback, useState, useSyncExternalStore } from 'react'
-import { websiteEditorResources } from '../../lib/editor-resources'
+import { websiteEditorResources } from '../../lib/editor/resources'
 import styles from './page.module.scss'
 
 /** 测试页独立会话；恢复只替换本页文档，不触碰编辑器谱面与历史。 */

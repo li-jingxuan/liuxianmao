@@ -1,4 +1,4 @@
-import type { GuitarAdvancedSettings } from '../../lib/guitar-advanced/model'
+import type { GuitarAdvancedSettings } from '../../lib/guitar-advanced/types'
 /** 课程内容保持 v2；进度 schema 独立演进到 v4。 */
 export const GUITAR_ADVANCED_SETTINGS = {
   contentVersion: 'v2',

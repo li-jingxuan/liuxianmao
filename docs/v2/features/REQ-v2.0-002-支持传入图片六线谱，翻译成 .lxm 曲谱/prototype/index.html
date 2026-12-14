@@ -12,12 +12,13 @@
   </head>
   <body>
     <main id="editor">
-      <header
-        class="toolbar"
-        role="img"
-        aria-label="六线猫官网编辑器菜单与制谱工具栏"
-      >
+      <header class="toolbar" aria-label="六线猫官网编辑器菜单与制谱工具栏">
         <span id="sessionTitle" hidden></span>
+        <div id="sessionActions" hidden>
+          <button id="leaveEditor" class="textAction">离开编辑器</button>
+          <span id="saveState" role="status"></span>
+          <button id="exportScore" class="textAction">导出 .lxm</button>
+        </div>
       </header>
       <div class="workspace" id="workspace">
         <nav class="rail" aria-label="左侧工具">
@@ -56,6 +57,7 @@
                 AI 辨认同一首曲子的连续六线谱，按页序合成一份
                 <code>.lxm</code> 曲谱。
               </p>
+              <small class="limits">静态 PNG、JPEG、WebP · 每张 ≤ 10 MiB</small>
               <div class="listHead">
                 <h2>谱页顺序</h2>
                 <small id="count">0 / 5</small>
@@ -66,14 +68,29 @@
               ><input
                 id="input"
                 type="file"
-                accept="image/*"
+                accept="image/png,image/jpeg,image/webp"
                 multiple
                 hidden
-              /><input id="replacement" type="file" accept="image/*" hidden />
-              <div id="notice" role="status"></div>
+              /><input
+                id="replacement"
+                type="file"
+                accept="image/png,image/jpeg,image/webp"
+                hidden
+              />
               <div id="feed" aria-live="polite" role="log"></div>
             </div>
             <div class="compose">
+              <div id="notice" role="status"></div>
+              <details id="skipped" hidden>
+                <summary></summary>
+                <ul></ul>
+              </details>
+              <div id="recovery" hidden>
+                <button id="adjust" class="textAction">返回调整谱页</button>
+                <button id="discard" class="textAction" aria-haspopup="dialog">
+                  放弃本批
+                </button>
+              </div>
               <button id="send" disabled>提交识谱</button>
             </div>
           </section>
@@ -107,9 +124,38 @@
       <h3 id="previewTitle"></h3>
       <p id="previewMeta"></p>
       <p id="replaceHint"></p>
+      <p class="hint">
+        打开后请导出 .lxm 到本地。新建转换任务会保留编辑器中的曲谱。
+      </p>
       <form method="dialog">
         <button autofocus>取消</button>
         <button id="confirmOpen" type="button">确认打开</button>
+      </form>
+    </dialog>
+    <dialog
+      id="discardDialog"
+      aria-labelledby="discardHeading"
+      aria-describedby="discardHint"
+    >
+      <h2 id="discardHeading">放弃本批识谱？</h2>
+      <p id="discardHint"></p>
+      <form method="dialog">
+        <button autofocus>取消</button>
+        <button id="confirmDiscard" type="button">确认放弃</button>
+      </form>
+    </dialog>
+    <dialog
+      id="exportGuard"
+      aria-labelledby="guardHeading"
+      aria-describedby="guardHint"
+    >
+      <h2 id="guardHeading">离开前导出曲谱？</h2>
+      <p id="guardHint" role="status"></p>
+      <form method="dialog">
+        <button autofocus id="stay">继续编辑</button>
+        <button type="button" id="skipExport">不导出并继续</button>
+        <button type="button" id="downloadScore">导出 .lxm</button>
+        <button type="button" id="confirmSaved" hidden>已下载，继续</button>
       </form>
     </dialog>
     <footer>
@@ -119,7 +165,7 @@
           <div>
             <p>
               官网 Web
-              识谱模拟。图片仅在本页使用，不外传。下载为固定的有音符示范曲谱。
+              识谱模拟。图片仅在本页使用。下载为固定样件，离开编辑器会恢复初始示例。
             </p>
             <label
               >新批次场景
@@ -138,7 +184,7 @@
           </div>
           <div>
             <label
-              >替换识别结果
+              >重提后识别结果
               <select id="replacementResult">
                 <option value="valid">六线谱</option>
                 <option value="invalid">仍为非六线谱</option>

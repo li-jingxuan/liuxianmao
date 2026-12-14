@@ -25,6 +25,8 @@ export function ScoreFilePanels({
 }) {
   const scoreTitle = document?.score.title ?? ''
   const title = scoreTitle.trim() || '未命名曲谱'
+  const firstExport = session.getState().requiresExportConfirmation
+  const confirmingExport = flow.panel === 'json' && !!flow.downloaded
   return (
     <>
       {flow.panel === 'new' && (
@@ -43,6 +45,7 @@ export function ScoreFilePanels({
         <ScoreImportModal
           session={session}
           nativeFile={flow.nativeImport}
+          recognizedFile={flow.recognizedImport}
           nativeBusy={flow.saving}
           nativeError={flow.error}
           canContinue={flow.checkDrafts}
@@ -50,7 +53,7 @@ export function ScoreFilePanels({
           onOpen={(candidate, name, version, sourceVersion) => {
             flow.requestReplacement(
               candidate,
-              'file',
+              flow.recognizedImport ? 'recognized' : 'file',
               version,
               name,
               sourceVersion
@@ -58,7 +61,7 @@ export function ScoreFilePanels({
           }}
         />
       )}
-      {flow.panel === 'json' && (
+      {flow.panel === 'json' && !confirmingExport && (
         <ScoreFileDialog title={exportLabel} onClose={flow.cancel}>
           <dl>
             <dt>曲名</dt>
@@ -132,13 +135,26 @@ export function ScoreFilePanels({
           </div>
         </ScoreFileDialog>
       )}
-      {flow.pending && !flow.host && (
-        <ScoreFileDialog title='离开前导出曲谱？' onClose={flow.cancel}>
-          <p>即将{flow.pending.label}。</p>
+      {/* 识谱首次主动导出与离开保护共用下载确认。只有离开或换谱才提供放弃选项、执行后续动作。 */}
+      {!flow.host && (flow.pending || confirmingExport) && (
+        <ScoreFileDialog
+          title={
+            firstExport && flow.downloaded
+              ? '确认曲谱已下载'
+              : firstExport && flow.pending?.kind === 'replacement'
+                ? '换谱前导出当前曲谱？'
+                : '离开前导出曲谱？'
+          }
+          onClose={flow.cancel}
+        >
+          {flow.pending && <p>即将{flow.pending.label}。</p>}
           {flow.downloaded ? (
             <p role='status'>
               已发起{SCORE_FILE_LABEL}下载「{flow.downloaded}
-              」。请确认文件已下载，再继续。
+              」。
+              {firstExport
+                ? '请在本地确认文件已保存。'
+                : '请确认文件已下载，再继续。'}
             </p>
           ) : (
             <p>
@@ -157,9 +173,18 @@ export function ScoreFilePanels({
             </Button>
             {flow.downloaded ? (
               <>
-                <Button onClick={() => flow.exportJson(true)}>重新下载</Button>
-                <Button type='primary' onClick={() => flow.finishLeave(false)}>
-                  已下载，继续
+                <Button onClick={() => flow.exportJson(!!flow.pending)}>
+                  重新下载
+                </Button>
+                <Button
+                  type='primary'
+                  onClick={
+                    confirmingExport
+                      ? flow.confirmExport
+                      : () => flow.finishLeave(false)
+                  }
+                >
+                  {confirmingExport ? '已下载' : '已下载，继续'}
                 </Button>
               </>
             ) : (
@@ -168,7 +193,7 @@ export function ScoreFilePanels({
                   不导出并继续
                 </Button>
                 <Button type='primary' onClick={() => flow.exportJson(true)}>
-                  {exportLabel}
+                  {firstExport ? '导出 .lxm' : exportLabel}
                 </Button>
               </>
             )}

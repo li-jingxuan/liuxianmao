@@ -23,6 +23,7 @@ import {
 
 export type ScoreFilePanel = 'new' | 'import' | 'json'
 type PendingAction = {
+  kind: 'replacement' | 'navigation'
   label: string
   version: EditorSessionVersion
   run: (discard: boolean) => void
@@ -36,6 +37,12 @@ export type NativeImport = EditorHostFile & {
   bytes: ArrayBuffer
   path?: string
   version: EditorSessionVersion
+}
+export type RecognizedImport = Pick<NativeImport, 'name' | 'bytes' | 'version'>
+type Download = {
+  name: string
+  /** 只有识谱首次导出需要等用户确认。普通下载和桌面另存沿用原有回执。 */
+  version?: EditorSessionVersion
 }
 
 export function useScoreFileFlow({
@@ -57,9 +64,18 @@ export function useScoreFileFlow({
   host?: EditorHost
   boundFileRef?: RefObject<BoundScoreFile | undefined>
 }) {
-  const [panel, setPanel] = useState<ScoreFilePanel>()
+  // 取回的字节只属于本次预览。关窗、草稿阻断或进入旧谱保护时一起释放，避免污染下次本地导入。
+  const [opened, setOpened] = useState<ScoreFilePanel | RecognizedImport>()
+  // 取件回调可能来自点击时的旧渲染，须同步判断文件面板是否已被后续操作占用。
+  const panelOpen = useRef(false)
+  const setPanel = (next: typeof opened) => {
+    panelOpen.current = !!next
+    setOpened(next)
+  }
+  const recognizedImport = typeof opened === 'object' ? opened : undefined
+  const panel = typeof opened === 'object' ? 'import' : opened
   const [pending, setPending] = useState<PendingAction>()
-  const [downloaded, setDownloaded] = useState('')
+  const [download, setDownload] = useState<Download>()
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const [nativeImport, setNativeImport] = useState<NativeImport>()
@@ -125,6 +141,7 @@ export function useScoreFileFlow({
   const checkDrafts = (trigger = origin.current, afterDiscard?: () => void) => {
     if (!isBlocked?.()) return true
     setPanel(undefined)
+    setDownload(undefined)
     onBlocked?.(trigger, afterDiscard)
     return false
   }
@@ -139,7 +156,7 @@ export function useScoreFileFlow({
     setPending(undefined)
     pendingRef.current?.onCancel?.()
     pendingRef.current = undefined
-    setDownloaded('')
+    setDownload(undefined)
     setError('')
     // 等工作区的浮层协调器解除背景 inert，再恢复文件菜单入口焦点。
     requestAnimationFrame(() =>
@@ -195,31 +212,59 @@ export function useScoreFileFlow({
     setNotice('')
     if (host && next === 'import') void openNative()
     else setPanel(next)
+    // 识谱首次主动导出与原型一致，直接在菜单点击中发起下载，失败时保留导出面板供重试。
+    if (
+      !host &&
+      next === 'json' &&
+      session.getState().requiresExportConfirmation
+    )
+      exportJson(false)
   }
 
-  const confirmLeave = (
-    label: string,
-    run: PendingAction['run'],
+  const openRecognizedScore = (
+    name: string,
+    bytes: ArrayBuffer,
     version: EditorSessionVersion,
-    onCancel?: () => void
-  ) => {
+    trigger: HTMLElement | null
+  ): void => {
+    // 桌面打开必须经过本机登记。官网异步取件也不能顶掉取件期间打开的其他文件弹窗。
+    if (host) return
+    if (panelOpen.current || pendingRef.current) {
+      showNotice('warning', '请先完成当前文件操作，再重新打开识谱预览。')
+      return
+    }
+    if (!sameEditorVersion(session.getState(), version)) {
+      showNotice('warning', '取件期间曲谱已变化，请重新打开识谱预览。')
+      return
+    }
+    if (!checkDrafts(trigger)) return
+    origin.current = trigger
+    setError('')
+    setNotice('')
+    setPanel({ name, bytes, version })
+  }
+
+  const confirmLeave = (action: PendingAction) => {
     setPanel(undefined)
     setNativeImport(undefined)
-    setDownloaded('')
+    setDownload(undefined)
     setError('')
-    const action = { label, run, version, onCancel }
     pendingRef.current = action
     setPending(action)
   }
 
   const requestReplacement = (
     document: ILXMDocument,
-    source: 'file' | 'new',
+    source: 'file' | 'new' | 'recognized',
     version: EditorSessionVersion,
     filename?: string,
     sourceVersion?: number
   ) => {
-    if (host && (nativeTask.current || pendingRef.current)) return
+    if (
+      host &&
+      (source === 'recognized' || nativeTask.current || pendingRef.current)
+    )
+      return
     if (!checkDrafts()) return
     const current = session.getState()
     if (!sameEditorVersion(current, version)) {
@@ -286,11 +331,12 @@ export function useScoreFileFlow({
       } else setError(result.errors.join('；'))
     }
     if (selectScoreFileStatus(current) === 'pending') {
-      confirmLeave(
-        source === 'new' ? '新建曲谱' : `打开「${filename}」`,
-        replace,
+      confirmLeave({
+        kind: 'replacement',
+        label: source === 'new' ? '新建曲谱' : `打开「${filename}」`,
+        run: replace,
         version
-      )
+      })
     } else void replace()
   }
 
@@ -306,7 +352,12 @@ export function useScoreFileFlow({
     const current = session.getState()
     if (selectScoreFileStatus(current) !== 'pending') return true
     origin.current = trigger
-    confirmLeave(label, run, captureEditorVersion(current))
+    confirmLeave({
+      kind: 'navigation',
+      label,
+      run,
+      version: captureEditorVersion(current)
+    })
     return false
   }
 
@@ -328,12 +379,13 @@ export function useScoreFileFlow({
       return
     }
     origin.current = null
-    confirmLeave(
-      '关闭窗口',
-      () => host.resolveClose(true),
-      captureEditorVersion(state),
-      () => host.resolveClose(false)
-    )
+    confirmLeave({
+      kind: 'navigation',
+      label: '关闭窗口',
+      run: () => host.resolveClose(true),
+      version: captureEditorVersion(state),
+      onCancel: () => host.resolveClose(false)
+    })
   }
 
   const currentAction = () => {
@@ -341,7 +393,7 @@ export function useScoreFileFlow({
     if (!action) return
     // 留在确认框期间仍可能有宿主写入或文件替换，下载与继续离开都重新核对原版本。
     if (!sameEditorVersion(session.getState(), action.version)) {
-      setDownloaded('')
+      setDownload(undefined)
       setError('当前曲谱已变化，请继续编辑后重新发起此操作。')
       return
     }
@@ -354,13 +406,37 @@ export function useScoreFileFlow({
     return action
   }
 
+  /** 浏览器只报告下载已发起。首次确认时以下载瞬间的快照为准，即使编辑后撤销也需要重下。 */
+  const recordConfirmedDownload = () => {
+    if (!download) return false
+    const { version } = download
+    if (!version) return true
+    const current = session.getState()
+    if (!version.document || !sameEditorVersion(current, version)) {
+      setDownload(undefined)
+      setError('下载期间曲谱已变化，请重新导出。')
+      return false
+    }
+    current.recordScoreExport(version.document, version.sessionVersion)
+    return true
+  }
+
+  const confirmExport = () => {
+    if (panel !== 'json' || !download?.version || !checkDrafts()) return
+    if (recordConfirmedDownload()) cancel()
+  }
+
   const finishLeave = (discard: boolean) => {
     const action = currentAction()
-    if (!action || (host && nativeTask.current) || (!discard && !downloaded))
+    if (
+      !action ||
+      (host && nativeTask.current) ||
+      (!discard && !recordConfirmedDownload())
+    )
       return
     pendingRef.current = undefined
     setPending(undefined)
-    setDownloaded('')
+    setDownload(undefined)
     setError('')
     action.run(discard)
   }
@@ -423,7 +499,7 @@ export function useScoreFileFlow({
       // 桌面另存只输出副本，不切换谱库条目，也不清除待保存状态。离开确认中的另存完成后，
       // 仍可重试保存到谱库、继续编辑或明确放弃；只有库内保存成功可以自动继续。
       if (exportCopy) {
-        if (action) setDownloaded(result.value.name)
+        if (action) setDownload({ name: result.value.name })
         else showNotice('success', `已另存「${result.value.name}」。`)
         return
       }
@@ -466,16 +542,21 @@ export function useScoreFileFlow({
     if (forLeave ? !currentAction() : !checkDrafts()) return
     const state = session.getState()
     if (!state.document) return
-    if (forLeave) setDownloaded('')
+    setDownload(undefined)
     setError('')
     const result = downloadScoreFile(state.document)
     if (!result.ok) {
       setError(result.errors.join('；'))
       return
     }
-    // 浏览器成功发起下载后更新保存基线，后续文档修改会重新进入待导出状态。
+    // 同一次识谱打开可能从未留下本地副本。主动导出、换谱和离开均在确认后才建立首个基线。
+    if (!host && state.requiresExportConfirmation) {
+      setDownload({ name: result.name, version: captureEditorVersion(state) })
+      return
+    }
+    // 普通导入、新建以及首次确认后的后续下载保持原来的基线更新时机。
     session.getState().recordScoreExport(state.document, state.sessionVersion)
-    if (forLeave) setDownloaded(result.name)
+    if (forLeave) setDownload({ name: result.name })
     else {
       cancel()
       showNotice('success', `已发起${SCORE_FILE_LABEL}下载「${result.name}」。`)
@@ -486,19 +567,22 @@ export function useScoreFileFlow({
   return {
     panel,
     pending,
-    downloaded,
+    downloaded: download?.name ?? '',
     error,
     notice,
     nativeImport,
+    recognizedImport,
     saving,
     host,
     isNativeBusy,
     cancel,
     showPanel,
+    openRecognizedScore,
     requestReplacement,
     requestNavigation,
     requestClose,
     finishLeave,
+    confirmExport,
     exportJson,
     saveNative,
     checkDrafts,

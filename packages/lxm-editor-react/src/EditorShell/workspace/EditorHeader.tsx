@@ -19,7 +19,7 @@ import type { ScoreFilePanel } from '../output/use-score-file-flow'
 import { useShortcutPlatform } from '../session/EditorShortcutReference'
 import { shortcutKeys } from '../session/editor-shortcuts'
 import type { ScoreZoom } from '../score/score-view'
-import { SCORE_ZOOM_LEVELS } from '../score/score-view'
+import { scoreZoomSteps } from '../score/score-view'
 import { SCORE_FILE_LABEL } from '../output/score-file'
 import styles from './EditorHeader.module.scss'
 
@@ -103,7 +103,7 @@ export const EditorHeader = ({
   canRedo: boolean
   sidebarCollapsed: boolean
   sidebarToggleDisabled?: boolean
-  zoom: ScoreZoom
+  zoom: number
   onFileAction: (
     action: Exclude<ScoreFilePanel, 'json'> | 'home',
     trigger: HTMLButtonElement
@@ -132,9 +132,7 @@ export const EditorHeader = ({
   const focusLastMenuItem = useRef<MenuName | undefined>(undefined)
   const [openMenu, setOpenMenu] = useState<MenuName>()
   const platform = useShortcutPlatform()
-  const zoomIndex = SCORE_ZOOM_LEVELS.indexOf(zoom)
-  const previousZoom = SCORE_ZOOM_LEVELS[zoomIndex - 1]
-  const nextZoom = SCORE_ZOOM_LEVELS[zoomIndex + 1]
+  const { previousZoom, nextZoom } = scoreZoomSteps(zoom)
   const scoreTitle = empty ? '曲谱编辑器' : title || '未命名曲谱'
   const { homeHref, homeLabel, learningHref, renderLink } = navigation ?? {}
 
@@ -469,7 +467,12 @@ export const EditorHeader = ({
           ])}
         </nav>
       </div>
-      <strong className={styles.editorHeading} title={scoreTitle}>
+      <strong
+        data-score-title
+        tabIndex={-1}
+        className={styles.editorHeading}
+        title={scoreTitle}
+      >
         {scoreTitle}
       </strong>
       {!empty && (

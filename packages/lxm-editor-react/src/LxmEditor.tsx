@@ -18,6 +18,7 @@ import type {
   LxmEditorToolbar
 } from './editor-integration.js'
 import type { EditorHost } from './editor-host.js'
+import type { ScoreRecognition } from './score-recognition.js'
 import page from './editor-page.module.scss'
 
 // 保留工作区既有色彩和 Ant Design 控件密度。配置仅作用于编辑器子树和它打开的 Portal。
@@ -61,6 +62,8 @@ export interface LxmEditorProps {
   /** 整页编辑采用 Web 工作台的视口高度和 1400px 最小画布，窄窗可横向滚动。 */
   fullPage?: boolean
   host?: EditorHost
+  /** 提供完整的识谱和成品保存能力后才显示入口，默认保持离线工作台。 */
+  scoreRecognition?: ScoreRecognition
   toolbar?: LxmEditorToolbar
   navigation?: LxmEditorNavigation
   resources?: LxmEditorResources

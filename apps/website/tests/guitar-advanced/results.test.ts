@@ -20,7 +20,7 @@ import {
 import type {
   ExamAttempt,
   GuitarProgressV4
-} from '../../lib/guitar-advanced/model'
+} from '../../lib/guitar-advanced/types'
 
 const submitWithFirstAnswer = (
   id: string,
@@ -114,6 +114,38 @@ describe('R6 result and review selectors', () => {
         (item) => item.questionId === questionId
       )
     ).toBe(false)
+  })
+
+  it('falls back past an invalid snapshot but clears previous mistakes after a perfect attempt', () => {
+    const wrong = submitWithFirstAnswer(
+      'wrong',
+      false,
+      '2026-10-18T10:00:00.000Z'
+    )
+    const correct = submitAllCorrect('correct', '2026-10-18T11:00:00.000Z')
+    const invalid = { ...correct, questionSnapshot: [] }
+    const review = (latest: ExamAttempt) =>
+      getExamQuestionReviewItems(
+        data,
+        { ...initial, examAttempts: [wrong, latest] },
+        [exam]
+      )
+
+    expect(review(invalid)[0]?.attemptId).toBe(wrong.id)
+    expect(review(correct)).toEqual([])
+  })
+
+  it('ignores drafts and resolves tied submission times by ID without reordering the source', () => {
+    const time = '2026-10-18T10:00:00.000Z'
+    const first = submitAllCorrect('a', time)
+    const second = submitAllCorrect('b', time)
+    const draft = createExamAttempt(exam, 'draft', '2026-10-18T12:00:00.000Z')
+    const attempts = Object.freeze([second, draft, first])
+
+    expect(getLatestExamAttempt(attempts)).toBe(first)
+    expect(getBestExamAttempt(attempts, exam.id)).toBe(first)
+    expect(getLatestExamAttempt(attempts, 'other')).toBeNull()
+    expect(getLatestExamAttempt([draft])).toBeNull()
   })
 
   it('selects latest and best attempt deterministically and keeps versions separate', () => {

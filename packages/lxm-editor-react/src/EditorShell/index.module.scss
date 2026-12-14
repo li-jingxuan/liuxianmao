@@ -30,8 +30,12 @@
   &[data-sidebar-collapsed='true'] {
     --sidebar-column-width: 0px;
   }
-  &[data-layout='wide'][data-history-open='true'] {
+  &[data-layout='wide'][data-history-open='true'],
+  &[data-recognition-open='true'] {
     --history-column-width: var(--history-panel-width);
+  }
+  > [data-recognition-panel] {
+    grid-area: 1 / 2;
   }
   &[data-layout='compact'],
   &[data-layout='narrow'] {

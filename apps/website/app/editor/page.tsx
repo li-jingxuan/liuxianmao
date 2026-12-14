@@ -1,13 +1,13 @@
 import type { Metadata } from 'next'
-import { JsonLd } from '../../components/seo/JsonLd'
+import { JsonLd } from '../../components/seo/json-ld'
 import {
   schemaContext,
   siteLanguage,
   siteUrls,
   websiteRef
-} from '../../lib/site-seo'
-import { isInternalPreviewOpen } from '../../lib/website-release'
-import { EditorWorkspace } from './EditorWorkspace'
+} from '../../lib/site/seo'
+import { isInternalPreviewOpen } from '../../lib/site/release'
+import { EditorWorkspace } from './editor-workspace'
 
 const editorDetails = {
   name: '六线猫在线吉他六线谱编辑器',

@@ -280,6 +280,11 @@ const audit =
     null,
     2
   ) + '\n'
+// 只读构建校验允许格式化工具调整换行和缩进，仍逐项核对数据、字段顺序和数组顺序。
+// 发布写入沿用下面的字节级保护，避免改写已经发布的同版本和弦库。
+const readGeneratedJson = (file) =>
+  JSON.stringify(JSON.parse(readFileSync(file, 'utf8')), null, 2) + '\n'
+
 if (process.argv.includes('--write')) {
   mkdirSync(target, { recursive: true })
   if (
@@ -297,12 +302,12 @@ if (process.argv.includes('--write')) {
   writeFileSync(auditDestination, audit)
 } else {
   if (
-    readFileSync(destination, 'utf8') !== serialized ||
-    readFileSync(`${target}manifest.json`, 'utf8') !==
+    readGeneratedJson(destination) !== serialized ||
+    readGeneratedJson(`${target}manifest.json`) !==
       JSON.stringify(manifest, null, 2) + '\n'
   )
     throw new Error('Generated catalog/manifest do not match repository data')
-  if (readFileSync(auditDestination, 'utf8') !== audit)
+  if (readGeneratedJson(auditDestination) !== audit)
     throw new Error('Generated audit does not match repository data')
 }
 console.log(

@@ -73,10 +73,10 @@ curl -fsS http://127.0.0.1:3100/api/test
 
 当前框架使用 `@koa/router`。三个 GET 路由集中注册在 `src/router/index.ts`，`server.ts` 使用 `router.routes()` 分发请求，使用 `router.allowedMethods()` 处理 `OPTIONS` 和不允许的请求方法。统一错误响应保留 `405` 的 `Allow` 响应头。 [Koa Router 文档](https://github.com/koajs/router#routerallowedmethods)
 
-- **CORS 暂缓。** 两个探针供进程监控使用，当前没有浏览器跨来源调用场景。出现此类调用时，再确认允许的来源和启用范围。
+- **跨域请求。** [CORS 中间件](../../../../apps/server/src/cors.ts)仅处理 `/api/`，支持带 Cookie 的 GET、POST 和 JSON 请求预检。生产仅允许 `https://www.liuxianmao.com`，`--dev` 下仅允许本机回环来源。探针不开放跨域读取。
 - **上传表单。** 识谱路由直接读取 `multipart/form-data`，其他基础路由无需解析请求体。 [001 API](<../REQ-v2.0-001-增加轻量型 Nodejs 服务/README.md#第一个业务接口>)
 
-`middleware.ts` 自行实现两项公共行为。注册顺序为请求 ID 与访问日志 → 统一错误响应 → 路由 → 方法检查。
+`middleware.ts` 自行实现两项公共行为。注册顺序为请求 ID 与访问日志 → 统一错误响应 → CORS → 路由 → 方法检查。
 
 1. **请求 ID 与访问日志。** 生成请求 ID，写入 `ctx.state` 和响应头 `X-Request-Id`。响应完成或连接提前关闭时只记录一条结构化访问日志，含方法、路由模板、状态、耗时、结束原因和请求 ID。未匹配路径用固定占位符，提前断连单独标记。
 2. **统一错误响应。** 等路由和方法检查结束后，统一格式化 `404` 和 `405`。已知异常映射为公开状态、错误码和提示，未知异常返回 `500 INTERNAL_ERROR`。响应头已发送时记录异常并结束流。日志只保留脱敏后的错误信息，排除查询串、请求体、凭据和本地文件路径。
@@ -99,13 +99,11 @@ curl -fsS http://127.0.0.1:3100/api/test
 
 ## 仓库部署接点
 
-`server.Dockerfile` 在 Node 24 Bookworm slim 中构建服务，并检查 SQLite 和图片解码能否在运行镜像中加载。运行镜像包含编译产物、迁移和生产依赖，使用 `node` 用户启动。Compose 将 `server` 发布到宿主机回环端口 `3100`，通过容器内 `/readyz` 检查就绪，停止宽限期为 20 秒。部署前由宿主机预建 `/var/lib/liuxianmao`，授权给镜像内的 `node` 用户（UID/GID 1000），用于挂载 `DATA_DIR`。 [服务镜像](../../../../deploy/aliyun-v2/server.Dockerfile) · [Compose](../../../../deploy/aliyun-v2/compose.yaml)
+`server/Dockerfile` 在 Node 24 Bookworm slim 中构建服务，并检查 SQLite 和图片解码能否在运行镜像中加载。运行镜像包含编译产物、迁移和生产依赖，使用 `node` 用户启动。Compose 将 `server` 发布到宿主机回环端口 `3100`，通过容器内 `/readyz` 检查就绪，停止宽限期为 20 秒。部署前由宿主机预建 `/var/lib/liuxianmao`，授权给镜像内的 `node` 用户（UID/GID 1000），用于挂载 `DATA_DIR`。 [服务镜像](../../../../deploy/aliyun-v2/server/Dockerfile) · [Compose](../../../../deploy/aliyun-v2/compose.yaml)
 
-官网部署脚本启用 `server` profile，等待 `web` 和 `server` 就绪。Compose 从部署仓库根 `.env` 或进程环境读取配置，并在 `server.environment` 注入 `PORT`、`DATA_DIR`、`API_KEY` 和 `MODEL`。`DATA_DIR` 默认是 `/var/lib/liuxianmao`，覆盖时同一个绝对路径用作宿主机目录和容器挂载目标。密钥仅随 `server` 启动注入。Nginx 将识谱和取件路径转发到 `server` 的宿主机回环端口，通用入口继续转发到 Next.js。 [部署脚本](../../../../deploy/aliyun-v2/deploy.sh) · [Nginx](../../../../deploy/aliyun-v2/nginx.conf) · [001 代理约定](<../REQ-v2.0-001-增加轻量型 Nodejs 服务/README.md#运行配置与官网接入>)
+[阿里云发布脚本](../../../../deploy/aliyun-v2/README.md) 可选择 `website`、`server` 或 `all`，只等待本次发布的服务就绪。Compose 从部署仓库根 `.env` 或进程环境读取配置，并在 `server.environment` 注入 `PORT`、`DATA_DIR`、`API_KEY` 和 `MODEL`。`DATA_DIR` 默认是 `/var/lib/liuxianmao`，覆盖时同一个绝对路径用作宿主机目录和容器挂载目标。密钥仅随 `server` 启动注入。Nginx 将识谱和取件路径转发到 `server` 的宿主机回环端口，通用入口继续转发到 Next.js。 [部署脚本](../../../../deploy/aliyun-v2/deploy.sh) · [Nginx](../../../../deploy/aliyun-v2/nginx.conf) · [001 代理约定](<../REQ-v2.0-001-增加轻量型 Nodejs 服务/README.md#运行配置与官网接入>)
 
-001 引入曲谱 Core 工作区依赖时，服务镜像和 `server-checks` 同步纳入所需工作区包的安装与构建。发布镜像需验证可加载 Core 和 SQLite 驱动，并携带 001 的数据库迁移。
-
-Woodpecker 的 `server-checks` 使用 Node 24 和独立的依赖安装目录，运行服务包类型检查、构建与验收测试。 [CI 配置](../../../../.woodpecker.yaml)
+服务镜像单独构建曲谱 Core 和服务端，无需官网源码。发布镜像需验证可加载 Core 和 SQLite 驱动，并携带 001 的数据库迁移。
 
 ## 验收场景
 

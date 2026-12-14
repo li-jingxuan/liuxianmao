@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises'
 import path from 'node:path'
-import { isIdealPreviewOpen } from '../../../../lib/website-release'
+import { isIdealPreviewOpen } from '../../../../lib/site/release'
 
 const assets = new Map([
   ['editor.png', 'image/png'],

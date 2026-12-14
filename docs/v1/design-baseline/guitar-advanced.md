@@ -2,13 +2,13 @@
 
 ## 学习与练习
 
-- 首页「吉他进阶」进入 `/guitar-advanced`。学习总览提供「节奏与拍点」「和弦与进行」「音阶与指板」「弹奏技巧」四个模块，可自由进入。总览显示整体和模块完成度，「继续学习」或「继续练习」定位到待完成的内容。 [路由入口](../../../apps/website/app/guitar-advanced/page.tsx) · [学习总览](../../../apps/website/components/GuitarAdvanced/LearningPathOverview.tsx) · [学习导航测试](../../../apps/website/tests/guitar-advanced/navigation.test.tsx)
-- 四个模块合计 8 节理论、6 项练习。理论通过「完成本节」计入进度。练习支持单选、多选、排序和指板选点，提交后显示答题结果、正确答案与解析。答错也计为完成，可重新练习复习错题。练习未提交的答案刷新后重置。 [课程与题目](../../../apps/website/data/guitar-advanced/guitar-advanced.data.ts) · [练习实现](../../../apps/website/components/GuitarAdvanced/PracticeQuestion.tsx) · [评分测试](../../../apps/website/tests/guitar-advanced/grading.test.ts)
+- 首页「吉他进阶」进入 `/guitar-advanced`。学习总览提供「节奏与拍点」「和弦与进行」「音阶与指板」「弹奏技巧」四个模块，可自由进入。总览显示整体和模块完成度，「继续学习」或「继续练习」定位到待完成的内容。 [路由入口](../../../apps/website/app/guitar-advanced/page.tsx) · [学习总览](../../../apps/website/components/guitar-advanced/learning-path-overview.tsx) · [学习导航测试](../../../apps/website/tests/guitar-advanced/navigation.test.tsx)
+- 四个模块合计 8 节理论、6 项练习。理论通过「完成本节」计入进度。练习支持单选、多选、排序和指板选点，提交后显示答题结果、正确答案与解析。答错也计为完成，可重新练习复习错题。练习未提交的答案刷新后重置。 [课程与题目](../../../apps/website/data/guitar-advanced/guitar-advanced.data.ts) · [练习实现](../../../apps/website/components/guitar-advanced/practice-question.tsx) · [评分测试](../../../apps/website/tests/guitar-advanced/grading.test.ts)
 
 ## 综合考试
 
-- `/guitar-advanced/exam` 列出未完成的前置内容，8 节理论和 6 项练习全部完成后解锁。固定考试共 12 题，四模块各 3 题、25 分，总分 100，80 分及以上通过。答题可前后切换或按题号定位，暂存后可继续同一份答卷。提交前确认，未答题按 0 分计，交卷后答案锁定。 [考试入口](../../../apps/website/components/GuitarAdvanced/ExamLandingPage.tsx) · [答卷实现](../../../apps/website/components/GuitarAdvanced/ExamAttemptPage.tsx) · [解锁、续答与提交测试](../../../apps/website/tests/guitar-advanced/exam-store.test.ts)
-- 提交后进入 `/guitar-advanced/exam/result/[attemptId]`，可看总分、通过状态、用时、模块得分、成绩历史和本次错题。`/guitar-advanced/progress` 汇总总体和模块进度、考试成绩及练习和考试错题，可返回相关理论或练习、标记考试错题已复习，或再次考试。历史成绩及考试错题依据提交时的答卷快照，重考后同题待复习状态按新的答卷计算。 [结果页](../../../apps/website/components/GuitarAdvanced/ExamResultPage.tsx) · [学习进度页](../../../apps/website/components/GuitarAdvanced/ProgressPage.tsx) · [成绩与复习测试](../../../apps/website/tests/guitar-advanced/results.test.ts)
+- `/guitar-advanced/exam` 列出未完成的前置内容，8 节理论和 6 项练习全部完成后解锁。固定考试共 12 题，四模块各 3 题、25 分，总分 100，80 分及以上通过。答题可前后切换或按题号定位，暂存后可继续同一份答卷。提交前确认，未答题按 0 分计，交卷后答案锁定。 [考试入口](../../../apps/website/components/guitar-advanced/exam-landing-page.tsx) · [答卷实现](../../../apps/website/components/guitar-advanced/exam-attempt-page.tsx) · [解锁、续答与提交测试](../../../apps/website/tests/guitar-advanced/exam-store.test.ts)
+- 提交后进入 `/guitar-advanced/exam/result/[attemptId]`，可看总分、通过状态、用时、模块得分、成绩历史和本次错题。`/guitar-advanced/progress` 汇总总体和模块进度、考试成绩及练习和考试错题，可返回相关理论或练习、标记考试错题已复习，或再次考试。历史成绩及考试错题依据提交时的答卷快照，重考后同题待复习状态按新的答卷计算。 [结果页](../../../apps/website/components/guitar-advanced/exam-result-page.tsx) · [学习进度页](../../../apps/website/components/guitar-advanced/progress-page.tsx) · [成绩与复习测试](../../../apps/website/tests/guitar-advanced/results.test.ts)
 
 ## 本地记录
 

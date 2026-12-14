@@ -1,4 +1,4 @@
-import type { GuitarAdvancedData } from '../../lib/guitar-advanced/model'
+import type { GuitarAdvancedData } from '../../lib/guitar-advanced/types'
 import { GUITAR_ADVANCED_COURSES } from './guitar-advanced.data'
 import { GUITAR_ADVANCED_SCORE_EXAMPLES } from './score-examples.data'
 import { GUITAR_ADVANCED_DIAGRAMS } from './diagrams.data'

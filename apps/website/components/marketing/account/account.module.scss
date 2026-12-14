@@ -1,0 +1,337 @@
+// 复用官网 SiteNav 的字号和主题变量，账号组件不改变发布入口、页面滚动和主导航选中态。
+.account {
+  --danger: #b42338;
+  position: relative;
+  align-self: center;
+  font-size: 15px;
+
+  button:disabled,
+  [aria-disabled='true'] {
+    cursor: default;
+    color: var(--muted);
+  }
+}
+.accountButton,
+.loginButton,
+.panel button,
+.toast,
+.dialog h2,
+.field {
+  display: flex;
+  align-items: center;
+}
+.loginButton,
+.actions button[type='submit'] {
+  background: var(--blue);
+  color: white;
+  font-weight: 650;
+  border-radius: 7px;
+  padding-inline: 16px;
+  &:enabled:not([aria-disabled='true']):hover {
+    background: #193bb5;
+  }
+  &:disabled,
+  &[aria-disabled='true'] {
+    background: #506dbd;
+    color: white;
+  }
+}
+.accountButton,
+.loginButton {
+  min-height: 38px;
+  min-width: 116px;
+  justify-content: center;
+  gap: 8px;
+}
+.accountButton {
+  font-weight: 550;
+  &:hover,
+  &[aria-expanded='true'] {
+    color: var(--blue);
+  }
+  &[aria-expanded='true'] svg:last-child {
+    transform: rotate(180deg);
+  }
+  // 导航仅占一行。完整用户名和脱敏联系方式允许在菜单内换行，长邮箱也不挤出菜单。
+  span {
+    max-width: 150px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
+.accountButton svg:first-child,
+.summary svg {
+  padding: 6px;
+  background: #e7eeff;
+  color: var(--blue);
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+}
+.panel {
+  position: absolute;
+  top: calc(100% + 10px);
+  right: 0;
+  z-index: 3;
+  width: 264px;
+  background: white;
+  border: 1px solid var(--line);
+  box-shadow: 0 10px 32px #14234c20;
+  border-radius: 12px;
+  padding: 7px;
+  font-size: 14px;
+  hr {
+    border-color: var(--line);
+    margin: 6px 12px;
+  }
+  button {
+    width: 100%;
+    height: 40px;
+    gap: 10px;
+    padding-inline: 12px;
+    svg {
+      width: 18px;
+      height: 18px;
+    }
+    &:hover,
+    &:focus-visible {
+      color: var(--blue);
+      background: #eff4ff;
+    }
+  }
+}
+.account .panel button:focus-visible {
+  outline-offset: -2px;
+  outline-width: 2px;
+}
+.summary {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+  border-bottom: 1px solid var(--line);
+  margin: 10px 12px 6px;
+  padding-bottom: 15px;
+  overflow-wrap: anywhere;
+  svg {
+    width: 40px;
+    height: 40px;
+    padding: 9px;
+  }
+  strong {
+    display: block;
+    font-size: 16px;
+    line-height: 1.4;
+  }
+  span {
+    display: block;
+    margin-top: 3px;
+    color: var(--muted);
+    font-size: 13px;
+  }
+}
+
+// 原生 dialog 负责模态焦点和遮罩。沿用官网发布提示的宽度、留白和阴影，
+// 高度保留出错提示空间，低高度窗口只在弹窗内部滚动。
+.dialog {
+  width: 440px;
+  max-height: calc(100dvh - 32px);
+  padding: 31px 31px 26px;
+  margin: auto;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: white;
+  color: var(--ink);
+  font-size: 16px;
+  box-shadow: 0 20px 75px #14234c30;
+  overscroll-behavior: contain;
+  &::backdrop {
+    background: #12213f60;
+  }
+  h2 {
+    gap: 12px;
+    font-size: 26px;
+    letter-spacing: -0.035em;
+  }
+  [role='tablist'] {
+    display: flex;
+    border-bottom: 1px solid var(--line);
+    margin-top: 20px;
+    gap: 28px;
+  }
+  [role='tab'] {
+    position: relative;
+    min-height: 44px;
+    color: var(--muted);
+    &:hover,
+    &[aria-selected='true'] {
+      color: var(--blue);
+    }
+    &[aria-selected='true'] {
+      font-weight: 650;
+    }
+    &[aria-selected='true']::after {
+      content: '';
+      position: absolute;
+      inset: auto 0 -1px;
+      height: 3px;
+      background: currentColor;
+      border-radius: 3px 3px 0 0;
+    }
+  }
+  form {
+    margin-top: 22px;
+  }
+  p {
+    overflow-wrap: anywhere;
+    color: var(--muted);
+    font-size: 14px;
+  }
+  .profile {
+    margin-top: 16px;
+  }
+  .hint {
+    margin-top: 14px;
+    button {
+      margin-left: 6px;
+    }
+  }
+  [role='alert'],
+  [role='status'] {
+    margin-top: 7px;
+    font-size: 13px;
+  }
+  [role='alert'],
+  .over {
+    color: var(--danger);
+  }
+}
+.close,
+.reveal {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  color: var(--muted);
+  &:hover {
+    color: var(--blue);
+  }
+}
+.close {
+  position: absolute;
+  top: 17px;
+  right: 17px;
+}
+.reveal svg {
+  width: 18px;
+  height: 18px;
+}
+.group {
+  & + & {
+    margin-top: 17px;
+  }
+  label {
+    display: block;
+    margin-bottom: 7px;
+    font-size: 14px;
+    font-weight: 600;
+  }
+}
+.field {
+  border: 1px solid #bdc9dc;
+  border-radius: 7px;
+  padding: 0 6px 0 13px;
+  min-height: 46px;
+  &:focus-within {
+    border-color: var(--blue);
+    box-shadow: 0 0 0 3px #244edb17;
+  }
+  &:has([aria-invalid='true']) {
+    border-color: var(--danger);
+    box-shadow: 0 0 0 3px #bb2c3d0c;
+  }
+  input {
+    flex: 1;
+    min-width: 0;
+    padding: 0;
+    height: 42px;
+    background: transparent;
+    font-size: 15px;
+    border: 0;
+    outline: none;
+    &[name='code'] {
+      font-variant-numeric: tabular-nums;
+      letter-spacing: 0.2em;
+      font-size: 17px;
+    }
+    &::placeholder {
+      color: #6a778c;
+      letter-spacing: normal;
+      font-size: 15px;
+    }
+  }
+  span {
+    color: var(--muted);
+    font-size: 13px;
+    padding-inline: 8px;
+    font-variant-numeric: tabular-nums;
+  }
+}
+.send {
+  font-size: 14px;
+  font-weight: 550;
+  line-height: 22px;
+  padding: 0 9px 0 15px;
+  border-left: 1px solid var(--line);
+  font-variant-numeric: tabular-nums;
+}
+.send:enabled,
+.hint button:enabled {
+  color: var(--blue);
+  &:hover {
+    text-decoration: underline;
+    text-underline-offset: 4px;
+  }
+}
+.actions {
+  display: flex;
+  gap: 12px;
+  margin-top: 21px;
+  button {
+    min-height: 46px;
+  }
+  button[type='submit'] {
+    flex: 1;
+  }
+  button[type='button'] {
+    min-width: 110px;
+    border: 1px solid #bdc9dc;
+    border-radius: 7px;
+    font-weight: 550;
+    &:enabled:hover {
+      color: var(--blue);
+      border-color: var(--blue);
+      background: #f5f8ff;
+    }
+  }
+}
+.toast {
+  position: fixed;
+  top: 92px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 4;
+  gap: 9px;
+  padding: 12px 19px;
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  box-shadow: 0 6px 25px #14234c24;
+  svg {
+    color: #14855f;
+  }
+  &[role='alert'] {
+    color: var(--danger);
+  }
+}

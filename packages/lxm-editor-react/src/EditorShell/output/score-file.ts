@@ -1,4 +1,5 @@
 import { serializeScoreFile, type ILXMDocument } from '@liuxianmao/lxm-editor'
+import { downloadBlob } from './download'
 
 // 宿主和原有文件面板继续使用同一入口，导入、导出回读与服务端统一走 Core。
 export {
@@ -18,25 +19,13 @@ export const downloadScoreFile = (
 ): { ok: true; name: string } | { ok: false; errors: string[] } => {
   const result = serializeScoreFile(score)
   if (!result.ok) return result
-  let url: string | undefined
-  let link: HTMLAnchorElement | undefined
   try {
-    url = URL.createObjectURL(
+    downloadBlob(
+      result.name,
       new Blob([result.text], { type: 'application/json;charset=utf-8' })
     )
-    link = document.createElement('a')
-    link.href = url
-    link.download = result.name
-    document.body.appendChild(link)
-    link.click()
     return { ok: true, name: result.name }
   } catch {
     return { ok: false, errors: ['浏览器未能发起下载，请重试。'] }
-  } finally {
-    link?.remove()
-    const capturedUrl = url
-    // 下载交给浏览器后才释放地址，给浏览器留出读取文件的时间。
-    if (capturedUrl)
-      window.setTimeout(() => URL.revokeObjectURL(capturedUrl), 60_000)
   }
 }

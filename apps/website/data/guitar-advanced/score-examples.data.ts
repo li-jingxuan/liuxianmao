@@ -1,4 +1,4 @@
-import type { ScoreExampleRef } from '../../lib/guitar-advanced/model'
+import type { ScoreExampleRef } from '../../lib/guitar-advanced/types'
 /** 静态教学数据；不包含用户状态或运行时副作用。 */
 export const GUITAR_ADVANCED_SCORE_EXAMPLES = [
   {

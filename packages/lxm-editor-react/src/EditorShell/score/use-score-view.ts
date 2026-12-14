@@ -6,6 +6,7 @@ import {
   calculateScoreView,
   captureScoreViewAnchor,
   isScoreViewGeometryEqual,
+  SCORE_PAPER_WIDTH,
   restoreScoreViewAnchor,
   SCORE_VIEW_GUTTER,
   type ScoreViewAnchor,
@@ -25,6 +26,8 @@ export interface UseScoreViewOptions {
   topInset?: number
   visibleWidth?: number
   visibleHeight?: number
+  /** 识谱占列时自动缩小标准纸张，用户选择固定档位后尊重手动倍率。 */
+  fitPage?: boolean
   /** After the DOM transform and scroll restoration: cancel drag and remeasure overlays. */
   onGeometryChange?: (
     next: ScoreViewGeometry,
@@ -42,19 +45,28 @@ export function useScoreView({
   topInset = 30,
   visibleWidth,
   visibleHeight,
+  fitPage = false,
   onGeometryChange
 }: UseScoreViewOptions) {
   const [zoomState, setZoomState] = useState<{
     sessionKey: unknown
-    zoom: ScoreZoom
-  }>(() => ({ sessionKey, zoom: 125 }))
+    zoom?: ScoreZoom
+  }>(() => ({ sessionKey }))
   // 替换会话时恢复默认倍率；普通修订和撤销不会改变 sessionKey。
-  if (!Object.is(zoomState.sessionKey, sessionKey))
-    setZoomState({ sessionKey, zoom: 125 })
-  const zoom = Object.is(zoomState.sessionKey, sessionKey)
-    ? zoomState.zoom
-    : 125
+  if (!Object.is(zoomState.sessionKey, sessionKey)) setZoomState({ sessionKey })
   const [viewportWidth, setViewportWidth] = useState(0)
+  const fixed = Object.is(zoomState.sessionKey, sessionKey)
+    ? zoomState.zoom
+    : undefined
+  const available = viewportWidth - 2 * gutter
+  const zoom =
+    fixed ??
+    (fitPage && available > 0
+      ? Math.max(
+          1,
+          Math.min(125, Math.floor((100 * available) / SCORE_PAPER_WIDTH))
+        )
+      : 125)
   const geometry = useMemo(
     () =>
       calculateScoreView({
@@ -82,7 +94,7 @@ export function useScoreView({
     onGeometryChange
   })
 
-  const setZoom = useCallback((next: ScoreZoom) => {
+  const setZoom = useCallback((next?: ScoreZoom) => {
     // 在倍率提交前捕获中心点，DOM 变换后沿用既有滚动恢复链路。
     if (lastScroll.current) {
       pendingAnchor.current = captureScoreViewAnchor(
@@ -228,6 +240,7 @@ export function useScoreView({
   }
   return {
     zoom,
+    fitting: fitPage && fixed === undefined,
     setZoom,
     geometry,
     stageStyle,

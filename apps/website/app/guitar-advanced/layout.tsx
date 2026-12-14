@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { GuitarAdvancedShell } from '../../components/GuitarAdvanced/GuitarAdvancedShell'
+import { GuitarAdvancedShell } from '../../components/guitar-advanced/guitar-advanced-shell'
 
 import {
   GUITAR_ADVANCED_DATA,

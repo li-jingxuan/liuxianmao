@@ -1,5 +1,7 @@
 # REQ-078 飞牛 NAS 部署与 Woodpecker CI/CD 技术方案
 
+> 此历史方案已停用，相关部署脚本与流水线已移除。当前部署请参阅[阿里云部署说明](../../../../../deploy/aliyun-v2/README.md)。
+
 ## 1. 交付目标
 
 将六线猫网站部署到现有飞牛 NAS。用户登录飞牛 Web 桌面后，点击「六线猫」图标，通过同一个飞牛访问地址打开网站。Woodpecker 手动运行 `main` 的校验、部署和回滚。 [飞书需求第 79 行](https://pcnhehlhivqu.feishu.cn/wiki/UEivw1G7Liuaqnk20d1cqCoxnHb?sheet=tcgLfi&range=A79)
@@ -17,7 +19,7 @@
 ### 网站镜像
 
 - 以仓库根目录作为 Docker 构建上下文，用锁文件和 `pnpm@9.15.9` 安装依赖，复用网站现有的和弦目录生成与 `next build --webpack` 流程。开启 Next.js `standalone` 输出，把文件追踪根目录指向 monorepo 根，并将 `.next/static` 和 `public` 复制到随站点启动的运行目录。按 NAS 实测架构产出 Linux 镜像，运行用户为非 root。[Next.js standalone](https://nextjs.org/docs/app/api-reference/config/next-config-js/output)
-- NAS 镜像在构建时设置 `basePath=/app/liuxianmao`。页面导航交给 Next.js 路由，浏览器直接读取的 `public` 资源共用同一个前缀配置。重点检查首页图片、品牌图标、和弦目录及试听音频在内的已发布资源，同时验证编辑器、训练模块等页面的直达和刷新。现有和弦目录加载器已支持 `NEXT_PUBLIC_BASE_PATH`，可复用该约定。[Next.js basePath](https://nextjs.org/docs/app/api-reference/config/next-config-js/basePath)
+- NAS 镜像在构建时设置 `basePath=/app/liuxianmao`。页面导航交给 Next.js 路由，浏览器直接读取的 `public` 资源共用同一个前缀配置。重点检查首页图片、品牌图标、和弦目录及试听音频在内的已发布资源，同时验证编辑器、训练模块等页面的直达和刷新。[Next.js basePath](https://nextjs.org/docs/app/api-reference/config/next-config-js/basePath)
 - 谱文件沿用现有导入导出。和弦偏好、训练进度等本地数据仍按浏览器来源存储。第一次换到飞牛访问地址时，原访问地址的浏览器存储不会自动迁移。在同一飞牛地址下更新容器时，按现有行为读取浏览器本地数据。
 
 ## 3. Woodpecker 发布流程

@@ -4,18 +4,17 @@ import { findTarget } from './catalog'
 import { getModuleProgress, getOverallProgress } from './progress'
 import type {
   ExamAttempt,
-  ExamGrade,
   ExerciseAnswer,
   GuitarAdvancedData,
   GuitarAdvancedExam,
   GuitarModuleId,
   GuitarProgressV4,
   LearningTarget
-} from './model'
+} from './types'
 
-export type LearningStage = 'learning' | 'exam-ready' | 'completed'
+type LearningStage = 'learning' | 'exam-ready' | 'completed'
 
-export interface ExamHistoryEntry {
+interface ExamHistoryEntry {
   readonly attemptId: string
   readonly examId: string
   readonly title: string
@@ -62,7 +61,7 @@ export interface ExerciseReviewItem {
   readonly submittedAt: string | null
 }
 
-export interface ProgressSummary {
+interface ProgressSummary {
   readonly stage: LearningStage
   readonly overall: ReturnType<typeof getOverallProgress>
   readonly modules: readonly {
@@ -83,29 +82,38 @@ export interface ProgressSummary {
   readonly reviewedCount: number
 }
 
-const submittedNewestFirst = (attempts: readonly ExamAttempt[]) =>
-  [...attempts]
-    .filter((attempt) => attempt.status === 'submitted')
-    .sort(
-      (a, b) =>
-        (b.submittedAt ?? '').localeCompare(a.submittedAt ?? '') ||
-        a.id.localeCompare(b.id)
-    )
+/** 时间相同时按 ID 升序排列，保证成绩卡、历史列表和错题复习选中同一份答卷。 */
+const compareNewestFirst = (a: ExamAttempt, b: ExamAttempt): number =>
+  (b.submittedAt ?? '').localeCompare(a.submittedAt ?? '') ||
+  a.id.localeCompare(b.id)
 
+const submittedNewestFirst = (
+  attempts: readonly ExamAttempt[]
+): ExamAttempt[] =>
+  attempts
+    .filter((attempt) => attempt.status === 'submitted')
+    .sort(compareNewestFirst)
+
+/** 概览可跨版本取最近一次提交，指定试卷时只比较该版本。单条查询无需排序整份历史。 */
 export const getLatestExamAttempt = (
   attempts: readonly ExamAttempt[],
   examId?: string
-): ExamAttempt | null =>
-  submittedNewestFirst(attempts).find(
-    (attempt) => !examId || attempt.examId === examId
-  ) ?? null
+): ExamAttempt | null => {
+  let latest: ExamAttempt | null = null
+  for (const attempt of attempts) {
+    if (attempt.status !== 'submitted' || (examId && attempt.examId !== examId))
+      continue
+    if (!latest || compareNewestFirst(attempt, latest) < 0) latest = attempt
+  }
+  return latest
+}
 
 /** 同版本内先比较分数，再以提交时间与 ID 保证平局稳定。 */
 export const getBestExamAttempt = (
   attempts: readonly ExamAttempt[],
   examId: string
 ): ExamAttempt | null =>
-  [...attempts]
+  attempts
     .filter(
       (attempt) =>
         attempt.status === 'submitted' &&
@@ -113,10 +121,7 @@ export const getBestExamAttempt = (
         attempt.score !== null
     )
     .sort(
-      (a, b) =>
-        (b.score ?? -1) - (a.score ?? -1) ||
-        (b.submittedAt ?? '').localeCompare(a.submittedAt ?? '') ||
-        a.id.localeCompare(b.id)
+      (a, b) => (b.score ?? -1) - (a.score ?? -1) || compareNewestFirst(a, b)
     )[0] ?? null
 
 export const getExamHistory = (
@@ -168,15 +173,16 @@ const getReviewTargets = (
   return { theoryTargets, exerciseTargets }
 }
 
-export const getAttemptQuestionReviewItems = (
+/** 无法复核的答卷返回 null，允许回看更早的记录。全对时返回空数组，表示旧错题已订正。 */
+const collectAttemptReviewItems = (
   data: GuitarAdvancedData,
   attempt: ExamAttempt,
   exam: GuitarAdvancedExam,
   examQuestionReviews: GuitarProgressV4['examQuestionReviews']
-): ExamQuestionReviewItem[] => {
-  if (attempt.status !== 'submitted') return []
+): ExamQuestionReviewItem[] | null => {
+  if (attempt.status !== 'submitted') return null
   const result = gradeExamAttempt(attempt, exam)
-  if (!result.ok) return []
+  if (!result.ok) return null
   const grades = new Map(
     result.grade.questionGrades.map((grade) => [grade.questionId, grade])
   )
@@ -216,7 +222,15 @@ export const getAttemptQuestionReviewItems = (
   })
 }
 
-/** 用历史快照所属的考试定义复核；不拿当前题库替换已提交题目。 */
+export const getAttemptQuestionReviewItems = (
+  data: GuitarAdvancedData,
+  attempt: ExamAttempt,
+  exam: GuitarAdvancedExam,
+  examQuestionReviews: GuitarProgressV4['examQuestionReviews']
+): ExamQuestionReviewItem[] =>
+  collectAttemptReviewItems(data, attempt, exam, examQuestionReviews) ?? []
+
+/** 用历史快照所属的考试定义复核，每道题以最近一次可复核的提交为准。 */
 export const getExamQuestionReviewItems = (
   data: GuitarAdvancedData,
   progress: GuitarProgressV4,
@@ -228,15 +242,15 @@ export const getExamQuestionReviewItems = (
   for (const attempt of submittedNewestFirst(progress.examAttempts)) {
     const exam = examsById.get(attempt.examId)
     if (!exam) continue
-    const gradeResult = gradeExamAttempt(attempt, exam)
-    if (!gradeResult.ok) continue
+    const reviewItems = collectAttemptReviewItems(
+      data,
+      attempt,
+      exam,
+      progress.examQuestionReviews
+    )
+    if (!reviewItems) continue
     const currentAttemptItems = new Map(
-      getAttemptQuestionReviewItems(
-        data,
-        attempt,
-        exam,
-        progress.examQuestionReviews
-      ).map((item) => [item.key, item])
+      reviewItems.map((item) => [item.key, item])
     )
     for (const question of attempt.questionSnapshot) {
       const key = `${attempt.examId}:${question.id}`
@@ -361,17 +375,4 @@ export const getLowestScoringModules = (
   return modules
     .filter((module) => module.score === lowest)
     .map((module) => module.id)
-}
-
-export const getAttemptQuestionGrade = (
-  attempt: ExamAttempt,
-  exam: GuitarAdvancedExam,
-  questionId: string
-): ExamGrade['questionGrades'][number] | null => {
-  const result = gradeExamAttempt(attempt, exam)
-  return result.ok
-    ? (result.grade.questionGrades.find(
-        (grade) => grade.questionId === questionId
-      ) ?? null)
-    : null
 }

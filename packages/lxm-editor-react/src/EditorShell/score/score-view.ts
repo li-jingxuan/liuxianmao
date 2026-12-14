@@ -3,6 +3,14 @@ import { A4_CONTENT_WIDTH } from '@liuxianmao/lxm-editor'
 export const SCORE_ZOOM_LEVELS = [100, 125, 150, 200] as const
 export type ScoreZoom = (typeof SCORE_ZOOM_LEVELS)[number]
 
+/** 适应左栏后的实际倍率可能落在两个固定档位之间。菜单和谱面按钮共用相邻档位。 */
+export function scoreZoomSteps(zoom: number) {
+  return {
+    previousZoom: SCORE_ZOOM_LEVELS.filter((level) => level < zoom).at(-1),
+    nextZoom: SCORE_ZOOM_LEVELS.find((level) => level > zoom)
+  }
+}
+
 export const SCORE_PAPER_WIDTH = 780
 export const SCORE_PAPER_PADDING = 42
 export const SCORE_PAPER_MIN_HEIGHT = 900
@@ -35,7 +43,7 @@ export function calculateScoreView({
 }: {
   layoutWidth: number
   layoutHeight: number
-  zoom?: ScoreZoom
+  zoom?: number
   /** Optional measured visual bounds, in unscaled CSS px, including padding. */
   visibleWidth?: number
   visibleHeight?: number

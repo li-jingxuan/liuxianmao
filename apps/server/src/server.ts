@@ -9,6 +9,7 @@ import { aliyunChannels } from './auth/channels.ts'
 import { proxyAddress } from './auth/routes.ts'
 import { loadLocalEnvironment, readConfig } from './config.ts'
 import { shutdownTimeoutMs } from './constants.ts'
+import { apiCors } from './cors.ts'
 import { openDatabase } from './db/connection.ts'
 import { runMigrations } from './db/migrate.ts'
 import { createArtifactStore } from './image-to-lxmscore/artifacts.ts'
@@ -50,6 +51,7 @@ export function createApp(options: AppOptions): Koa {
   app.use(requestLog)
   if (options.devRequestLogger) app.use(options.devRequestLogger)
   app.use(errorResponse)
+  app.use(apiCors(options.localAuth))
   app.use(router.routes())
   app.use(router.allowedMethods())
   return app
@@ -94,6 +96,7 @@ async function startServer(): Promise<void> {
     artifacts = await createArtifactStore(dataDirectory, db, logger)
     const app = createApp({
       auth,
+      localAuth: args.includes('--dev'),
       trustedProxy: container ? proxyAddress() : '127.0.0.1',
       checkDatabase: () => {
         db.get(sql`SELECT 1`)

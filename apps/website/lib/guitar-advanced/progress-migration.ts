@@ -7,7 +7,7 @@ import type {
   GuitarProgressV2,
   GuitarProgressV3,
   GuitarProgressV4
-} from './model'
+} from './types'
 const unique = (ids: readonly string[]) => [...new Set(ids)]
 /**
  * 将已通过存储结构校验的学习记录对齐当前目录，去除失效 ID 并重新判定有效答案。
@@ -92,9 +92,7 @@ export const migrateProgressV1ToV2 = (
 }
 
 /** v2 学习进度字段保持原样；新增空考试历史，不回写旧版本 key。 */
-export const migrateProgressV2ToV3 = (
-  p: GuitarProgressV2
-): GuitarProgressV3 => ({
+const migrateProgressV2ToV3 = (p: GuitarProgressV2): GuitarProgressV3 => ({
   ...p,
   schemaVersion: 3,
   examAttempts: [],

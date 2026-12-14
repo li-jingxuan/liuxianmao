@@ -1,6 +1,6 @@
-import type { Exercise, ExerciseAnswer, ExerciseResult } from './model'
+import type { Exercise, ExerciseAnswer, ExerciseResult } from './types'
 export type GradeFailure = 'unanswered' | 'typeMismatch' | 'invalidAnswer'
-export type GradeResult =
+type GradeResult =
   | { readonly ok: true; readonly result: ExerciseResult }
   | { readonly ok: false; readonly reason: GradeFailure }
 /** 提取答案 ID，保留输入顺序；排序题依赖该顺序判分。 */

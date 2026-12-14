@@ -1,4 +1,4 @@
-import type { GuitarAdvancedExam } from '../../lib/guitar-advanced/model'
+import type { GuitarAdvancedExam } from '../../lib/guitar-advanced/types'
 
 /** 固定题库：题目和选项 ID 均为持久化契约，文案调整不得复用已变更的语义。 */
 export const GUITAR_ADVANCED_EXAM = {

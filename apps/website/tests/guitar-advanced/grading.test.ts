@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { GUITAR_ADVANCED_DATA as data } from '../../data/guitar-advanced'
 import { gradeExercise } from '../../lib/guitar-advanced/grading'
-import type { ExerciseAnswer } from '../../lib/guitar-advanced/model'
+import type { ExerciseAnswer } from '../../lib/guitar-advanced/types'
 const answer = (
   type: ExerciseAnswer['type'],
   ids: string[]
