@@ -1,7 +1,11 @@
 import { unzipSync } from 'fflate'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createRecognitionBatch } from '../../../packages/lxm-editor-react/src/EditorShell/recognition/batch'
-import type { ScoreRecognition } from '../../../packages/lxm-editor-react/src/score-recognition'
+import type {
+  RecognitionAccess,
+  RecognitionAccessState,
+  ScoreRecognition
+} from '../../../packages/lxm-editor-react/src/score-recognition'
 import { webRecognition } from '../lib/score-recognition/api'
 
 const image = (name: string) => new File([name], name)
@@ -9,7 +13,7 @@ const first = image('1.png')
 const second = image('2.JPG')
 const bytes = Uint8Array.of(0, 255, 13, 10, 128)
 
-function setup(files = [first, second]) {
+function setup(files = [first, second], access?: RecognitionAccess) {
   const result = {
     fileName: '整谱.lxm',
     downloadUrl: `/api/score-recognition/files/${'ab'.repeat(16)}.lxm`,
@@ -17,6 +21,7 @@ function setup(files = [first, second]) {
     pageCount: files.length
   }
   const host = {
+    access,
     recognize: vi.fn<ScoreRecognition['recognize']>(async (pages) => ({
       ...result,
       pageCount: pages.length
@@ -29,6 +34,20 @@ function setup(files = [first, second]) {
   const batch = createRecognitionBatch(host)
   batch.select(files)
   return { batch, host, result, read: batch.store.getState }
+}
+
+// 每次读取都使用宿主最新快照，模拟按钮渲染后跨标签提交、刷新和会话失效。
+function withQuota(remaining: number, files = [first, second]) {
+  const quota = { remaining, limit: 30, resetAt: '2027-01-01T16:00:00Z' }
+  const access = {
+    getState: vi
+      .fn<RecognitionAccess['getState']>()
+      .mockReturnValue({ phase: 'ready', quota }),
+    subscribe: vi.fn(),
+    start: vi.fn(),
+    refresh: vi.fn()
+  }
+  return { ...setup(files, access), access, quota }
 }
 
 beforeEach(() => {
@@ -70,6 +89,27 @@ describe('识谱批次', () => {
       '3.webp',
       '4.jpeg'
     ])
+  })
+
+  it('并行识别时按已处理页数提示进度，后页先返回不改变原图顺序', async () => {
+    const { batch, host, read } = setup()
+    const pending = batch.submit()
+    const [, progress] = host.recognize.mock.calls[0]
+    progress({ pageNumber: 1, stage: 'recognizing' })
+    progress({ pageNumber: 2, stage: 'recognizing' })
+    expect(read().notice).toBe('已处理 0 页，共 2 页。')
+    progress({ pageNumber: 2, stage: 'converting' })
+    expect(read()).toMatchObject({
+      notice: '已处理 1 页，共 2 页。',
+      pages: [
+        { file: first, status: '识别中' },
+        { file: second, status: '已识别，待合谱' }
+      ]
+    })
+    progress({ pageNumber: 1, stage: 'converting' })
+    expect(read().notice).toBe('正在合成整谱…')
+    await pending
+    expect(read().phase).toBe('ready')
   })
 
   it.each(['成功', '失败'])(
@@ -179,6 +219,157 @@ describe('识谱批次', () => {
     })
     await batch.submit()
     expect(read().phase).toBe('ready')
+  })
+})
+
+describe('识谱访问与额度', () => {
+  it('余 2 选 3 保留原图和页序，移除一页后重复提交只上传一次', async () => {
+    const third = image('3.png')
+    const { batch, read, host, access, quota } = withQuota(2, [
+      first,
+      second,
+      third
+    ])
+    expect(batch.access).toBe(access)
+    batch.edit(2, 0)
+    const draft = read()
+    await batch.submit()
+    expect(read()).toBe(draft)
+    expect(read().pages.map((page) => page.file.name)).toEqual([
+      '3.png',
+      '1.png',
+      '2.JPG'
+    ])
+    expect(host.recognize).not.toHaveBeenCalled()
+    batch.edit(1)
+    await Promise.all([batch.submit(), batch.submit()])
+    expect(host.recognize).toHaveBeenCalledOnce()
+    const [files] = host.recognize.mock.calls[0]
+    expect(files[0]).toBe(third)
+    expect(files[1]).toBe(second)
+    expect(quota.remaining).toBe(2)
+    expect(access.refresh).not.toHaveBeenCalled()
+  })
+
+  it('非 ready、缺少余额或余额减少时不放行，旧余额不能覆盖新状态', async () => {
+    const { batch, read, host, access, quota } = withQuota(30)
+    const draft = read()
+    const phases: RecognitionAccessState['phase'][] = [
+      'guest',
+      'first',
+      'loading',
+      'expired',
+      'blocked',
+      'error',
+      'checking'
+    ]
+    for (const phase of phases) {
+      access.getState.mockReturnValue({ phase, quota })
+      batch.select([image('迟到.png')])
+      await batch.submit()
+    }
+    access.getState.mockReturnValue({ phase: 'ready' })
+    await batch.submit()
+    access.getState.mockReturnValue({
+      phase: 'ready',
+      quota: { ...quota, remaining: 1 }
+    })
+    await batch.submit()
+    expect(read()).toBe(draft)
+    expect(host.recognize).not.toHaveBeenCalled()
+    access.getState.mockReturnValue({ phase: 'ready', quota })
+    await batch.submit()
+    expect(host.recognize).toHaveBeenCalledOnce()
+  })
+
+  it('五页中一页失败，原位换图后仍须有整批五张额度', async () => {
+    const original = [
+      first,
+      second,
+      image('3.png'),
+      image('4.png'),
+      image('5.png')
+    ]
+    const { batch, read, host, access, quota } = withQuota(5, original)
+    const issue = { pageNumber: 3, code: 'NOT_TAB', message: '不是六线谱' }
+    host.recognize.mockRejectedValueOnce({ ...issue, pages: [issue] })
+    await batch.submit()
+    expect(read().phase).toBe('repair')
+    const replacement = image('补拍.png')
+    const { id } = read().pages[2]
+    access.getState.mockReturnValue({ phase: 'expired' })
+    batch.select([replacement], id)
+    expect(read().pages[2].file).toBe(original[2])
+    access.getState.mockReturnValue({
+      phase: 'ready',
+      quota: { ...quota, remaining: 4 }
+    })
+    batch.select([replacement], id)
+    await batch.submit()
+    expect(host.recognize).toHaveBeenCalledOnce()
+    access.getState.mockReturnValue({ phase: 'ready', quota })
+    await batch.submit()
+    const [files] = host.recognize.mock.calls[1]
+    expect(files).toHaveLength(5)
+    files.forEach((file, index) =>
+      expect(file).toBe(index === 2 ? replacement : original[index])
+    )
+  })
+
+  it.each(['取消', '断线'])(
+    '%s后保留图片并提示结果未知，刷新不自动重传',
+    async (action) => {
+      const { batch, read, host, access, quota } = withQuota(2)
+      if (action === '断线')
+        host.recognize.mockRejectedValueOnce({
+          code: 'RESULT_UNKNOWN',
+          message: '连接中断'
+        })
+      const pending = batch.submit()
+      const [, progress, signal] = host.recognize.mock.calls[0]
+      progress({ stage: 'succeeded', pageNumber: 1 })
+      if (action === '取消') {
+        batch.adjust()
+        expect(signal.aborted).toBe(true)
+        progress({ stage: 'succeeded', pageNumber: 2 })
+      }
+      await pending
+      expect(read().phase).toBe('unknown')
+      expect(read().pages.map((page) => page.status)).toEqual([
+        '待确认',
+        '待确认'
+      ])
+      expect(read().notice).toContain('重新转换成功会再次扣减')
+      expect(read().notice).not.toContain('未扣')
+      expect(access.refresh).not.toHaveBeenCalled()
+      access.getState.mockReturnValue({ phase: 'checking', quota })
+      await batch.submit()
+      access.getState.mockReturnValue({ phase: 'ready', quota })
+      expect(host.recognize).toHaveBeenCalledOnce()
+      await batch.submit()
+      expect(host.recognize.mock.calls[1][0][0]).toBe(first)
+      expect(host.recognize.mock.calls[1][0][1]).toBe(second)
+      expect(read().phase).toBe('ready')
+    }
+  )
+
+  it('用完最后一张后取件不查额，失效链接的重提仍要核对余额', async () => {
+    const { batch, host, access, quota } = withQuota(1, [first])
+    await batch.submit()
+    access.getState
+      .mockClear()
+      .mockReturnValue({ phase: 'ready', quota: { ...quota, remaining: 0 } })
+    await batch.retrieve('file')
+    access.getState.mockReturnValue({ phase: 'expired' })
+    await batch.retrieve('zip')
+    const preview = vi.fn()
+    await batch.retrieve('open', preview)
+    expect(preview).toHaveBeenCalledOnce()
+    expect(host.save).toHaveBeenCalledTimes(2)
+    expect(access.getState).not.toHaveBeenCalled()
+    vi.advanceTimersByTime(1000)
+    await batch.submit()
+    expect(host.recognize).toHaveBeenCalledOnce()
   })
 })
 

@@ -2385,7 +2385,7 @@ export const EditorShell: React.FC<{
       (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') ||
       (event.target instanceof Element &&
         event.target.closest(
-          '[data-editor-playback-controls], [data-practice-metronome]'
+          '[data-editor-playback-controls], [data-practice-metronome], [data-editor-header-extra]'
         )) ||
       event.nativeEvent.isComposing ||
       event.nativeEvent.keyCode === 229 ||
@@ -2441,8 +2441,18 @@ export const EditorShell: React.FC<{
   const handleEditorKeyDown: React.KeyboardEventHandler<HTMLDivElement> = (
     event
   ) => {
-    if (scoreReadOnly || modals.isOpen()) return
     if (isTextEditingTarget(event.target)) return
+    if (
+      event.target instanceof Element &&
+      event.target.closest('[data-editor-header-extra]')
+    ) {
+      // 账号菜单聚焦时，浏览器的原生撤销仍可能改写上一次编辑的歌曲名称。
+      // 这里仅识别并拦截快捷键，不依赖谱面是否可撤销。表单输入框仍走上面的原生路径。
+      if (resolveEditorHistoryShortcut(event, { canUndo: true, canRedo: true }))
+        event.preventDefault()
+      return
+    }
+    if (scoreReadOnly || modals.isOpen()) return
     if (
       event.target instanceof Element &&
       event.target.closest('dialog, [role="dialog"], [role="alertdialog"]')

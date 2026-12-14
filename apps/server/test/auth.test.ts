@@ -4,12 +4,15 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test, type TestContext } from 'node:test'
+import Koa from 'koa'
 import { openDatabase } from '../dist/db/connection.js'
 import { runMigrations } from '../dist/db/migrate.js'
 import { createApp } from '../dist/server.js'
 import { createAuth } from '../dist/auth/service.js'
 import { passwordHash } from '../dist/auth/password.js'
 import { proxyAddress } from '../dist/auth/routes.js'
+import { requireAuth } from '../dist/auth/middleware.js'
+import { HttpError, errorResponse } from '../dist/middleware.js'
 import { aliyunChannels } from '../dist/auth/channels.js'
 import sms from '@alicloud/dypnsapi20170525'
 import mail from '@alicloud/dm20151123'
@@ -118,7 +121,7 @@ async function setupHttp(t: TestContext, localAuth = false) {
 
 test('开发官网跨端口发码、登录、查询和退出均允许携带 Cookie', async (t) => {
   const { url, state } = await setupHttp(t, true)
-  const origin = 'http://localhost:3000'
+  const origin = 'http://localhost:3200'
   const send = async (path: string, body: object, cookie = '') =>
     fetch(url + path, {
       method: 'POST',
@@ -160,9 +163,12 @@ test('开发官网跨端口发码、登录、查询和退出均允许携带 Cook
   const loggedIn = await send('login', login((await sent.json()).requestId))
   assert.equal(loggedIn.status, 200)
   checkCors(loggedIn)
-  const setCookie = loggedIn.headers.get('set-cookie') ?? ''
+  const [setCookie, legacy] = loggedIn.headers.getSetCookie()
   assert.match(setCookie, /^lxm-dev=/)
+  assert.match(setCookie, /path=\/api;/i)
+  assert.doesNotMatch(setCookie, /; secure/i)
   assert.match(setCookie, /httponly/i)
+  assert.match(legacy, /^lxm-dev=; path=\/api\/auth; expires=.*1970/i)
   const cookie = setCookie.split(';')[0]
   const me = await fetch(url + 'me', { headers: { origin, cookie } })
   assert.equal(me.status, 200)
@@ -173,6 +179,106 @@ test('开发官网跨端口发码、登录、查询和退出均允许携带 Cook
   const guest = await fetch(url + 'me', { headers: { origin } })
   assert.equal(guest.status, 401)
   checkCors(guest)
+})
+
+test('登录和旧会话查询同时迁移两条 Cookie 路径，退出或失效时不续期', async (t) => {
+  const { url, call, rows, state } = await setupHttp(t)
+  const headers = {
+    origin: 'https://www.liuxianmao.com',
+    'x-forwarded-proto': 'https',
+    'content-type': 'application/json'
+  }
+  const sent = await call('send-code', phone)
+  const signedIn = await fetch(url + 'login', {
+    method: 'POST',
+    headers,
+    body: JSON.stringify(login(sent.data.requestId))
+  })
+  const profile = await signedIn.json()
+  const cookies = signedIn.headers.getSetCookie()
+  assert.equal(cookies.length, 2)
+  const [active, removed] = cookies
+  assert.match(active, /^__Secure-lxm=[0-9a-f]{64}; path=\/api;/i)
+  assert.match(removed, /^__Secure-lxm=; path=\/api\/auth; expires=.*1970/i)
+  for (const cookie of cookies) {
+    assert.match(cookie, /; secure/i)
+    assert.match(cookie, /; httponly/i)
+    assert.match(cookie, /; samesite=lax/i)
+  }
+  const [session] = rows('sessions')
+  assert.ok(active.includes(new Date(session.expires_at).toUTCString()))
+  state.time += 86_400_000
+  // 旧浏览器只会在 /api/auth 下提交会话，Cookie 请求头本身不携带 Path。
+  const withSession = { ...headers, cookie: active.split(';')[0] }
+  const me = await fetch(url + 'me', { headers: withSession })
+  assert.deepEqual(await me.json(), profile)
+  assert.deepEqual(me.headers.getSetCookie(), cookies)
+  assert.deepEqual(rows('sessions'), [session])
+  for (let i = 0; i < 2; i++) {
+    const logout = await fetch(url + 'logout', {
+      method: 'POST',
+      headers: withSession
+    })
+    assert.equal(logout.status, 204)
+    assert.deepEqual(logout.headers.getSetCookie(), [
+      removed.replace('/api/auth;', '/api;'),
+      removed
+    ])
+  }
+  const invalid = await fetch(url + 'me', { headers: withSession })
+  assert.equal(invalid.status, 401)
+  assert.deepEqual(await invalid.json(), { error: '请先登录' })
+  assert.deepEqual(invalid.headers.getSetCookie(), [])
+})
+
+test('鉴权只认会话，后续同步复查拒绝已撤销的身份，缺少认证服务也不放行', async (t) => {
+  const { auth } = setup(t)
+  const { token, user } = await auth.login(
+    login((await auth.send(phone, ip)).requestId),
+    ip
+  )
+  for (const configured of [false, true]) {
+    const app = new Koa()
+    app.use(errorResponse)
+    app.use(
+      requireAuth({
+        auth: configured ? auth : undefined,
+        localAuth: true,
+        isAccepting: () => true,
+        checkDatabase() {}
+      })
+    )
+    let accepted = 0
+    app.use((ctx) => {
+      accepted++
+      assert.equal(ctx.state.userId, user.id)
+      assert.equal(ctx.state.recheckAuth(), undefined)
+      // 暂时读不到会话时不能沿用首轮身份，也不能把数据库异常原文暴露给调用方。
+      const unavailable = t.mock.method(auth, 'session', () => {
+        throw new Error('模拟会话库不可用')
+      })
+      assert.throws(
+        ctx.state.recheckAuth,
+        (error) => error instanceof HttpError && error.status === 503
+      )
+      unavailable.mock.restore()
+      auth.logout(token)
+      assert.throws(
+        ctx.state.recheckAuth,
+        (error) => error instanceof HttpError && error.status === 401
+      )
+      ctx.state.recheckAuth()
+    })
+    const server = app.listen(0, '127.0.0.1')
+    await once(server, 'listening')
+    t.after(() => server.close())
+    const response = await fetch(`http://127.0.0.1:${server.address().port}/`, {
+      headers: { cookie: `lxm-dev=${token}`, 'X-User-Id': 'other' }
+    })
+    assert.equal(response.status, 401)
+    assert.equal((await response.json()).error.code, 'AUTH_REQUIRED')
+    assert.equal(accepted, configured ? 1 : 0)
+  }
 })
 
 test('官网 HTTPS 和本地开发分别使用各自的跨域来源，探针保持原样', async (t) => {
@@ -189,6 +295,32 @@ test('官网 HTTPS 和本地开发分别使用各自的跨域来源，探针保�
     const guest = await fetch(url + 'me', { headers })
     assert.equal(guest.status, 401)
     assert.equal(guest.headers.get('access-control-allow-origin'), origin)
+    const denied = await fetch(url + 'me', {
+      headers: { ...headers, origin: 'https://example.com' }
+    })
+    assert.equal(denied.status, 403)
+    assert.deepEqual(await denied.json(), { error: '请求来源无效' })
+    for (const method of ['GET', 'POST']) {
+      const path = '/api/score-recognition' + (method === 'GET' ? '/quota' : '')
+      const preflight = await fetch(new URL(path, url), {
+        method: 'OPTIONS',
+        headers: {
+          ...headers,
+          'access-control-request-method': method,
+          'access-control-request-headers': 'x-recognition-fingerprint'
+        }
+      })
+      assert.equal(preflight.status, 204)
+      assert.equal(preflight.headers.get('access-control-allow-origin'), origin)
+      assert.equal(
+        preflight.headers.get('access-control-allow-credentials'),
+        'true'
+      )
+      assert.match(
+        preflight.headers.get('access-control-allow-headers') ?? '',
+        /X-Recognition-Fingerprint/i
+      )
+    }
     const foreign = await fetch(url + 'logout', {
       method: 'POST',
       headers: { ...headers, origin: dev ? 'https://example.com' : local }
@@ -233,7 +365,7 @@ test('官网 HTTPS 鉴权、密码首次设置、独立会话和日志脱敏', a
     'secure',
     'httponly',
     'samesite=lax',
-    'path=/api/auth',
+    'path=/api;',
     'expires='
   ])
     assert.ok(first.cookie.toLowerCase().includes(flag))
@@ -332,6 +464,34 @@ test('用户名仅用于展示，按码点计数，两种登录及会话返回�
   assert.ok(!logs.join('').includes(name))
 })
 
+test('新密码最多 32 个码点，旧的 128 字符密码仍可登录并修改', async (t) => {
+  const { auth, connection } = setup(t)
+  const { token } = await auth.login(
+    login((await auth.send(phone, ip)).requestId),
+    ip
+  )
+  await assert.rejects(auth.setPassword(token, '🎵'.repeat(33)), {
+    status: 400
+  })
+  await auth.setPassword(token, '🎵'.repeat(32))
+
+  // 模拟升级前已经存在的密码摘要，旧用户无需先重置密码即可登录、改密。
+  const currentPassword = '🎵'.repeat(128)
+  connection.sqlite
+    .prepare('UPDATE auth_users SET password_hash = ?')
+    .run(await passwordHash(currentPassword))
+  const signedIn = await auth.login(
+    { ...credentials, password: currentPassword },
+    ip
+  )
+  await auth.changePassword(
+    signedIn.token,
+    { currentPassword, newPassword: password },
+    ip
+  )
+  assert.equal((await auth.login(credentials, ip)).user.id, signedIn.user.id)
+})
+
 test('修改密码校验与会话隔离，当前会话不续期，其他账号不受影响', async (t) => {
   const { call, rows, state, logs, auth } = await setupHttp(t)
   const first = await auth.login(
@@ -365,7 +525,7 @@ test('修改密码校验与会话隔离，当前会话不续期，其他账号�
     123,
     '1234567',
     '        ',
-    '🎵'.repeat(129),
+    '🎵'.repeat(33),
     password
   ])
     assert.equal((await modify({ ...change, newPassword })).status, 400)
@@ -435,7 +595,7 @@ test('并发改密只提交一次，改名保留；其他设备被撤销后不�
     { ...credentials, password: currentPassword },
     ip
   )
-  const next = { currentPassword, newPassword: '🎵'.repeat(128) }
+  const next = { currentPassword, newPassword: '🎵'.repeat(32) }
   const race = await Promise.allSettled(
     [token, second.token].map((session) =>
       auth.changePassword(session, next, ip)
@@ -615,6 +775,38 @@ test('邮箱独立注册、摘要存储、密码复用和 30 天固定过期', a
   assert.equal(rows('verification_requests').length, 0)
   assert.equal(rows('sessions').length, 1)
   assert.equal(auth.me(again.token).hasPassword, true)
+})
+
+test('凭据齐全但缺少短信签名时返回 503，补齐后即可发码且不占用之前的冷却时间', async (t) => {
+  const { connection, rows } = setup(t)
+  const env = { AUTH_ACCESS_KEY_ID: 'test', AUTH_ACCESS_KEY_SECRET: 'test' }
+  // 使用同一个临时数据库模拟修正配置后重启。先拦截 SDK，避免任何真实投递。
+  const send = t.mock.method(
+    sms.default.prototype,
+    'sendSmsVerifyCode',
+    async () => ({
+      body: { success: true, code: 'OK' }
+    })
+  )
+  const request = { ...phone, target: '+86' + phone.target }
+  for (const sign of [undefined, '  ', '恒创联众']) {
+    const channels = aliyunChannels({ ...env, AUTH_SMS_SIGN: sign })
+    const auth = createAuth(connection.db, channels)
+    if (!sign?.trim()) {
+      await assert.rejects(auth.send(request, ip), {
+        status: 503,
+        message: '发码服务未配置'
+      })
+      assert.equal(rows('verification_requests').length, 0)
+      assert.equal(send.mock.callCount(), 0)
+    } else {
+      await auth.send(request, ip)
+      assert.equal(send.mock.callCount(), 1)
+      const params = send.mock.calls[0].arguments[0]
+      assert.equal(params.signName, sign)
+      assert.equal(params.templateCode, '100001')
+    }
+  }
 })
 
 test('阿里云 SDK 请求映射及不确定核验结果，禁止发起真实网络请求', async (t) => {

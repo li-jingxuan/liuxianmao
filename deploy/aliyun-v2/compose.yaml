@@ -42,6 +42,8 @@ services:
       # 密钥仅注入 server 运行环境。由 server 启动时校验，避免未启用 profile 时插值失败。
       API_KEY: '${API_KEY:-}'
       MODEL: '${MODEL:-}'
+      # 仅供后端计算每日指纹摘要，重启保持不变。未配置时查额和提交不可用。
+      RECOGNITION_FINGERPRINT_KEY: '${RECOGNITION_FINGERPRINT_KEY:-}'
       # 认证专用 RAM 凭据只在运行时注入。短信、邮件可分期开通。
       AUTH_ACCESS_KEY_ID: '${AUTH_ACCESS_KEY_ID:-}'
       AUTH_ACCESS_KEY_SECRET: '${AUTH_ACCESS_KEY_SECRET:-}'

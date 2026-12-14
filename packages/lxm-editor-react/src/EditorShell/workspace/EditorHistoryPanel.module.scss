@@ -11,6 +11,12 @@
   background: #f5f8fd;
   border-right: 1px solid #e1e9f4;
 }
+.railTrigger {
+  display: flex;
+  button:disabled {
+    pointer-events: none;
+  }
+}
 .railButton,
 .iconButton {
   border: 0;

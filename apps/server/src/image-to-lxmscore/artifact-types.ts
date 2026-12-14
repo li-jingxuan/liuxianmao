@@ -33,10 +33,11 @@ export interface DownloadableArtifact {
 }
 
 export interface ArtifactStore {
-  /** 支持发布期间取消。文件已创建但发布失败时，尝试清理本次写入的文件。 */
+  /** 用服务端请求编号结算本批预占，发布失败时清理本次写入的文件。 */
   publish: (
     input: ArtifactInput,
-    signal: AbortSignal
+    signal: AbortSignal,
+    requestId: string
   ) => Promise<PublishedArtifact>
   /** 按成品编号打开文件，传入的编号不带 `.lxm` 扩展名。 */
   open: (id: string) => Promise<DownloadableArtifact>

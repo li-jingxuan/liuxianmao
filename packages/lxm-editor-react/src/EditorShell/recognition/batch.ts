@@ -1,6 +1,7 @@
 import { createStore } from 'zustand/vanilla'
 import { zipSync } from 'fflate'
 import type {
+  RecognitionAccessState,
   RecognitionFailure,
   RecognitionResult,
   ScoreRecognition
@@ -28,6 +29,7 @@ export interface RecognitionPage {
     | '识别中'
     | '已识别，待合谱'
     | '已替换，待重试'
+    | '待确认'
     | '未识别'
     | '转换失败'
     | '转换成功'
@@ -42,6 +44,7 @@ interface Batch {
     | 'running'
     | 'repair'
     | 'failed'
+    | 'unknown'
     | 'ready'
     | 'expired'
   pages: RecognitionPage[]
@@ -52,6 +55,11 @@ interface Batch {
 }
 
 const emptyBatch: Batch = { phase: 'draft', pages: [], skipped: [], notice: '' }
+
+/** 刷新期间可能还带着上一次的余额，不能据此放行；缺少余额也不等于额度耗尽。 */
+export function readyQuota(state: RecognitionAccessState) {
+  return state.phase === 'ready' ? state.quota : undefined
+}
 
 function fileProblem(file: File) {
   if (!file.size || file.size > maxBytes) return '图片不能为空或超过 10 MiB'
@@ -66,16 +74,20 @@ function fileProblem(file: File) {
 
 function failure(error: unknown): RecognitionFailure {
   if (
-    error instanceof Error &&
+    typeof error === 'object' &&
+    error !== null &&
+    'message' in error &&
+    typeof error.message === 'string' &&
     'code' in error &&
     typeof error.code === 'string'
   )
-    return error as Error & RecognitionFailure
+    return error as RecognitionFailure
   return { code: 'UNKNOWN', message: '未能完成操作，请稍后重试。' }
 }
 
 /** 每个工作区独享批次。切换历史面板、编辑或换谱不会重发请求，也不会把图片写进曲谱历史。 */
 export function createRecognitionBatch(host: ScoreRecognition) {
+  const { access } = host
   const store = createStore<Batch>(() => emptyBatch)
   const { getState: read, setState: update } = store
   let sequence = 0
@@ -91,8 +103,23 @@ export function createRecognitionBatch(host: ScoreRecognition) {
     stop()
     update(emptyBatch, true)
   }
+  // 取消只中止本地读取，断线时服务端也可能已发布整谱。逐页进度不能证明最终扣额，
+  // 因此仅保留原图和顺序，由用户决定是否重传。余额由宿主在 recognize 结束时刷新。
+  function resultUnknown() {
+    update({
+      phase: 'unknown',
+      notice:
+        '未收到最终结果。若已生成曲谱，本次已计入额度，重新转换成功会再次扣减。',
+      pages: read().pages.map(({ id, file }) => ({
+        id,
+        file,
+        status: '待确认'
+      }))
+    })
+  }
   function adjust() {
     stop()
+    if (access && read().phase === 'running') return resultUnknown()
     update(
       {
         ...emptyBatch,
@@ -108,6 +135,8 @@ export function createRecognitionBatch(host: ScoreRecognition) {
     )
   }
   function select(files: readonly File[], replaceId?: number) {
+    // 系统文件选择器打开期间，宿主可能已暂停识谱入口，迟到的选择不能写入本批。
+    if (access && !readyQuota(access.getState())) return
     const { phase, pages } = read()
     const editing = phase === 'draft' || phase === 'adjust'
     if (!files.length || (!editing && phase !== 'repair')) return
@@ -167,6 +196,12 @@ export function createRecognitionBatch(host: ScoreRecognition) {
 
   async function submit() {
     const { phase, pages } = read()
+    // 按当前页序的实际张数复核最新快照，覆盖按钮渲染后余额变化和所有手动重试入口。
+    // 余量不足时不截断，也不在本地预扣，用户仍能调整后整批提交。
+    if (access) {
+      const quota = readyQuota(access.getState())
+      if (!quota || pages.length > quota.remaining) return
+    }
     if (
       phase === 'running' ||
       phase === 'ready' ||
@@ -212,11 +247,16 @@ export function createRecognitionBatch(host: ScoreRecognition) {
                 event.stage === 'recognizing' ? '识别中' : '已识别，待合谱'
             }
           }
+          // 同批谱页并行识别，后页可能先返回。按每页最新状态统计进度，避免把页号当成进度，
+          // 也避免 converting 和 succeeded 重复计数。问题页计入已处理数，但不能进入合谱提示。
+          const processed = batch.filter(
+            (item) => item.status !== '等待中' && item.status !== '识别中'
+          ).length
           update({
             pages: [...batch],
             notice: batch.every((item) => item.status === '已识别，待合谱')
               ? '正在合成整谱…'
-              : `正在处理第 ${event.pageNumber} 页，共 ${batch.length} 页。`
+              : `已处理 ${processed} 页，共 ${batch.length} 页。`
           })
         },
         signal
@@ -235,6 +275,11 @@ export function createRecognitionBatch(host: ScoreRecognition) {
     } catch (error) {
       if (signal.aborted) return
       const problem = failure(error)
+      if (
+        access &&
+        (problem.code === 'RESULT_UNKNOWN' || problem.code === 'UNKNOWN')
+      )
+        return resultUnknown()
       // 终态可能只包含最后一次模型故障。合并已有逐页错误，保留此前确认需要换图的谱页。
       for (const issue of problem.pages ?? []) {
         const i = issue.pageNumber - 1
@@ -242,12 +287,21 @@ export function createRecognitionBatch(host: ScoreRecognition) {
           batch[i] = { ...batch[i], status: '转换失败', reason: issue.message }
       }
       const repair = batch.some((page) => page.reason)
+      // 登录、环境和余额错误由访问面板根据最新状态展示。恢复后不应继续提示登录失效或旧余额。
+      const accessProblem =
+        access &&
+        [
+          'SESSION_EXPIRED',
+          'FINGERPRINT_REQUIRED',
+          'QUOTA_INSUFFICIENT'
+        ].includes(problem.code)
       update({
         phase: repair ? 'repair' : 'failed',
         notice:
-          repair &&
-          (replaceable.has(problem.code) ||
-            problem.code === 'UNRECOGNIZABLE_PAGES')
+          accessProblem ||
+          (repair &&
+            (replaceable.has(problem.code) ||
+              problem.code === 'UNRECOGNIZABLE_PAGES'))
             ? ''
             : problem.message,
         pages: batch.map((page) =>
@@ -294,7 +348,7 @@ export function createRecognitionBatch(host: ScoreRecognition) {
       }
     }
   }
-  return { store, reset, adjust, select, edit, submit, retrieve }
+  return { access, store, reset, adjust, select, edit, submit, retrieve }
 }
 
 export type RecognitionBatch = ReturnType<typeof createRecognitionBatch>

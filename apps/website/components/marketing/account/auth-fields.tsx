@@ -1,15 +1,9 @@
 // @env browser
-import { useState, type InputHTMLAttributes, type ReactElement } from 'react'
-import { Eye, EyeOff } from 'lucide-react'
+import type { ReactElement } from 'react'
+import { Input } from 'antd'
 import { maskContact } from '../../../lib/auth/validation'
 import { expiredCode, usernameLimit } from './constants'
-import type {
-  AuthFieldsProps,
-  FieldName,
-  FieldProps,
-  PasswordProps,
-  Problem
-} from './types'
+import type { AuthFieldsProps, FieldName, FieldProps, Problem } from './types'
 import { usernameLength } from './validation'
 import styles from './account.module.scss'
 
@@ -27,10 +21,7 @@ function Field({ name, label, problem, children }: FieldProps): ReactElement {
   )
 }
 
-function inputProps(
-  name: FieldName,
-  problem?: Problem
-): InputHTMLAttributes<HTMLInputElement> {
+function inputProps(name: FieldName, problem?: Problem) {
   const invalid = problem?.field === name
   return {
     name,
@@ -38,42 +29,6 @@ function inputProps(
     'aria-invalid': invalid,
     'aria-describedby': invalid ? `${name}-error` : undefined
   }
-}
-
-// 每个密码框独立控制可见性。密码由原生表单保存到提交或卸载，切换登录
-// 方式或更换联系方式会销毁原输入框，避免把上一个账号的密码带到新账号。
-function Password({ name, label, problem, busy }: PasswordProps): ReactElement {
-  const [visible, setVisible] = useState(false)
-  return (
-    <Field {...{ name, label, problem }}>
-      <input
-        {...inputProps(name, problem)}
-        readOnly={busy}
-        type={visible ? 'text' : 'password'}
-        autoComplete={
-          name === 'password' || name === 'currentPassword'
-            ? 'current-password'
-            : 'new-password'
-        }
-        placeholder={
-          name === 'newPassword'
-            ? '请输入 8 至 128 个字符'
-            : name === 'confirm'
-              ? '请再次输入新密码'
-              : `请输入${label}`
-        }
-      />
-      <button
-        type='button'
-        className={styles.reveal}
-        disabled={busy}
-        aria-label={`${visible ? '隐藏' : '显示'}${label}`}
-        onClick={() => setVisible(!visible)}
-      >
-        {visible ? <EyeOff /> : <Eye />}
-      </button>
-    </Field>
-  )
 }
 
 export function AuthFields({
@@ -150,12 +105,17 @@ export function AuthFields({
         </>
       )}
       {mode === 'password' && (
-        <Password
-          key={target}
-          name='password'
-          label='密码'
-          {...{ busy, problem }}
-        />
+        // 切换联系方式时丢弃旧密码和明文显示状态。登录允许使用历史长密码。
+        <Field name='password' label='密码' problem={problem}>
+          <Input.Password
+            key={target}
+            {...inputProps('password', problem)}
+            variant='borderless'
+            autoComplete='current-password'
+            placeholder='请输入密码'
+            readOnly={busy}
+          />
+        </Field>
       )}
       {mode === 'name' && (
         <Field name='username' label='用户名' problem={problem}>
@@ -173,19 +133,6 @@ export function AuthFields({
             {count} / {usernameLimit}
           </span>
         </Field>
-      )}
-      {mode === 'change' && (
-        <Password
-          name='currentPassword'
-          label='当前密码'
-          {...{ busy, problem }}
-        />
-      )}
-      {(mode === 'set' || mode === 'change') && (
-        <>
-          <Password name='newPassword' label='新密码' {...{ busy, problem }} />
-          <Password name='confirm' label='确认新密码' {...{ busy, problem }} />
-        </>
       )}
     </>
   )

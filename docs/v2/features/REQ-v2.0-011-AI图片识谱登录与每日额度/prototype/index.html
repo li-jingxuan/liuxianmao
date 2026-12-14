@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; img-src 'self' file: data:; style-src 'self' file:; script-src 'self' file:; connect-src 'none'; form-action 'none'; base-uri 'none'"
+    />
+    <title>六线猫 · 图片识谱登录与每日次数 · 离线评审</title>
+    <!-- 沿用 002 的工具栏、谱面与属性区。只有识谱侧栏、登录弹窗和底部评审条可交互。 -->
+    <link
+      rel="stylesheet"
+      href="../../REQ-v2.0-002-支持传入图片六线谱，翻译成 .lxm 曲谱/prototype/prototype.css"
+    />
+    <link rel="stylesheet" href="review.css" />
+    <script src="review.js" defer></script>
+  </head>
+  <body>
+    <main>
+      <header class="toolbar" aria-label="编辑器工具栏示意"></header>
+      <div class="workspace">
+        <nav class="rail" aria-label="工作台侧栏">
+          <button
+            id="launcher"
+            aria-label="AI 图片识谱"
+            aria-expanded="true"
+            aria-controls="panel"
+          >
+            <svg viewBox="0 0 24 24">
+              <rect x="3" y="4" width="18" height="16" rx="3" />
+              <path d="m5 17 5-5 3 3 3-4 5 6" />
+              <circle cx="8" cy="9" r="1" />
+            </svg>
+          </button>
+          <button aria-label="操作历史（背景示意）" disabled>
+            <svg viewBox="0 0 24 24">
+              <path d="M4 6v5h5M4.6 10a8 8 0 1 1-.2 4M12 7v5l3 2" />
+            </svg>
+          </button>
+        </nav>
+        <aside id="panel" aria-labelledby="title">
+          <header class="panelHead">
+            <h1 id="title">AI 图片识谱</h1>
+            <button id="close" aria-label="收起图片识谱">
+              <svg viewBox="0 0 24 24"><path d="m15 6-6 6 6 6" /></svg>
+            </button>
+          </header>
+          <div class="scrollArea">
+            <section id="gate">
+              <svg class="tabArt" viewBox="0 0 212 120" aria-hidden="true">
+                <rect
+                  x="32"
+                  y="16"
+                  width="148"
+                  height="88"
+                  rx="7"
+                  fill="#eaf1fc"
+                  transform="rotate(-7 106 60)"
+                />
+                <rect
+                  x="27"
+                  y="17"
+                  width="158"
+                  height="86"
+                  rx="6"
+                  fill="white"
+                  stroke="#c4d6ee"
+                />
+                <path
+                  stroke="#7995b8"
+                  stroke-width=".95"
+                  d="M41 36h130M41 44h130M41 52h130M41 60h130M41 68h130M41 76h130M41 36v40M171 36v40"
+                />
+                <path
+                  stroke="#415e85"
+                  fill="none"
+                  stroke-width="1.5"
+                  d="M54 79v10h46V79m-23 0v10m46-10v10h35V79"
+                />
+                <g
+                  fill="#26486f"
+                  font-size="13"
+                  stroke="white"
+                  stroke-width="4"
+                  paint-order="stroke"
+                  font-family="monospace"
+                  font-weight="bold"
+                  text-anchor="middle"
+                >
+                  <text x="54" y="72">3</text>
+                  <text x="77" y="56">0</text>
+                  <text x="100" y="48">1</text>
+                  <text x="123" y="40">0</text>
+                  <text x="158" y="48">1</text>
+                </g>
+                <rect
+                  x="91"
+                  y="26"
+                  width="18"
+                  height="66"
+                  rx="3"
+                  fill="#2766d1"
+                  opacity=".12"
+                />
+                <path
+                  d="M109 23v72M34 17h-7v8m0 70v8h7m144 0h7v-8"
+                  fill="none"
+                  stroke="#2966c7"
+                  stroke-linecap="round"
+                  stroke-width="2"
+                />
+                <path
+                  fill="#2966c7"
+                  d="M182 5q1 15 15 16-14 2-15 16-2-14-16-16 14-1 16-16Z"
+                />
+                <path
+                  fill="#89ade8"
+                  d="M198 29q1 7 8 8-7 1-8 8-1-7-8-8 7-1 8-8Z"
+                />
+              </svg>
+              <h2 id="gateTitle">把六线谱图片变成可编辑的曲谱</h2>
+              <p id="gateCopy"></p>
+              <button class="primary" id="entry" aria-haspopup="dialog">
+                登录后体验
+              </button>
+              <small id="guestHint">每天可成功转换 30 张，失败不扣额度</small>
+              <small id="privacy">登录后使用浏览器环境指纹核算额度</small>
+            </section>
+            <section id="batch" hidden>
+              <p class="intro">
+                上传同一首曲子的连续六线谱，AI 将按页序合成一份
+                <code>.lxm</code> 曲谱。
+              </p>
+              <small class="limits">静态 PNG、JPEG、WebP · 每张 ≤ 10 MiB</small>
+              <div class="listHead">
+                <h2>谱页顺序</h2>
+                <small id="count"></small>
+              </div>
+              <p id="sortHint">拖动谱页排序，或在排序柄上按 ↑ ↓。</p>
+              <ol id="files" aria-label="谱页列表"></ol>
+              <button id="pick">＋ 添加图片</button>
+              <section id="feed"></section>
+            </section>
+          </div>
+          <div class="compose" hidden>
+            <div id="notice" role="status"></div>
+            <div class="meter">
+              <span id="quota" aria-live="polite"></span>
+              <button id="refresh" class="textAction">刷新额度</button>
+              <div class="help">
+                <button
+                  class="textAction"
+                  id="info"
+                  aria-label="额度说明"
+                  aria-describedby="rule"
+                >
+                  <svg
+                    width="17"
+                    height="17"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    stroke-linecap="round"
+                    aria-hidden="true"
+                  >
+                    <circle cx="12" cy="12" r="9.5" />
+                    <path d="M9 9a3 3 0 1 1 4.5 2.6Q12 12.4 12 14m0 3h.01" />
+                  </svg>
+                </button>
+                <div id="rule" role="tooltip" hidden>
+                  账号和浏览器每天各限 30
+                  张，显示两者中较小的可用张数。转换中暂占额度，整谱成功后按张扣减，失败不扣。北京时间次日
+                  0 点刷新。
+                </div>
+              </div>
+            </div>
+            <button id="send"></button>
+          </div>
+        </aside>
+        <section class="canvas" aria-label="示例谱面">
+          <img
+            src="../../REQ-v2.0-002-支持传入图片六线谱，翻译成 .lxm 曲谱/prototype/canvas.png"
+            alt="风吹过山谷六线谱"
+          />
+        </section>
+        <section class="right" aria-label="编辑属性栏示意"></section>
+      </div>
+    </main>
+    <footer id="review">
+      <strong>离线评审</strong>
+      <div id="scenes" role="group" aria-label="切换评审场景"></div>
+      <span id="demoNote" role="status">使用示例谱页，不联网、不采集指纹</span>
+    </footer>
+    <dialog id="login" aria-labelledby="loginHeading">
+      <button id="dismiss" aria-label="关闭登录">×</button>
+      <h2 id="loginHeading">
+        <img
+          width="39"
+          src="../../../../../apps/website/public/assets/brand/liuxianmao-128.png"
+          alt=""
+        />登录六线猫
+      </h2>
+      <div class="modes">
+        <button aria-pressed="true" id="byCode" autofocus>验证码登录</button
+        ><button aria-pressed="false" id="byPassword">密码登录</button>
+      </div>
+      <p class="label">手机号或邮箱</p>
+      <div class="field">guitar@example.com</div>
+      <p class="label" id="method">验证码</p>
+      <div class="field">
+        <span id="example">012345</span><button id="getCode">获取验证码</button>
+      </div>
+      <small id="tip">未注册的手机号或邮箱验证通过后将自动注册。</small>
+      <button class="primary" id="signIn">登录 / 注册</button>
+      <small class="demo">离线示例 · 点击登录即可继续，无需输入或发码</small>
+    </dialog>
+  </body>
+</html>

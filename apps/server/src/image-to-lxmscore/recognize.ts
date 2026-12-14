@@ -43,7 +43,7 @@ export class RecognitionPageError extends HttpError {
 }
 
 /**
- * 按上传顺序逐页识别，全部通过后合成并保存一份 .lxm。
+ * 同批谱页并行识别，全部通过后按上传顺序合成并保存一份 .lxm。
  * 普通 JSON 和 SSE 共用此函数。SSE 用 report 发送逐页进度，普通请求传入空回调。
  * 图片问题会逐页收集。模型调用失败、整批超时或服务停机时直接结束本批。
  */
@@ -51,23 +51,26 @@ export async function recognizeImages(
   images: readonly UploadedImage[],
   model: RecognitionModel,
   artifacts: RecognitionDependencies['artifacts'],
+  requestId: string,
   signal: AbortSignal,
   report: (progress: PageProgress) => void
 ): Promise<RecognitionResult> {
-  const pages: RecognizedTabPage[] = [] // 保留可合并的谱页，顺序与上传一致。
-  const problems: PageError[] = [] // 记录用户需要处理的页和具体原因。
+  // 路由负责断连、超时和停机。另设本批的取消信号，让模型故障也能立即中断其余请求。
+  const modelFailure = new AbortController()
+  const modelSignal = AbortSignal.any([signal, modelFailure.signal])
 
-  // 循环里等待本页识别完成才发下一页。一页只调用一次，模糊或不支持的页会记下来再继续。
-  for (const image of images) {
-    signal.throwIfAborted()
+  async function recognizePage(
+    image: UploadedImage
+  ): Promise<RecognizedTabPage | PageError> {
+    modelSignal.throwIfAborted()
     const { pageNumber } = image
     report({ pageNumber, stage: 'recognizing' })
     let page: Awaited<ReturnType<RecognitionModel>>
     try {
-      page = await model(image, signal)
+      page = await model(image, modelSignal)
     } catch (error) {
       // SDK 异常可能包含上传内容或上游响应，只提取 HTTP 状态和固定阶段。取消优先交给路由处理。
-      signal.throwIfAborted()
+      modelSignal.throwIfAborted()
       const status = APICallError.isInstance(error)
         ? error.statusCode
         : undefined
@@ -84,8 +87,7 @@ export async function recognizeImages(
             ? '识谱服务无法访问模型，请联系服务管理员。'
             : '模型暂时未返回有效结果。'
       }
-      report({ ...problem, stage: 'failed' })
-      throw new RecognitionPageError(
+      const failure = new RecognitionPageError(
         502,
         problem.code,
         problem.message,
@@ -95,17 +97,20 @@ export async function recognizeImages(
           upstreamStatus: status
         }
       )
+      // 用首个已脱敏的故障作为取消原因。其余页即使同时抛错或稍后返回，也不再发送进度。
+      modelFailure.abort(failure)
+      report({ ...problem, stage: 'failed' })
+      throw failure
     }
-    signal.throwIfAborted()
+    modelSignal.throwIfAborted()
     if (page.kind !== 'tab') {
       const problem = {
         pageNumber,
         code: page.kind === 'not_tab' ? 'NOT_TAB' : 'UNREADABLE_TAB',
         message: page.reason
       }
-      problems.push(problem)
       report({ ...problem, stage: 'failed' })
-      continue
+      return problem
     }
 
     if (page.unsupportedReason) {
@@ -114,14 +119,33 @@ export async function recognizeImages(
         code: 'INVALID_SCORE',
         message: page.unsupportedReason
       }
-      problems.push(problem)
       report({ ...problem, stage: 'failed' })
-      continue
+      return problem
     }
 
-    pages.push(page)
-    // 本页已进入待合谱列表。真正拼接小节会等全部谱页检查完毕。
     report({ pageNumber, stage: 'converting' })
+    return page
+  }
+
+  // 上传已限制每批最多五页。进度随模型返回即时发送，Promise.all 的结果仍按上传顺序排列。
+  // 图片本身的问题作为结果收集，让用户能一次看到全部问题页，只有模型故障或取消才提前终止。
+  // 即使上游没有及时响应取消，也要立即归还预占和并发名额。迟到结果在逐页检查处终止。
+  signal.throwIfAborted()
+  let cancel!: () => void
+  const cancelled = new Promise<never>((_, reject) => {
+    cancel = () => reject(signal.reason)
+    signal.addEventListener('abort', cancel, { once: true })
+  })
+  const results = await Promise.race([
+    Promise.all(images.map(recognizePage)),
+    cancelled
+  ]).finally(() => signal.removeEventListener('abort', cancel))
+  signal.throwIfAborted()
+  const pages: RecognizedTabPage[] = []
+  const problems: PageError[] = []
+  for (const result of results) {
+    if ('kind' in result) pages.push(result)
+    else problems.push(result)
   }
 
   // 有问题页时返回完整清单。只发布能覆盖本次全部页的成品。
@@ -162,10 +186,14 @@ export async function recognizeImages(
     throw new HttpError(422, code, message)
   }
 
-  // 取件地址可用后才把页面标记为成功，取消后停止发送成功进度。
-  const artifact = await artifacts.publish(score, signal)
-  signal.throwIfAborted()
+  // 取件地址与额度一起提交后才能标记成功。提交后的断线不能把已发布结果改判为失败。
+  const artifact = await artifacts.publish(score, signal, requestId)
   for (const { pageNumber } of images)
     report({ pageNumber, stage: 'succeeded' })
-  return { ...artifact, pageCount: images.length }
+  // 自动补全不属于失败页。只在成品可用时给 JSON 和 SSE 同一份复核清单，普通成功响应保持原样。
+  return {
+    ...artifact,
+    pageCount: images.length,
+    ...(score.reviews.length ? { reviews: score.reviews } : {})
+  }
 }

@@ -69,6 +69,58 @@
   height: 32px;
   border-radius: 50%;
 }
+
+// 写谱页没有官网的 .site 容器。仅在入口内补齐账号菜单和弹窗的颜色，
+// 避免影响同一顶栏中的文件状态、导出菜单与谱面主题。
+.compact {
+  --ink: #18263f;
+  --muted: #556174;
+  --blue: #244edb;
+  --line: #d6deeb;
+  display: grid;
+  place-items: center;
+  width: 136px;
+  height: 32px;
+  // 顶栏已有 20px 右边距，收回 10px 而不改变曲名所在的居中列。
+  margin-inline-end: -10px;
+  border-inline-start: 1px solid var(--line);
+  color: var(--ink);
+  font-size: 13px;
+  line-height: 1.55;
+
+  button:focus-visible {
+    outline: 2px solid var(--blue);
+    outline-offset: 2px;
+  }
+  .accountButton,
+  .loginButton {
+    min-height: 32px;
+    min-width: 98px;
+    padding-inline: 4px;
+    gap: 4px;
+  }
+  .accountButton {
+    svg:first-child {
+      width: 26px;
+      height: 26px;
+      padding: 5px;
+    }
+    svg:last-child {
+      width: 14px;
+    }
+    // 留足两侧图标空间。完整名称仍可在展开的菜单里换行查看。
+    span {
+      max-width: 78px;
+    }
+  }
+  .panel {
+    top: calc(100% + 6px);
+  }
+  .dialog h2 {
+    font-weight: 700;
+  }
+}
+
 .panel {
   position: absolute;
   top: calc(100% + 10px);
@@ -207,8 +259,7 @@
     color: var(--danger);
   }
 }
-.close,
-.reveal {
+.close {
   display: grid;
   place-items: center;
   width: 34px;
@@ -217,15 +268,9 @@
   &:hover {
     color: var(--blue);
   }
-}
-.close {
   position: absolute;
   top: 17px;
   right: 17px;
-}
-.reveal svg {
-  width: 18px;
-  height: 18px;
 }
 .group {
   & + & {

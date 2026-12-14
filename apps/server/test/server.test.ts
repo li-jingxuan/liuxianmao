@@ -19,6 +19,7 @@ import { test, type TestContext } from 'node:test'
 
 import { openDatabase } from '../dist/db/connection.js'
 import { runMigrations } from '../dist/db/migrate.js'
+import { createAuth } from '../dist/auth/service.js'
 import { readConfig } from '../dist/config.js'
 import { createApp } from '../dist/server.js'
 
@@ -30,26 +31,38 @@ const serverDirectory = fileURLToPath(new URL('../', import.meta.url))
 const host = '127.0.0.1'
 
 /** 直接调用配置解析器，覆盖开发默认值、容器覆盖值及非法输入的拒绝边界。 */
-test('开发和容器解析端口、数据目录和模型配置', () => {
+test('开发和容器解析端口、数据目录、模型与指纹摘要配置', () => {
   const defaults = readConfig({}, [])
   assert.equal(defaults.host, host)
   assert.equal(defaults.port, 3100)
   assert.equal(defaults.dataDirectory, join(serverDirectory, '.data'))
   assert.equal(defaults.modelId, 'gpt-6.2-astra')
   assert.equal(readConfig({ MODEL: ' ' }, []).modelId, defaults.modelId)
+  assert.equal(defaults.recognitionFingerprintKey, undefined)
+  assert.equal(
+    readConfig({ RECOGNITION_FINGERPRINT_KEY: '  ' }, ['--dev'])
+      .recognitionFingerprintKey,
+    undefined
+  )
 
   // 这里只验证绝对路径的解析结果，无需创建测试目录。
   const dataDirectory = join(tmpdir(), 'liuxianmao-server-data')
   assert.deepEqual(
     readConfig(
-      { PORT: '4200', DATA_DIR: dataDirectory, MODEL: ' custom-vision-model ' },
+      {
+        PORT: '4200',
+        DATA_DIR: dataDirectory,
+        MODEL: ' custom-vision-model ',
+        RECOGNITION_FINGERPRINT_KEY: '  test-key  '
+      },
       ['--container']
     ),
     {
       host: '0.0.0.0',
       port: 4200,
       dataDirectory,
-      modelId: 'custom-vision-model'
+      modelId: 'custom-vision-model',
+      recognitionFingerprintKey: 'test-key'
     }
   )
   assert.throws(() => readConfig({ PORT: '65536' }, []), /PORT/)
@@ -229,10 +242,16 @@ test(
  * 使用当前 Node 可执行文件启动发布入口，将数据目录和端口指向本次测试的夹具。
  * 调用方在 finally 中执行清理，以便启动或断言失败时也能回收子进程。
  */
-function launchServer(dataDir: string, port: number) {
+function launchServer(dataDir: string, port: number, fingerprintKey = '') {
   const child = spawn(process.execPath, [serverEntry], {
     cwd: serverDirectory,
-    env: { ...process.env, DATA_DIR: dataDir, PORT: String(port) },
+    env: {
+      ...process.env,
+      DATA_DIR: dataDir,
+      PORT: String(port),
+      // 测试不依赖本机 .env 中的额度密钥，也不向真实模型发送请求。
+      RECOGNITION_FINGERPRINT_KEY: fingerprintKey
+    },
     stdio: ['ignore', 'pipe', 'pipe']
   })
   // 汇总标准输出、标准错误及进程启动错误，供失败断言和超时诊断使用。
@@ -345,6 +364,78 @@ async function startAndStop(dataDir: string) {
     await server.cleanup()
   }
 }
+
+test('启动入口按指纹密钥装配额度并清理过期预占，未配置时仍可查询账号', async (t) => {
+  const dataDir = await makeTempDirectory(t)
+  const database = openDatabase(dataDir)
+  t.after(() => database.sqlite.close())
+  runMigrations(database)
+  // 在临时库中通过模拟通道签发真实会话，子进程须从同一数据库读出身份和额度。
+  const auth = createAuth(database.db, {
+    sms: {
+      async send() {},
+      async check() {
+        return true
+      }
+    }
+  })
+  const { requestId } = await auth.send(
+    { kind: 'phone', target: '13800000000' },
+    host
+  )
+  const { token, user } = await auth.login(
+    { method: 'code', requestId, code: '123456' },
+    host
+  )
+  database.sqlite
+    .prepare(
+      `INSERT INTO recognition_requests
+    (id, user_id, fingerprint_hash, page_count, status, created_at, deadline_at)
+    VALUES ('expired', ?, ?, 1, 'pending', 1, 2)`
+    )
+    .run(user.id, '0'.repeat(64))
+  const fingerprint = 'abcd'.repeat(8)
+  const headers = {
+    'x-forwarded-proto': 'https',
+    cookie: `__Secure-lxm=${token}`,
+    'X-Recognition-Fingerprint': fingerprint
+  }
+  const key = 'test-server-fingerprint-key'.repeat(2)
+  for (const configured of [false, true]) {
+    const port = await findPort()
+    const origin = baseUrl(port)
+    const server = launchServer(dataDir, port, configured ? key : '')
+    try {
+      await waitForReadiness(server, origin)
+      await assertJson(
+        await fetch(`${origin}/api/auth/me`, { headers }),
+        200,
+        user
+      )
+      const quota = await fetch(`${origin}/api/score-recognition/quota`, {
+        headers
+      })
+      assert.equal(quota.headers.get('cache-control'), 'no-store')
+      if (configured) {
+        assertJsonResponse(quota, 200)
+        assert.equal((await quota.json()).remaining, 30)
+        assert.equal(
+          database.sqlite.prepare('SELECT id FROM recognition_requests').get(),
+          undefined
+        )
+      } else {
+        assertJsonResponse(quota, 503)
+        assert.equal((await quota.json()).error.code, 'QUOTA_UNAVAILABLE')
+      }
+      server.child.kill('SIGTERM')
+      assert.equal((await server.waitForExit()).code, 0)
+    } finally {
+      await server.cleanup()
+    }
+  }
+  const log = await readFile(join(dataDir, 'logs', 'server.log'), 'utf8')
+  for (const value of [token, key, fingerprint]) assert.ok(!log.includes(value))
+})
 
 /** 在同一磁盘目录运行两次真实入口，通过停机期间写入的记录验证数据库可复用。 */
 test(

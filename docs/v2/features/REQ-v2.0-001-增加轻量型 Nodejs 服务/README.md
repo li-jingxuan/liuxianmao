@@ -30,9 +30,10 @@
     │   └── image-to-lxmscore/
     │       ├── routes.ts             # 处理识谱和下载请求，向前端发送进度或结果
     │       ├── upload.ts             # 接收并检查图片，按上传顺序编号
-    │       ├── recognize.ts          # 按顺序识别每一页，合成整谱并保存
+    │       ├── recognize.ts          # 并行识别各页，按上传顺序合成整谱并保存
     │       ├── model.ts              # 用 Vercel AI SDK Core 把图片发给模型，取回谱面数据
     │       ├── model-schema.ts       # 约定模型返回哪些谱面字段
+    │       ├── repair.ts             # 处理同拍重复弦、未知品位和琶音缺起音，标出需复核的内容
     │       ├── score.ts              # 把多页合成一份 .lxm，检查文件能否导入编辑器
     │       └── artifacts.ts          # 保存文件、按链接查找文件、清理过期文件
     ├── drizzle/                      # 新增文件记录表所需的数据库变更
@@ -60,14 +61,7 @@ DATA_DIR/
 
 **`POST /api/score-recognition`**。输入为 `multipart/form-data`，唯一业务字段 `images` 是上传的文件，可重复。传一张即识别一张。传多张时，服务以 multipart 中的文件顺序分配页号，从 1 开始。命令行联调使用 JSON 响应，官网编辑器首发使用同一路径的 SSE 响应。
 
-从仓库根运行 `pnpm exec turbo run dev --filter=@liuxianmao/server` 后，可用下面的命令提交本地图片。只传第一项即可测试单页，改用 `Accept: text/event-stream` 和 `curl -N` 可实时查看进度。
-
-```sh
-curl -H 'Accept: application/json' \
-  -F 'images=@page-1.jpg;type=image/jpeg' \
-  -F 'images=@page-2.jpg;type=image/jpeg' \
-  http://127.0.0.1:3100/api/score-recognition
-```
+自 [REQ-v2.0-011](../REQ-v2.0-011-AI图片识谱登录与每日额度/README.md) 起，上传和 `GET /api/score-recognition/quota` 均要求登录并携带 `X-Recognition-Fingerprint`。服务端需配置 `RECOGNITION_FINGERPRINT_KEY`。从仓库根运行 `node apps/website/tests/auth-integration.browser.mjs --dev-proxy --recognition` 可在本地验证登录、查额、上传、SSE 和下载。持有效链接下载免登录，不计入额度。
 
 服务在本次请求内完成模型调用与文件生成。JSON 模式下，整谱通过导入预检且可下载后才响应 `200 OK`。`fileName` 是建议的下载文件名，`expiresAt` 为 UTC 过期时刻，`downloadUrl` 是可直接拼接官网 origin 使用的同源 URL。调用方无需申请任务、轮询状态或另行申请下载地址。
 
@@ -79,6 +73,8 @@ curl -H 'Accept: application/json' \
   "pageCount": 2
 }
 ```
+
+BUG-104 合谱时如有局部补全，JSON 成功结果和 SSE `completed` 都会附上 `reviews` 数组。每项的 `pageNumber` 为上传页号，`measureNumber` 为合并后的整谱小节号，可选的 `beatNumber` 为小节内节拍序号，均从 1 开始。`message` 说明实际处理方式和核对内容。无复核项时省略该字段。清单仅用于本次转换结果，不写入 `.lxm`。
 
 持有链接即可在有效期内重复下载相同字节。命令行可用 `curl -OJ` 加上带 origin 的下载地址。Koa 按链接中的随机 ID 查找产物并校验有效期，返回 `application/json; charset=utf-8`、`Content-Disposition: attachment`（含文件名）和 `Cache-Control: private, no-store`。服务访问日志使用下载路由模板，Nginx 在取件路径关闭日志输出。
 
@@ -112,6 +108,8 @@ curl -H 'Accept: application/json' \
 | `502` / `504`         | 模型拒答、响应缺失或供应商故障返回 `MODEL_UNAVAILABLE`，超过总期限返回 `RECOGNITION_TIMEOUT`。前端可区分服务故障和图像问题 |
 | 下载 `404` / `410`    | ID 无效或产物不存在时返回 `404`。产物已过期且元数据仍在时返回 `410`，清理记录后返回 `404`                                  |
 
+上传时逐页解码以限制内存占用。全部图片通过校验后，同批最多 5 页并行调用模型，每页一次。SSE 按实际进度反馈，问题页清单和整谱都按上传顺序排列。图片问题会集中反馈，模型调用故障会立即取消同批其余在途调用。
+
 上传检查通过后，识别和生成文件共用 300 秒的处理期限。本地用 Postman 测试 JSON 时，可将 Request Timeout 设为 310000 毫秒，以覆盖处理期限和上传耗时。客户端断开、处理超时或服务停机时，取消正在处理的识谱并清理暂存。POST 由用户主动重新提交，供应商可能对已接收的调用计费。有效链接的 GET 可以重试。
 
 ## LLM 如何识谱并写出文件
@@ -127,6 +125,12 @@ curl -H 'Accept: application/json' \
 模型只返回识别结果，文件名、文档 ID、文件路径和下载链接由服务生成。成品沿用现有曲谱 Core 的加载和校验能力，用同一批样本确认服务端生成的文件能通过编辑器的 `inspectScoreFile`。 [Core 公共入口](../../../../packages/lxm-editor/src/public.ts) · [现有文件预检](../../../../packages/lxm-editor-react/src/EditorShell/output/score-file.ts) · [曲谱文件基线](../../design-baseline/score-files.md)
 
 六线谱上明确标出的 H 击弦、波浪箭头琶音和延音短横随谱面转录。合谱将模型给出的节拍位置转换为编辑器的音符或节拍引用。同一小节的六线谱和对齐的简谱或五线谱都明确写出两拍时，可以用 2/4 保留原时值。能定位到小节的校验失败会在 `error.pages` 中同时给出页号和小节原因。
+
+**BUG-104 局部补全规则**
+
+- 琶音弦区间内缺起音时，在未占用弦上补 `x`。试听由编辑器按当前和弦指法解析，没有可用指法时需人工补充。已有起音的琶音保持原弹法，延音不覆盖。只有延音且无可补弦时保留标记并提示核对。
+- 弦号明确但品位不明或越界时用 `x` 占位。合并同拍重复弦和重复技巧，纠正倒序弦区间。击弦条件不足时保留音符并提示补标。
+- 普通小节时值不足时按编辑器的拍界规则在末尾补休止，合法弱起和短尾不补。无法定位弦或拍、时值超出小节、跨页信息冲突或最终导入校验失败时仍拒绝交付，避免截断原谱。
 
 ## Agent 编排选型
 

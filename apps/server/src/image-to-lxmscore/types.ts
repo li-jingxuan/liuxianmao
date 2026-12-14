@@ -1,5 +1,6 @@
 import type { createArtifactStore } from './artifacts.ts'
 import type { RecognizedPage } from './model-types.ts'
+import type { createRecognitionQuota } from './quota.ts'
 
 /** 已通过上传校验的谱页，识别时直接使用内存中的图片数据。 */
 export interface UploadedImage {
@@ -28,13 +29,22 @@ export type PageProgress =
   | { pageNumber: number; stage: 'recognizing' | 'converting' | 'succeeded' }
   | (PageError & { stage: 'failed' })
 
-/** 整批只发布一个成品，此处记录前端取件需要的信息。 */
+/** 页号对应原图，小节号对应合并后的编辑器位置，拍位是该小节内从 1 开始的节拍序号。 */
+export interface RecognitionReview {
+  pageNumber: number
+  measureNumber: number
+  beatNumber?: number
+  message: string
+}
+
+/** 整批只发布一个成品，复核提示随成功响应返回，不写入曲谱或取件记录。 */
 export interface RecognitionResult {
   fileName: string
   downloadUrl: string
   /** 下载截止时间，使用 ISO 时间字符串。 */
   expiresAt: string
   pageCount: number
+  reviews?: RecognitionReview[]
 }
 
 /** 普通 HTTP 响应和事件流共用的公开错误格式，能定位到具体页时附上 pages。 */
@@ -42,9 +52,10 @@ export interface RecognitionErrorBody {
   error: { code: string; message: string; pages?: readonly PageError[] }
 }
 
-/** 路由运行所需的组件。模型缺省时拒绝新识谱请求，已有成品仍可取件。 */
+/** 模型或额度配置缺失时拒绝新识谱，已有成品仍可凭链接取件。 */
 export interface RecognitionDependencies {
   model?: RecognitionModel
+  quota?: ReturnType<typeof createRecognitionQuota>
   artifacts: Awaited<ReturnType<typeof createArtifactStore>>
   /** 服务开始停机时触发，上传和识别都可以据此取消。 */
   shutdownSignal?: AbortSignal

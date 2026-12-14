@@ -35,8 +35,8 @@ describe('官网账号输入边界', () => {
   it('按码点校验新密码，拒绝全空白，保留有意义的首尾空格', () => {
     expect(validNewPassword('🎵'.repeat(7))).toBe(false)
     expect(validNewPassword('🎵'.repeat(8))).toBe(true)
-    expect(validNewPassword('🎵'.repeat(128))).toBe(true)
-    expect(validNewPassword('🎵'.repeat(129))).toBe(false)
+    expect(validNewPassword('🎵'.repeat(32))).toBe(true)
+    expect(validNewPassword('🎵'.repeat(33))).toBe(false)
     expect(validNewPassword('        ')).toBe(false)
     expect(validNewPassword(' 123456 ')).toBe(true)
   })

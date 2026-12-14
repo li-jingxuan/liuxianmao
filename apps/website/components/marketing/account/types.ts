@@ -77,11 +77,10 @@ export interface FieldProps {
   children: ReactNode
 }
 
-export interface PasswordProps {
-  name: PasswordName
-  label: string
-  problem?: Problem
-  busy: boolean
+export interface PasswordValues {
+  currentPassword?: string
+  newPassword: string
+  confirm: string
 }
 
 /** 校验完成后仅保留本次操作需要的值，确认密码和其他模式的草稿不会进入请求。 */
@@ -110,10 +109,10 @@ export interface AuthFieldsProps {
 }
 
 export interface AuthForm {
-  form: RefObject<HTMLFormElement | null>
+  dialog: RefObject<HTMLDialogElement | null>
   fields: AuthFieldsProps
   retry: number
   switchLogin: (next: LoginMode) => void
   clearProblem: () => void
-  submit: () => Promise<void>
+  submit: (data: FormData | PasswordValues) => Promise<void>
 }

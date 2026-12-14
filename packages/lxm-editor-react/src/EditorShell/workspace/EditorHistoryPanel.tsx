@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useId, useMemo, useState, type Ref } from 'react'
+import { Tooltip } from 'antd'
 import {
   History,
   Image as ImageIcon,
@@ -74,34 +75,50 @@ export const EditorHistoryRail = ({
     data-history-rail
     aria-label={recognition ? '左侧工具' : '编辑历史入口'}
   >
+    {/* 左栏收起后仅剩图标，悬停和键盘聚焦都在右侧解释用途。保留按钮的可访问名称，
+        试听时通过外层接收悬停，禁用的原生按钮仍不能切换面板。 */}
     {recognition && (
-      <button
-        ref={recognitionRef}
-        type='button'
-        className={styles.railButton}
-        aria-label='AI 图片识谱'
-        title={disabled ? '试听期间无法打开识谱' : 'AI 图片识谱'}
-        disabled={disabled}
-        aria-expanded={recognition.open}
-        aria-controls={recognition.panelId}
-        onClick={recognition.onToggle}
+      <Tooltip
+        placement='right'
+        trigger={['hover', 'focus']}
+        title={disabled ? '试听期间无法打开识谱' : '上传图片识别六线谱'}
       >
-        <ImageIcon size={18} aria-hidden='true' />
-      </button>
+        <span className={styles.railTrigger}>
+          <button
+            ref={recognitionRef}
+            type='button'
+            className={styles.railButton}
+            aria-label='AI 图片识谱'
+            disabled={disabled}
+            aria-expanded={recognition.open}
+            aria-controls={recognition.panelId}
+            onClick={recognition.onToggle}
+          >
+            <ImageIcon size={18} aria-hidden='true' />
+          </button>
+        </span>
+      </Tooltip>
     )}
-    <button
-      ref={buttonRef}
-      type='button'
-      className={styles.railButton}
-      aria-label='操作历史'
+    <Tooltip
+      placement='right'
+      trigger={['hover', 'focus']}
       title={disabled ? '试听期间无法打开操作历史' : '操作历史'}
-      disabled={disabled}
-      aria-expanded={open}
-      aria-controls={panelId}
-      onClick={onToggle}
     >
-      <History size={19} aria-hidden='true' />
-    </button>
+      <span className={styles.railTrigger}>
+        <button
+          ref={buttonRef}
+          type='button'
+          className={styles.railButton}
+          aria-label='操作历史'
+          disabled={disabled}
+          aria-expanded={open}
+          aria-controls={panelId}
+          onClick={onToggle}
+        >
+          <History size={19} aria-hidden='true' />
+        </button>
+      </span>
+    </Tooltip>
   </nav>
 )
 

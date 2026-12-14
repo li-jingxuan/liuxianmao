@@ -1,0 +1,275 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>BUG-105 · 编辑器账号入口 · 离线交互稿</title>
+    <link
+      rel="stylesheet"
+      href="../REQ-v2.0-008-登录注册、密码修改功能界面设计与实现/prototype.css"
+    />
+    <style>
+      /* 原尺寸画布只重排顶栏最右侧。截取同一张底图的文件状态和导出，保留原有间距。 */
+      .editor {
+        position: relative;
+        width: 1440px;
+        height: 900px;
+        margin: auto;
+        background: url(editor.png);
+      }
+      .account {
+        position: absolute;
+        right: 10px;
+        top: 7px;
+        width: 136px;
+        height: 32px;
+        display: grid;
+        place-items: center;
+        border-left: 1px solid var(--line);
+        font-size: 13px;
+      }
+      .editor::before {
+        content: '';
+        position: absolute;
+        top: 0;
+        right: 0;
+        width: 360px;
+        height: 45px;
+        background: white url(editor.png) no-repeat right 132px top;
+      }
+      #entry {
+        min-height: 32px;
+        min-width: 98px;
+        gap: 4px;
+        padding: 0 4px;
+      }
+      #entry span {
+        max-width: 78px;
+      }
+      #entry svg:first-child {
+        width: 26px;
+        height: 26px;
+        padding: 5px;
+      }
+      #entry svg:last-child {
+        width: 14px;
+      }
+      #panel {
+        top: 38px;
+      }
+      .demo {
+        position: fixed;
+        bottom: 16px;
+        left: 50%;
+        transform: translateX(-50%);
+        display: flex;
+        gap: 5px;
+        align-items: center;
+        background: #18263f;
+        color: white;
+        padding: 8px;
+        border-radius: 10px;
+        box-shadow: 0 5px 18px #12213f30;
+        font-size: 13px;
+        white-space: nowrap;
+      }
+      .demo span {
+        padding: 0 12px;
+        color: #d4dff6;
+      }
+      .demo button {
+        padding: 6px 12px;
+      }
+      .demo button:hover {
+        background: #354567;
+      }
+      .demo button[aria-pressed='true'] {
+        background: white;
+        color: var(--blue);
+      }
+      .demo button:focus-visible {
+        outline-color: white;
+      }
+      dialog p {
+        margin: 16px 0 24px;
+        color: var(--muted);
+        font-size: 14px;
+      }
+      #close {
+        margin-left: auto;
+      }
+    </style>
+  </head>
+  <body>
+    <svg class="symbols" aria-hidden="true">
+      <symbol id="user" viewBox="0 0 24 24">
+        <circle cx="12" cy="8" r="4" />
+        <path d="M4 21v-2a5 5 0 0 1 5-5h6a5 5 0 0 1 5 5v2" />
+      </symbol>
+    </svg>
+    <div class="editor" aria-label="在线编辑器示意">
+      <div class="account">
+        <button id="entry">
+          <svg aria-hidden="true"><use href="#user" /></svg>
+          <span></span>
+          <svg aria-hidden="true" viewBox="0 0 24 24">
+            <path d="m6 9 6 6 6-6" />
+          </svg>
+        </button>
+        <div id="panel" hidden>
+          <div class="summary">
+            <svg aria-hidden="true"><use href="#user" /></svg>
+            <div><strong id="identity"></strong><span id="contact"></span></div>
+          </div>
+          <button id="rename">
+            <svg viewBox="0 0 24 24">
+              <path d="M4 15 16 3a3 3 0 0 1 4 4L9 20l-6 1zM14 5l5 5" /></svg
+            >修改用户名
+          </button>
+          <button id="password">
+            <svg viewBox="0 0 24 24">
+              <circle cx="8" cy="15" r="5" />
+              <path d="M12 12 21 3m-4 4 3 3" /></svg
+            ><span></span>
+          </button>
+          <hr />
+          <button id="logout">
+            <svg viewBox="0 0 24 24">
+              <path d="M10 4H4v16h6m-1-8h12m-5-5 5 5-5 5" /></svg
+            >退出登录
+          </button>
+        </div>
+      </div>
+    </div>
+    <div class="demo" role="group" aria-label="切换演示状态">
+      <span>BUG-105　离线演示</span>
+      <button>未登录</button><button>已登录</button><button>未设用户名</button
+      ><button>长用户名</button>
+    </div>
+    <dialog aria-labelledby="title">
+      <div class="content">
+        <div class="title">
+          <h2 id="title"></h2>
+          <button id="close" aria-label="关闭">×</button>
+        </div>
+        <p></p>
+        <button class="primary" id="confirm"></button>
+      </div>
+    </dialog>
+    <script>
+      // 只演示账号入口与状态变化，不收集联系方式、密码或验证码。
+      const $ = (selector) => document.querySelector(selector)
+      const entry = $('#entry'),
+        panel = $('#panel'),
+        dialog = $('dialog')
+      const scenarios = [...document.querySelectorAll('.demo button')]
+      const names = ['', '小满', '', '在海边弹吉他的橘子同学']
+      let scene, username, hasPassword
+      function expand(open) {
+        panel.hidden = !open
+        if (scene) entry.setAttribute('aria-expanded', String(open))
+        else entry.removeAttribute('aria-expanded')
+      }
+      function render() {
+        expand(false)
+        const mask = scene === 2 ? '138****0000' : 'x***@example.com'
+        const text = scene ? username || mask : '登录 / 注册'
+        entry.classList.toggle('primary', !scene)
+        entry
+          .querySelectorAll('svg')
+          .forEach((icon) => icon.toggleAttribute('hidden', !scene))
+        $('#entry span').textContent = text
+        $('#entry span').title = text
+        $('#identity').textContent = text
+        $('#contact').textContent = username ? mask : '尚未设置用户名'
+        $('#password span').textContent = hasPassword ? '修改密码' : '设置密码'
+        scenarios.forEach((button, i) =>
+          button.setAttribute('aria-pressed', String(scene === i))
+        )
+      }
+      function select(i) {
+        scene = i
+        username = names[i]
+        hasPassword = i !== 2
+        render()
+      }
+      function preview(title, message, label, done) {
+        expand(false)
+        entry.focus()
+        $('#title').textContent = title
+        $('dialog p').textContent = message
+        $('#confirm').textContent = label
+        $('#confirm').onclick = () => {
+          dialog.close()
+          done()
+          render()
+        }
+        dialog.showModal()
+      }
+      scenarios.forEach((button, i) => (button.onclick = () => select(i)))
+      entry.onclick = () =>
+        scene
+          ? expand(panel.hidden)
+          : preview(
+              '登录 / 注册',
+              '正式版在这里打开官网登录框，支持验证码和密码登录。演示使用示例账号，当前曲谱保持打开。',
+              '模拟登录为小满',
+              () => select(1)
+            )
+      $('#rename').onclick = () =>
+        preview(
+          '修改用户名',
+          '演示保存后，顶栏和账号菜单会同时更新。',
+          '模拟改名为小弦',
+          () => {
+            username = '小弦'
+          }
+        )
+      $('#password').onclick = () =>
+        preview(
+          $('#password span').textContent,
+          '正式版沿用官网密码表单。演示仅更新菜单中的密码选项。',
+          '模拟保存',
+          () => {
+            hasPassword = true
+          }
+        )
+      $('#close').onclick = () => dialog.close()
+      $('#logout').onclick = () => {
+        select(0)
+        entry.focus()
+      }
+      for (const type of ['pointerdown', 'focusin'])
+        document.addEventListener(type, (e) => {
+          if (!e.target.closest('.account')) expand(false)
+        })
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && !panel.hidden) {
+          expand(false)
+          entry.focus()
+        }
+        if (
+          !scene ||
+          !e.target.closest('.account') ||
+          !['ArrowUp', 'ArrowDown'].includes(e.key)
+        )
+          return
+        e.preventDefault()
+        expand(true)
+        const items = [...panel.querySelectorAll('button')]
+        const index = items.indexOf(e.target)
+        const down = e.key === 'ArrowDown'
+        items
+          .at(
+            index < 0
+              ? down
+                ? 0
+                : -1
+              : (index + (down ? 1 : -1)) % items.length
+          )
+          .focus()
+      })
+      select(1)
+    </script>
+  </body>
+</html>

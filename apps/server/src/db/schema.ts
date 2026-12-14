@@ -63,6 +63,30 @@ export const sessions = sqliteTable(
   (t) => [index('auth_session_expiration').on(t.expiresAt)]
 )
 
+// 一个请求只保存一行。按预占时间归属自然日，成品过期或跨日发布都不改变计量日期。
+export const recognitionRequests = sqliteTable(
+  'recognition_requests',
+  {
+    id: text('id').primaryKey(),
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id),
+    fingerprintHash: text('fingerprint_hash').notNull(),
+    pageCount: integer('page_count').notNull(),
+    status: text('status', { enum: ['pending', 'succeeded'] }).notNull(),
+    createdAt: integer('created_at').notNull(),
+    deadlineAt: integer('deadline_at').notNull()
+  },
+  (t) => [
+    index('rr_user_time').on(t.userId, t.createdAt),
+    index('rr_fingerprint_time').on(t.fingerprintHash, t.createdAt),
+    check('rr_hash_length', sql`length(${t.fingerprintHash}) = 64`),
+    check('rr_page_count', sql`${t.pageCount} BETWEEN 1 AND 5`),
+    check('rr_status', sql`${t.status} IN ('pending', 'succeeded')`),
+    check('rr_deadline', sql`${t.deadlineAt} > ${t.createdAt}`)
+  ]
+)
+
 /** 识谱产物的下载元数据。文件路径由持有链接的随机 ID 推导，库里只保留下载所需字段。 */
 export const imgToLxmArtifacts = sqliteTable(
   'img_to_lxm_artifacts',

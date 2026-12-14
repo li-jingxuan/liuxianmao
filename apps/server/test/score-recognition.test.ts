@@ -5,16 +5,30 @@ import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, it, type TestContext } from 'node:test'
-import { decodeScoreFile } from '@liuxianmao/lxm-editor'
+import { createPlaybackPlan, decodeScoreFile } from '@liuxianmao/lxm-editor'
 import { APICallError, NoOutputGeneratedError } from 'ai'
 import sharp from 'sharp'
+import { createAuth } from '../dist/auth/service.js'
 import { openDatabase } from '../dist/db/connection.js'
 import { runMigrations } from '../dist/db/migrate.js'
 import { createArtifactStore } from '../dist/image-to-lxmscore/artifacts.js'
+import { createRecognitionQuota } from '../dist/image-to-lxmscore/quota.js'
 import type { RecognitionModel } from '../src/image-to-lxmscore/types.ts'
 import { createApp } from '../dist/server.js'
 
 const path = '/api/score-recognition'
+const fingerprintHeader = 'X-Recognition-Fingerprint'
+const fingerprint = '0123456789abcdef'.repeat(2)
+
+/** 只统计逐页事件，避免把整批失败终态中的问题清单也当成一次页进度。 */
+function pagesAtStage(stream: string, stage: string): number[] {
+  return Array.from(stream.matchAll(/^event: page\ndata: (.+)$/gm), (match) =>
+    JSON.parse(match[1])
+  )
+    .filter((page) => page.stage === stage)
+    .map((page) => page.pageNumber)
+}
+
 const modelPage = (fret: number) => ({
   kind: 'tab' as const,
   title: '测试六线谱',
@@ -31,7 +45,11 @@ const modelPage = (fret: number) => ({
 })
 
 /** HTTP、临时数据库和成品文件用真实实现，模型由测试控制，结果可复现。 */
-async function fixture(t: TestContext, model: RecognitionModel) {
+async function fixture(
+  t: TestContext,
+  model: RecognitionModel,
+  missing?: 'auth' | 'quota'
+) {
   const root = await mkdtemp(join(tmpdir(), 'lxm-recognition-'))
   const database = openDatabase(root)
   const shutdown = new AbortController()
@@ -56,12 +74,41 @@ async function fixture(t: TestContext, model: RecognitionModel) {
     await rm(root, { recursive: true, force: true })
   })
   runMigrations(database)
+  const auth = createAuth(database.db, {
+    sms: {
+      async send() {},
+      async check() {
+        return true
+      }
+    }
+  })
+  const ip = '127.0.0.1'
+  const { requestId } = await auth.send(
+    { kind: 'phone', target: '13800000000' },
+    ip
+  )
+  const { token, user } = await auth.login(
+    { method: 'code', requestId, code: '012345' },
+    ip
+  )
+  const headers = {
+    Cookie: `lxm-dev=${token}`,
+    [fingerprintHeader]: fingerprint
+  }
+  const quota = createRecognitionQuota(database.sqlite, 'q'.repeat(32))
   const artifacts = await createArtifactStore(root, database.db, logger)
   const app = createApp({
+    auth: missing === 'auth' ? undefined : auth,
+    localAuth: true,
     checkDatabase: () => {},
     isAccepting: () => true,
     logger,
-    recognition: { model, artifacts, shutdownSignal: shutdown.signal }
+    recognition: {
+      model,
+      artifacts,
+      quota: missing === 'quota' ? undefined : quota,
+      shutdownSignal: shutdown.signal
+    }
   })
   server.on('request', app.callback())
   server.listen(0, '127.0.0.1')
@@ -81,11 +128,20 @@ async function fixture(t: TestContext, model: RecognitionModel) {
     })
 
   return {
+    auth,
+    server,
+    quota,
+    headers,
+    request,
+    remaining: () => quota.get(user.id, fingerprint).remaining,
+    batches: () =>
+      database.sqlite.prepare('SELECT * FROM recognition_requests').all(),
     database,
     logs,
     shutdown,
     artifacts,
     files: () => readdir(join(root, 'img-to-lxm', 'files')),
+    temporaryFiles: () => readdir(join(root, 'img-to-lxm', 'tmp')),
     download: (url: string) => request(url),
     upload: (count: number, accept = 'application/json', broken = false) => {
       const body = new FormData()
@@ -100,7 +156,7 @@ async function fixture(t: TestContext, model: RecognitionModel) {
       }
       return request(path, {
         method: 'POST',
-        headers: { Accept: accept },
+        headers: { ...headers, Accept: accept },
         body
       })
     }
@@ -108,12 +164,272 @@ async function fixture(t: TestContext, model: RecognitionModel) {
 }
 
 describe('图片转六线谱', () => {
+  it('查额和上传先检查来源、登录及指纹，查额只读且不缓存', async (t) => {
+    const h = await fixture(t, async () => assert.fail('不能调用模型'))
+    for (const url of [`${path}/quota`, path]) {
+      const call = (headers: Record<string, string>) =>
+        h.request(url, {
+          method: url === path ? 'POST' : 'GET',
+          headers
+        })
+      const guest = await call({})
+      assert.equal(guest.status, 401)
+      assert.equal((await guest.json()).error.code, 'AUTH_REQUIRED')
+      assert.equal(
+        (await call({ ...h.headers, Origin: 'https://other.example' })).status,
+        403
+      )
+      for (const value of ['', 'bad', 'x'.repeat(32), 'a'.repeat(33)]) {
+        const response = await call({
+          ...h.headers,
+          [fingerprintHeader]: value
+        })
+        assert.equal(response.status, 400)
+        assert.equal((await response.json()).error.code, 'FINGERPRINT_REQUIRED')
+      }
+    }
+    const response = await h.request(`${path}/quota`, { headers: h.headers })
+    assert.equal(response.status, 200)
+    assert.equal(response.headers.get('cache-control'), 'no-store')
+    const { resetAt, ...balance } = await response.json()
+    assert.match(resetAt, /^\d{4}-\d\d-\d\dT16:00:00\.000Z$/)
+    assert.deepEqual(balance, { limit: 30, remaining: 30 })
+    assert.deepEqual(h.batches(), [])
+    const logs = JSON.stringify(h.logs)
+    assert.ok(
+      !logs.includes(fingerprint) && !logs.includes(h.headers.Cookie.slice(8))
+    )
+  })
+
+  it('鉴权或额度服务未配置时拒绝查额和上传，没有匿名回退', async (t) => {
+    for (const missing of ['auth', 'quota'] as const) {
+      const h = await fixture(
+        t,
+        async () => assert.fail('不能调用模型'),
+        missing
+      )
+      for (const url of [`${path}/quota`, path]) {
+        const method = url === path ? 'POST' : 'GET'
+        assert.equal((await h.request(url, { method })).status, 401)
+        const response = await h.request(url, { method, headers: h.headers })
+        assert.equal(response.status, missing === 'auth' ? 401 : 503)
+      }
+      assert.deepEqual(h.batches(), [])
+    }
+  })
+
+  it('首轮鉴权后退出，图片校验通过仍需复核会话', async (t) => {
+    const h = await fixture(t, async () => assert.fail('不能调用模型'))
+    const session = h.auth.session
+    t.mock.method(h.auth, 'session', (token: string) => {
+      const current = session(token)
+      h.auth.logout(token)
+      return current
+    })
+    const response = await h.upload(1, 'text/event-stream')
+    assert.equal(response.status, 401)
+    assert.equal((await response.json()).error.code, 'AUTH_REQUIRED')
+    assert.deepEqual(h.batches(), [])
+  })
+
+  it('余 4 张时两批各 3 张只有一批进入模型，余量不足时不开始 SSE', async (t) => {
+    const hold = Promise.withResolvers<void>()
+    let paused = false
+    let calls = 0
+    const h = await fixture(t, async () => {
+      calls++
+      if (paused) await hold.promise
+      return modelPage(2)
+    })
+    for (const count of [5, 5, 5, 5, 5, 1]) {
+      const response = await h.upload(count)
+      assert.equal(response.status, 200)
+      await response.json()
+    }
+    assert.equal(h.remaining(), 4)
+    paused = true
+    let accepted: Response
+    try {
+      const responses = await Promise.all([
+        h.upload(3, 'text/event-stream'),
+        h.upload(3, 'text/event-stream')
+      ])
+      const [first, rejected] = responses.sort((a, b) => a.status - b.status)
+      accepted = first
+      assert.equal(accepted.status, 200)
+      assert.equal(rejected.status, 429)
+      assert.equal((await rejected.json()).error.code, 'QUOTA_INSUFFICIENT')
+      assert.equal(calls, 29)
+      const pending = h.batches().find((row) => row.status === 'pending')
+      assert.equal(pending.id, accepted.headers.get('X-Request-Id'))
+      const response = await h.request(`${path}/quota`, { headers: h.headers })
+      assert.equal((await response.json()).remaining, 1)
+    } finally {
+      hold.resolve()
+    }
+    assert.match(await accepted.text(), /event: completed/)
+    assert.equal(h.remaining(), 1)
+  })
+
+  it('余 2 张时拒绝直传 3 张，成功 2 张后余量为零仍可凭链接取件', async (t) => {
+    let calls = 0
+    const h = await fixture(t, async () => {
+      calls++
+      return modelPage(2)
+    })
+    for (const count of [5, 5, 5, 5, 5, 3]) {
+      assert.equal((await h.upload(count)).status, 200)
+    }
+    const rejected = await h.upload(3)
+    assert.equal(rejected.status, 429)
+    assert.deepEqual((await rejected.json()).error, {
+      code: 'QUOTA_INSUFFICIENT',
+      message: '本批需要 3 张，当前还可转换 2 张。'
+    })
+    assert.equal(calls, 28)
+    const result = await (await h.upload(2)).json()
+    const response = await h.request(`${path}/quota`, { headers: h.headers })
+    assert.equal(response.status, 200)
+    assert.equal((await response.json()).remaining, 0)
+    assert.equal((await h.download(result.downloadUrl)).status, 200)
+    assert.equal((await h.download(result.downloadUrl)).status, 200)
+    assert.equal(calls, 30)
+    assert.equal(h.remaining(), 0)
+  })
+
+  it('五页中一页失败释放整批，替换后整批成功只计五张', async (t) => {
+    let bad = true
+    const h = await fixture(t, async ({ pageNumber }) =>
+      bad && pageNumber === 3
+        ? { kind: 'unreadable', reason: '模糊' }
+        : modelPage(1)
+    )
+    assert.equal((await h.upload(5)).status, 422)
+    assert.deepEqual(h.batches(), [])
+    bad = false
+    assert.equal((await h.upload(5)).status, 200)
+    assert.equal(h.remaining(), 25)
+  })
+
+  it(
+    '发布前客户端断开，即使上游忽略取消也会释放预占',
+    { timeout: 5000 },
+    async (t) => {
+      const hold = Promise.withResolvers<void>()
+      const released = Promise.withResolvers<void>()
+      const h = await fixture(t, async () => {
+        await hold.promise
+        return modelPage(1)
+      })
+      const release = h.quota.release
+      t.mock.method(h.quota, 'release', (id: string) => {
+        release(id)
+        released.resolve()
+      })
+      const response = await h.upload(2, 'text/event-stream')
+      try {
+        assert.equal(h.remaining(), 28)
+        await response.body?.cancel()
+        await released.promise
+        assert.deepEqual(h.batches(), [])
+      } finally {
+        hold.resolve()
+      }
+      assert.deepEqual(await h.files(), [])
+    }
+  )
+
+  it('整批倒计时结束后 SSE 只报告超时，迟到模型结果不能再发布', async (t) => {
+    const hold = Promise.withResolvers<void>()
+    const h = await fixture(t, async () => {
+      await hold.promise
+      return modelPage(1)
+    })
+    // 真实插入预占，只缩短返回给路由的倒计时，数据库的 300 秒边界另有定时测试。
+    const reserve = h.quota.reserve
+    t.mock.method(
+      h.quota,
+      'reserve',
+      (batch: Parameters<typeof reserve>[0]) => {
+        reserve(batch)
+        return Date.now() + 10
+      }
+    )
+    try {
+      const stream = await (await h.upload(2, 'text/event-stream')).text()
+      assert.match(
+        stream,
+        /event: failed\ndata: .*"code":"RECOGNITION_TIMEOUT"/
+      )
+      assert.doesNotMatch(stream, /completed|succeeded/)
+      assert.deepEqual(h.batches(), [])
+    } finally {
+      hold.resolve()
+    }
+    assert.deepEqual(await h.files(), [])
+  })
+
+  it('成功事务之后丢失响应，保留额度记录和可用成品', async (t) => {
+    const h = await fixture(t, async () => modelPage(1))
+    let url = ''
+    // 文件和事务使用真实实现，在返回给路由的瞬间切断连接，模拟客户端没有收到链接。
+    const publish = h.artifacts.publish
+    t.mock.method(
+      h.artifacts,
+      'publish',
+      async (...args: Parameters<typeof publish>) => {
+        const result = await publish(...args)
+        url = result.downloadUrl
+        h.server.closeAllConnections()
+        return result
+      }
+    )
+    await assert.rejects(h.upload(3), /fetch failed/)
+    assert.equal(h.remaining(), 27)
+    assert.deepEqual(
+      h.batches().map((row) => row.status),
+      ['succeeded']
+    )
+    assert.equal((await h.download(url)).status, 200)
+  })
+
+  it('登记成品失败或预占到期时回滚两张表并撤销已写文件', async (t) => {
+    for (const expired of [false, true]) {
+      const h = await fixture(t, async () => modelPage(1))
+      const { sqlite } = h.database
+      // 让发布事务中的 INSERT 失败，或在 INSERT 后将当前预占模拟为已过期。
+      sqlite.exec(
+        expired
+          ? `CREATE TRIGGER expire AFTER INSERT ON img_to_lxm_artifacts BEGIN
+             UPDATE recognition_requests SET created_at = 1, deadline_at = 2;
+           END`
+          : `CREATE TRIGGER reject BEFORE INSERT ON img_to_lxm_artifacts BEGIN
+             SELECT RAISE(ABORT, '登记失败');
+           END`
+      )
+      const response = await h.upload(2)
+      assert.equal(response.status, expired ? 504 : 500)
+      assert.equal(
+        (await response.json()).error.code,
+        expired ? 'RECOGNITION_TIMEOUT' : 'INTERNAL_ERROR'
+      )
+      assert.deepEqual(h.batches(), [])
+      assert.deepEqual(
+        sqlite.prepare('SELECT id FROM img_to_lxm_artifacts').all(),
+        []
+      )
+      assert.deepEqual(await h.files(), [])
+      assert.deepEqual(await h.temporaryFiles(), [])
+    }
+  })
+
   it('JSON 交付可导入的文件，重复下载字节一致，过期后回收', async (t) => {
     const harness = await fixture(t, async () => modelPage(3))
     const response = await harness.upload(1)
     assert.equal(response.status, 200)
     const result = await response.json()
     assert.equal(result.pageCount, 1)
+    assert.equal(result.reviews, undefined)
     assert.match(result.fileName, /^测试六线谱_\d{6}\.lxm$/)
     const download = await harness.download(result.downloadUrl)
     assert.equal(download.status, 200)
@@ -138,9 +454,11 @@ describe('图片转六线谱', () => {
     assert.equal(removed.status, 404)
     await removed.body?.cancel()
     assert.deepEqual(await harness.files(), [])
+    assert.equal(harness.remaining(), 29)
   })
 
-  it('五页 SSE 在识别完成前发送进度，按页序合谱且只有一个终态', async (t) => {
+  it('五页并行识别，SSE 实时反馈，乱序返回仍按上传顺序合谱且只有一个终态', async (t) => {
+    // 挂起首页直到收到 SSE 响应，验证其余各页无需等待首页，也无需依赖计时判断并发。
     const firstPage = Promise.withResolvers<void>()
     const called: number[] = []
     const harness = await fixture(t, async ({ pageNumber }) => {
@@ -161,7 +479,8 @@ describe('图片转六线谱', () => {
         response.headers.get('content-type') ?? '',
         /^text\/event-stream/
       )
-      assert.deepEqual(called, [1])
+      assert.deepEqual(called, [1, 2, 3, 4, 5])
+      assert.deepEqual(await harness.files(), [])
     } finally {
       firstPage.resolve()
     }
@@ -170,6 +489,9 @@ describe('图片转六线谱', () => {
       stream,
       /^event: page\ndata: \{"pageNumber":1,"stage":"recognizing"\}/
     )
+    assert.deepEqual(pagesAtStage(stream, 'recognizing'), called)
+    assert.deepEqual(pagesAtStage(stream, 'converting'), [2, 3, 4, 5, 1])
+    assert.deepEqual(pagesAtStage(stream, 'succeeded'), called)
     assert.equal(stream.match(/^event: (completed|failed)$/gm)?.length, 1)
     const terminal = stream.match(/^event: completed\ndata: (.+)$/m)
     assert.ok(terminal)
@@ -178,6 +500,7 @@ describe('图片转六线谱', () => {
     const score = decodeScoreFile(await download.bytes())
     assert.ok(score.ok)
     assert.equal(result.pageCount, 5)
+    assert.equal(harness.remaining(), 25)
     assert.deepEqual(called, [1, 2, 3, 4, 5])
     assert.deepEqual(
       score.document.score.tracks[0].measures.map(
@@ -247,6 +570,304 @@ describe('图片转六线谱', () => {
       second.beats.slice(2).map(({ notes }) => notes[0].fret),
       ['-', '-']
     )
+  })
+
+  it('BUG-104：两页 6/8 谱只写琶音箭头时补全起音，按整谱位置提示复核', async (t) => {
+    // 对应参考图第一行七小节，以及第八小节的两个附点四分音符。第二页还会出现同样的箭头。
+    const rhythm = { base: 'quarter', dots: 1 } as const
+    const arpeggio = {
+      type: 'arpeggio',
+      minString: 1,
+      maxString: 5,
+      direction: 'ascending'
+    } as const
+    const harness = await fixture(t, async ({ pageNumber }) => ({
+      kind: 'tab',
+      measures: [
+        ...Array.from({ length: pageNumber === 1 ? 7 : 0 }, () => ({
+          timeSignature: { numerator: 6, denominator: 8 },
+          beats: [
+            {
+              rhythm: { base: 'half' as const, dots: 1 },
+              chord: 'C',
+              notes: [{ string: 1, fret: 'x' as const }]
+            }
+          ]
+        })),
+        {
+          beats: [
+            { rhythm, notes: [] },
+            {
+              rhythm,
+              notes: [
+                { string: 6, fret: 3 },
+                { string: 2, fret: '-' }
+              ]
+            }
+          ],
+          techniques: [
+            { ...arpeggio, beat: 1 },
+            { ...arpeggio, beat: 2 }
+          ]
+        }
+      ]
+    }))
+    const stream = await (await harness.upload(2, 'text/event-stream')).text()
+    assert.doesNotMatch(stream, /failed|INVALID_SCORE/)
+    const terminal = stream.match(/^event: completed\ndata: (.+)$/m)
+    assert.ok(terminal)
+    const { reviews, downloadUrl } = JSON.parse(terminal[1])
+    assert.deepEqual(
+      reviews.map(({ pageNumber, measureNumber, beatNumber }) => [
+        pageNumber,
+        measureNumber,
+        beatNumber
+      ]),
+      [
+        [1, 8, 1],
+        [1, 8, 2],
+        [2, 9, 1],
+        [2, 9, 2]
+      ]
+    )
+    assert.match(reviews[0].message, /琶音.*x/)
+    assert.equal(harness.remaining(), 28)
+    const score = decodeScoreFile(
+      await (await harness.download(downloadUrl)).bytes()
+    )
+    assert.ok(score.ok)
+    const [track] = score.document.score.tracks
+    assert.equal(track.techniques.length, 4)
+    const [first, second] = track.measures[7].beats
+    assert.equal(first.kind, 'notes')
+    assert.deepEqual(first.rhythm, rhythm)
+    assert.deepEqual(
+      first.notes.map(({ string, fret }) => [string, fret]),
+      [1, 2, 3, 4, 5].map((string) => [string, 'x'])
+    )
+    assert.deepEqual(
+      second.notes.map(({ string, fret }) => [string, fret]).sort(),
+      [
+        [1, 'x'],
+        [2, '-'],
+        [3, 'x'],
+        [4, 'x'],
+        [5, 'x'],
+        [6, 3]
+      ]
+    )
+    assert.equal(track.techniques[0].beatId, first.id)
+    assert.equal(track.techniques[0].direction, 'ascending')
+
+    // 用上一小节的 C 和弦指法试听，确认补入的 x 会实际产生分散起音，且不会修改原来的弦外音。
+    const strings = [0, 1, 0, 2, 3].map((fret, index) => ({
+      string: index + 1,
+      fret
+    }))
+    const plan = createPlaybackPlan(track, {
+      chordCatalog: {
+        tuningId: 'guitar-standard',
+        items: [
+          {
+            rootPc: 0,
+            quality: 'major',
+            defaultVoicingId: 'C',
+            voicings: [{ id: 'C', diagram: { strings } }]
+          }
+        ]
+      }
+    })
+    const sounds = plan.sounds.filter((sound) => sound.beatId === first.id)
+    assert.equal(sounds.length, 5)
+    assert.ok(sounds.every((sound) => sound.techniques.includes('arpeggio')))
+    assert.equal(new Set(sounds.map((sound) => sound.startTick)).size, 5)
+  })
+
+  it('BUG-104：已有起音不扩弦，区间被延音占满时保留延音并提示核对', async (t) => {
+    const rhythm = { base: 'half', dots: 0 } as const
+    const arpeggio = {
+      type: 'arpeggio',
+      minString: 1,
+      maxString: 2,
+      direction: 'descending'
+    } as const
+    const harness = await fixture(t, async () => ({
+      kind: 'tab',
+      measures: [
+        {
+          beats: [
+            { rhythm, notes: [{ string: 1, fret: 0 }] },
+            {
+              rhythm,
+              notes: [
+                { string: 1, fret: '-' },
+                { string: 2, fret: '-' }
+              ]
+            }
+          ],
+          techniques: [
+            { ...arpeggio, beat: 1 },
+            { ...arpeggio, beat: 2 }
+          ]
+        }
+      ]
+    }))
+    const response = await harness.upload(1)
+    assert.equal(response.status, 200)
+    const { reviews, downloadUrl } = await response.json()
+    assert.equal(reviews.length, 1)
+    assert.equal(reviews[0].beatNumber, 2)
+    assert.match(reviews[0].message, /延音/)
+    const score = decodeScoreFile(
+      await (await harness.download(downloadUrl)).bytes()
+    )
+    assert.ok(score.ok)
+    const { beats } = score.document.score.tracks[0].measures[0]
+    assert.deepEqual(
+      beats.map((beat) => beat.notes.map((note) => note.fret)),
+      [[0], ['-', '-']]
+    )
+  })
+
+  it('局部品位和重复项按最终结果提示，普通小节缺拍补休止且保留首尾弱起和短尾', async (t) => {
+    const quarter = { base: 'quarter', dots: 0 } as const
+    const short = { rhythm: quarter, notes: [{ string: 1, fret: 0 }] }
+    const harness = await fixture(t, async () => ({
+      kind: 'tab',
+      measures: [
+        { partial: 'pickup', beats: [short] },
+        {
+          beats: [
+            {
+              rhythm: quarter,
+              notes: [
+                { string: 1, fret: null },
+                { string: 1, fret: 3 },
+                { string: 2, fret: 99 },
+                { string: 3, fret: null }
+              ]
+            }
+          ],
+          techniques: [
+            {
+              type: 'arpeggio',
+              beat: 1,
+              minString: 3,
+              maxString: 1,
+              direction: 'ascending'
+            },
+            {
+              type: 'arpeggio',
+              beat: 1,
+              minString: 1,
+              maxString: 3,
+              direction: 'ascending'
+            }
+          ]
+        },
+        {
+          partial: 'closing',
+          beats: [
+            {
+              rhythm: { base: 'half', dots: 1 },
+              notes: [{ string: 1, fret: 5 }]
+            }
+          ],
+          techniques: [{ type: 'hammerOn', beat: 1, string: 1 }]
+        }
+      ]
+    }))
+    const response = await harness.upload(1)
+    assert.equal(response.status, 200)
+    const { reviews, downloadUrl } = await response.json()
+    const score = decodeScoreFile(
+      await (await harness.download(downloadUrl)).bytes()
+    )
+    assert.ok(score.ok)
+    const [track] = score.document.score.tracks
+    const [first, second, last] = track.measures
+    assert.deepEqual(
+      [first.actualDurationTicks, last.actualDurationTicks],
+      [960, 2880]
+    )
+    assert.deepEqual(
+      second.beats[0].notes.map((note) => note.fret),
+      [3, 'x', 'x']
+    )
+    assert.equal(second.beats.length, 4)
+    assert.ok(second.beats.slice(1).every((beat) => beat.kind === 'rest'))
+    assert.equal(track.techniques.length, 1)
+    assert.deepEqual(
+      [track.techniques[0].minString, track.techniques[0].maxString],
+      [1, 3]
+    )
+    assert.equal(
+      reviews.filter((item) => item.message.includes('品位不明')).length,
+      2
+    )
+    assert.ok(
+      reviews.some(
+        (item) =>
+          item.measureNumber === 2 &&
+          item.beatNumber === 2 &&
+          item.message.includes('补休止')
+      )
+    )
+    assert.ok(
+      reviews.some(
+        (item) => item.measureNumber === 3 && item.message.includes('击弦')
+      )
+    )
+    assert.ok(reviews.every((item) => item.measureNumber !== 1))
+  })
+
+  it('局部已补全但小节超拍时不截断音符，也不发布不完整的成品', async (t) => {
+    const harness = await fixture(t, async () => ({
+      kind: 'tab',
+      measures: [
+        {
+          beats: [{ rhythm: { base: 'whole', dots: 1 }, notes: [] }],
+          techniques: [
+            {
+              type: 'arpeggio',
+              beat: 1,
+              minString: 1,
+              maxString: 5,
+              direction: 'ascending'
+            }
+          ]
+        }
+      ]
+    }))
+    const response = await harness.upload(1)
+    assert.equal(response.status, 422)
+    assert.equal((await response.json()).error.code, 'INVALID_SCORE')
+    assert.deepEqual(await harness.files(), [])
+  })
+
+  it('技巧弦号越界时不猜测弦位，也不按越界范围补音', async (t) => {
+    for (const technique of [
+      { type: 'hammerOn', beat: 1, string: 0 },
+      {
+        type: 'arpeggio',
+        beat: 1,
+        minString: 7,
+        maxString: 1,
+        direction: 'descending'
+      }
+    ] as const) {
+      const harness = await fixture(t, async () => ({
+        kind: 'tab',
+        measures: [{ ...modelPage(3).measures[0], techniques: [technique] }]
+      }))
+      const response = await harness.upload(1)
+      assert.equal(response.status, 422)
+      assert.match(
+        (await response.json()).error.pages[0].message,
+        /第 1 小节.*弦.*无效/
+      )
+      assert.deepEqual(await harness.files(), [])
+    }
   })
 
   it('小节技巧引用无效时返回可定位的 422 且不发布文件', async (t) => {
@@ -332,6 +953,7 @@ describe('图片转六线谱', () => {
     const badImage = await harness.upload(2, 'text/event-stream', true)
     assert.equal(badImage.status, 415)
     assert.equal((await badImage.json()).error.pages[0].pageNumber, 2)
+    assert.deepEqual(harness.batches(), [])
     assert.deepEqual(called, [])
 
     const response = await harness.upload(3, 'text/event-stream')
@@ -343,6 +965,7 @@ describe('图片转六线谱', () => {
     assert.equal(failure.error.code, 'UNRECOGNIZABLE_PAGES')
     assert.equal(failure.error.pages[0].pageNumber, 2)
     assert.deepEqual(called, [1, 2, 3])
+    assert.deepEqual(harness.batches(), [])
     assert.deepEqual(await harness.files(), [])
     const requestId = response.headers.get('X-Request-Id')
     assert.ok(
@@ -352,18 +975,68 @@ describe('图片转六线谱', () => {
     )
   })
 
+  it('问题页按完成顺序反馈，终态按上传顺序列出且保留 INVALID_SCORE 优先级', async (t) => {
+    const firstPage = Promise.withResolvers<void>()
+    const harness = await fixture(t, async ({ pageNumber }) => {
+      if (pageNumber === 1) {
+        await firstPage.promise
+        return { kind: 'not_tab', reason: '不是六线谱。' }
+      }
+      if (pageNumber === 3)
+        return { ...modelPage(3), unsupportedReason: '跨页截断。' }
+      return modelPage(pageNumber)
+    })
+    const response = await harness.upload(3, 'text/event-stream')
+    firstPage.resolve()
+    const stream = await response.text()
+    assert.deepEqual(pagesAtStage(stream, 'failed'), [3, 1])
+    const terminal = stream.match(/^event: failed\ndata: (.+)$/m)
+    assert.ok(terminal)
+    const { error } = JSON.parse(terminal[1])
+    assert.equal(error.code, 'INVALID_SCORE')
+    assert.deepEqual(error.pages, [
+      { pageNumber: 1, code: 'NOT_TAB', message: '不是六线谱。' },
+      { pageNumber: 3, code: 'INVALID_SCORE', message: '跨页截断。' }
+    ])
+    assert.deepEqual(await harness.files(), [])
+  })
+
+  it('首个模型故障取消其他页，并发异常和迟到结果不再发送进度', async (t) => {
+    const cancelled: number[] = []
+    const harness = await fixture(t, async ({ pageNumber }, signal) => {
+      if (pageNumber === 2 || pageNumber === 3) throw new Error('模型故障')
+      await once(signal, 'abort')
+      cancelled.push(pageNumber)
+      // 模拟模型已收到取消但仍交付了结果，不能让迟到的回调再报告待合谱。
+      return modelPage(pageNumber)
+    })
+    const response = await harness.upload(4, 'text/event-stream')
+    const stream = await response.text()
+    assert.deepEqual(cancelled, [1, 4])
+    assert.deepEqual(harness.batches(), [])
+    assert.deepEqual(pagesAtStage(stream, 'failed'), [2])
+    assert.doesNotMatch(stream, /converting|succeeded|completed/)
+    assert.equal(stream.match(/^event: failed$/gm)?.length, 1)
+    assert.match(
+      stream,
+      /event: failed\ndata: .*"pageNumber":2,"code":"MODEL_UNAVAILABLE"/
+    )
+    assert.deepEqual(await harness.files(), [])
+  })
+
   it('停机取消在途识别，SSE 返回失败且无成品', async (t) => {
     const harness = await fixture(t, async (_image, signal) => {
       await once(signal, 'abort')
       throw signal.reason
     })
-    const response = await harness.upload(1, 'text/event-stream')
+    const response = await harness.upload(3, 'text/event-stream')
     harness.shutdown.abort()
     assert.match(
       await response.text(),
       /event: failed\ndata: .*"code":"SERVER_STOPPING"/
     )
     assert.deepEqual(await harness.files(), [])
+    assert.deepEqual(harness.batches(), [])
   })
 
   it('区分上游拒绝与无效输出，日志和响应不包含供应商原文', async (t) => {

@@ -8,7 +8,7 @@ const runtime = process.env.LXM_PLAYWRIGHT_MODULE ?? 'playwright'
 const { chromium } = await import(
   isAbsolute(runtime) ? pathToFileURL(runtime).href : runtime
 )
-// 此脚本只模拟同源上传和取件。默认用回环 IP 访问 Next，避免开发页走
+// 此脚本模拟同源账号、查额、上传和取件。默认用回环 IP 访问 Next，避免开发页走
 // localhost 跨端口直连，跨域预检由 auth-integration.browser.mjs 单独验证。
 const editor = new URL(
   process.env.LXM_EDITOR_URL ?? 'http://127.0.0.1:3000/editor'
@@ -36,14 +36,15 @@ const issues = [
   { pageNumber: 2, code: 'NOT_TAB', message: '图片中没有六线谱。' }
 ]
 
-// 与服务端一样逐页报告进度，整批成功后才发布一份合并成品。
-function stream(downloadUrl, pages = []) {
+// 同批并行启动，模拟第二页先完成，整批成功后才发布一份合并成品。
+function stream(downloadUrl, pages = [], reviews) {
   const event = (name, data) =>
     `event: ${name}\ndata: ${JSON.stringify(data)}\n\n`
   let body = ''
-  for (const pageNumber of [1, 2]) {
-    const issue = pages[pageNumber - 1]
+  for (const pageNumber of [1, 2])
     body += event('page', { pageNumber, stage: 'recognizing' })
+  for (const pageNumber of [2, 1]) {
+    const issue = pages[pageNumber - 1]
     body += event(
       'page',
       issue
@@ -67,6 +68,7 @@ function stream(downloadUrl, pages = []) {
       fileName,
       downloadUrl,
       pageCount: 2,
+      reviews,
       expiresAt: new Date(Date.now() + 30 * 60_000).toISOString()
     })
   )
@@ -82,6 +84,12 @@ try {
   const errors = []
   page.on('pageerror', (error) => errors.push(error.message))
   const uploads = []
+  let quotaReads = 0
+  let environment
+  let remaining = 30
+  await page.addInitScript(() =>
+    localStorage.setItem('lxm-account:restore', '1')
+  )
   const first = Promise.withResolvers()
   let artifact
   const expired = new Set()
@@ -89,8 +97,43 @@ try {
   await page.route('**/*', async (route, request) => {
     const { origin, pathname } = new URL(request.url())
     if (origin !== editor.origin) return route.abort()
+    if (pathname === '/api/auth/me' || pathname === '/api/auth/login')
+      return route.fulfill({
+        json: {
+          id: 'demo',
+          username: null,
+          email: null,
+          phone: '138****0000',
+          hasPassword: true
+        }
+      })
+    if (pathname === `${api}/quota`) {
+      quotaReads++
+      const id = request.headers()['x-recognition-fingerprint']
+      assert.match(id, /^[a-f0-9]{32}$/)
+      environment ??= id
+      assert.equal(id, environment)
+      return route.fulfill({
+        json: {
+          limit: 30,
+          remaining,
+          resetAt: new Date(Date.now() + 3600000).toISOString()
+        }
+      })
+    }
     if (pathname === api && request.method() === 'POST') {
+      assert.equal(request.headers()['x-recognition-fingerprint'], environment)
       const attempt = uploads.push(request)
+      if (attempt === 7)
+        return route.fulfill({
+          status: 401,
+          json: { error: { code: 'AUTH_REQUIRED', message: '请先登录' } }
+        })
+      if (attempt === 6)
+        return route.fulfill({
+          status: 429,
+          json: { error: { code: 'QUOTA_INSUFFICIENT', message: '额度不足' } }
+        })
       if (attempt === 5) {
         const problem = { code: 'INVALID_IMAGE', message: '第 1 页图片损坏。' }
         return route.fulfill({
@@ -101,7 +144,17 @@ try {
         })
       }
       artifact = `${api}/files/${String(attempt).padStart(32, '0')}.lxm`
-      const body = stream(artifact, attempt === 2 ? issues : [])
+      // 换图重提后模拟连续的三个琶音补全，后续批次恢复无复核项的普通结果。
+      const reviews =
+        attempt === 3
+          ? [1, 2, 3].map((beatNumber) => ({
+              pageNumber: 1,
+              measureNumber: 8,
+              beatNumber,
+              message: '琶音缺少起音，已在第 1、2、3 弦补入 x，请核对和弦指法。'
+            }))
+          : undefined
+      const body = stream(artifact, attempt === 2 ? issues : [], reviews)
       if (attempt === 1) await first.promise
       return route.fulfill({
         contentType: 'text/event-stream; charset=utf-8',
@@ -139,8 +192,12 @@ try {
     return readFile(await file.path())
   }
 
-  // 服务端渲染的输入框可能先于 React 水合出现，等 onChange 挂载后再选图。
+  // 即使已恢复账号，主动点击之前也不应采集指纹或挂载选图控件。
   await panel.waitFor()
+  await button('开始 AI 识谱').waitFor()
+  assert.equal(await panel.locator('input[type=file]').count(), 0)
+  assert.equal(quotaReads, 0)
+  await button('开始 AI 识谱').click()
   await page.waitForFunction(() => {
     const input = document.querySelector(
       '[data-recognition-panel] input[multiple]'
@@ -150,6 +207,9 @@ try {
     )
   })
   const input = panel.locator('input[multiple]')
+  assert.equal(quotaReads, 1)
+  await panel.getByRole('button', { name: /额度说明|次数说明/ }).hover()
+  await page.getByRole('tooltip').filter({ hasText: '北京时间' }).waitFor()
   const launcher = page.getByRole('button', {
     name: 'AI 图片识谱',
     exact: true
@@ -165,6 +225,21 @@ try {
   })
   await button('添加图片').press('Escape')
   await launcher.and(page.locator(':focus')).waitFor()
+  // 面板收起后，键盘回焦和鼠标悬停都能看到图标的用途，移出时提示消失。
+  const tip = (text) => page.getByRole('tooltip').filter({ hasText: text })
+  const imageTip = tip('上传图片识别六线谱')
+  await imageTip.waitFor()
+  await launcher.blur()
+  const historyButton = page.getByRole('button', {
+    name: '操作历史',
+    exact: true
+  })
+  await historyButton.hover()
+  await tip('操作历史').waitFor()
+  await imageTip.waitFor({ state: 'hidden' })
+  await launcher.hover()
+  await imageTip.waitFor()
+  assert.equal(await launcher.getAttribute('title'), null)
   await page.locator('[data-score-zoom="125"]').waitFor()
   await launcher.click()
   await page.getByRole('button', { name: '放大谱面' }).click()
@@ -187,7 +262,7 @@ try {
   await page.getByRole('button', { name: 'AI 图片识谱', exact: true }).click()
   await button('取消转换').click()
   first.resolve()
-  await submit.click()
+  await button('重新转换').click()
 
   // 第 1 页自动展开后直接点击相邻行换图。手动点击原因会固定展开，掩盖失焦导致的按钮移位。
   await button('查看第 1 页失败原因').and(page.locator(':focus')).waitFor()
@@ -207,7 +282,14 @@ try {
       .waitFor()
   }
   await resubmit.click()
+  const summary = panel.getByText('已自动处理 3 项，请对照原图复核')
+  const position = panel.getByText('第 1 页 · 整谱第 8 小节 第 2 拍')
+  await summary.waitFor()
+  assert.ok(await position.isHidden())
+  await summary.click()
+  await position.waitFor()
   assert.deepEqual(await download(rowDownload(1), '.lxm'), sample)
+  assert.ok(await position.isVisible())
   const zip = unzipSync(await download(button('下载全部'), '.zip'))
   assert.deepEqual(Object.keys(zip), [fileName])
   assert.deepEqual(Buffer.from(zip[fileName]), sample)
@@ -255,6 +337,7 @@ try {
   assert.equal(gone.status(), 410)
   await button('重新提交图片').click()
   assert.deepEqual(await download(rowDownload(1), '.lxm'), sample)
+  assert.ok(await summary.isHidden())
   await button('＋ 新转换任务').click()
   await rows.first().waitFor({ state: 'detached' })
   assert.ok(await pending.isVisible())
@@ -307,6 +390,34 @@ try {
   }
   await page.locator('[data-file-status="exported"]').waitFor()
 
+  // 服务端余量可能已被另一个标签页用尽。刷新后保留当前批次并禁止提交。
+  remaining = 0
+  await input.setInputFiles(image('last.png'))
+  await button('提交 1 页识谱').click()
+  await panel
+    .getByText('今日可用次数已用完，次日 0 点刷新', { exact: true })
+    .waitFor()
+  assert.ok(await button('今日次数已用完').isDisabled())
+  remaining = 1
+  await button('刷新额度').click()
+  await button('重试转换').waitFor()
+  assert.equal(await rows.count(), 1)
+
+  // 登录在提交时失效，隐藏文件控件。原账号重新登录只恢复余量和已选图，不自动重传。
+  await button('重试转换').click()
+  await button('重新登录').waitFor()
+  assert.equal(await panel.locator('input[type=file]').count(), 0)
+  await button('重新登录').click()
+  const login = page.locator('dialog:modal')
+  await login.getByRole('tab', { name: '密码登录' }).click()
+  await login.getByLabel('手机号或邮箱').fill('13800000000')
+  await login.getByLabel('密码', { exact: true }).fill('Example2026')
+  await login.locator('button[type=submit]').click()
+  await panel.getByText('今日剩余 1 / 30 张', { exact: true }).waitFor()
+  await rows.first().getByText('last.png').waitFor()
+  assert.ok(await button('重试转换').isEnabled())
+  assert.equal(await panel.getByText(/登录已失效/).count(), 0)
+
   const batches = []
   for (const request of uploads) {
     const headers = request.headers()
@@ -323,7 +434,9 @@ try {
     sorted,
     fixed,
     fixed,
-    [4, 0, 1, 2, 3].map((i) => extra[i].name)
+    [4, 0, 1, 2, 3].map((i) => extra[i].name),
+    ['last.png'],
+    ['last.png']
   ])
   assert.deepEqual(errors, [])
   console.log(

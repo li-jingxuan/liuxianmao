@@ -21,5 +21,5 @@ export function maskContact({ kind, target }: Contact): string {
 // 不用 HTML maxlength，以免把一个非 BMP 字符算成两位，粘贴时还会静默截断。
 export function validNewPassword(value: string): boolean {
   const length = Array.from(value).length
-  return !!value.trim() && length >= 8 && length <= 128
+  return !!value.trim() && length >= 8 && length <= 32
 }

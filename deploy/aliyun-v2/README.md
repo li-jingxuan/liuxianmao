@@ -26,6 +26,12 @@ bash /opt/liuxianmao/deploy.sh v2.0 all
 - [官网镜像](./website/Dockerfile) 对应 Compose 服务 `web`，保留原有容器名和回环端口 `3000`。页面和资源从域名根路径提供。单独发布官网无需服务端配置，登录与识谱功能依赖可用的服务端。
 - [服务端镜像](./server/Dockerfile) 对应 Compose 服务 `server`，宿主机回环端口为 `3100`，健康检查使用 `/readyz`。首次部署服务端前，按[运行配置](../../docs/v2/features/REQ-v2.0-004-轻量服务器基础框架/README.md)准备进程环境或仓库根目录 `.env`，并预建 `DATA_DIR`（默认 `/var/lib/liuxianmao`），确保容器用户（UID/GID 1000）可写。首次克隆前可通过进程环境提供配置。
 
+## AI 图片识谱配置
+
+启用识谱时，除模型的 `API_KEY` 外，需在服务端环境设置独立的 `RECOGNITION_FINGERPRINT_KEY`。可用 `openssl rand -hex 32` 生成一次并跨重启复用，日内更换会改变当日浏览器指纹摘要。密钥缺失时已登录用户查额、上传返回 503，原有有效链接仍可下载。配置项见[服务端示例](../../apps/server/.env.example)。
+
+首次发布此版本时同步更新官网、服务端和宿主机 [Nginx 配置](./nginx.conf)，确认 `/api/score-recognition/quota` 转发到服务端，查询和上传均保留 Cookie 与 `X-Recognition-Fingerprint`。服务启动自动执行 `0002_recognition_requests` 迁移。验收步骤见 [REQ-v2.0-011](../../docs/v2/features/REQ-v2.0-011-AI图片识谱登录与每日额度/README.md)。
+
 ## 官网 API 地址（可选）
 
 [client.ts](../../apps/website/lib/http/client.ts) 生产构建默认走同源的 `/api/...`。如需直连独立 API 域名，在官网构建环境中设置 `NEXT_PUBLIC_API_BASE_URL` 为完整地址（例如 `https://api.liuxianmao.com`），不要追加 `/api`。修改后重新构建官网，页面和静态资源路径保持不变。

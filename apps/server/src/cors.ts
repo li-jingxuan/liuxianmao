@@ -40,7 +40,10 @@ export function apiCors(development = false): Middleware {
     // 只有浏览器的预检在此结束。普通 OPTIONS 仍交给 router.allowedMethods()。
     if (ctx.method === 'OPTIONS' && ctx.get('Access-Control-Request-Method')) {
       ctx.set('Access-Control-Allow-Methods', 'GET, POST')
-      ctx.set('Access-Control-Allow-Headers', 'Content-Type, Accept')
+      ctx.set(
+        'Access-Control-Allow-Headers',
+        'Content-Type, Accept, X-Recognition-Fingerprint'
+      )
       ctx.status = 204
       return
     }

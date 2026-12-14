@@ -17,8 +17,7 @@ import { matchesPassword, passwordHash } from './password.ts'
 type User = typeof users.$inferSelect
 type Contact = Pick<typeof requests.$inferSelect, 'kind' | 'target'>
 type LoginProof =
-  | { requestId: string }
-  | { userId: string; passwordHash: string }
+  { requestId: string } | { userId: string; passwordHash: string }
 type Body = Record<string, unknown>
 const minute = 60000
 const day = 86400000
@@ -56,14 +55,15 @@ function contact({ kind, target }: Body): Contact {
   }
   throw new AuthError(400, '联系方式无效')
 }
-function validPassword(value: unknown): value is string {
+// 存量密码最长 128 个码点。登录和改密核验旧密码时保留原上限，只有写入新密码时收紧到 32。
+function validPassword(value: unknown, maxLength = 128): value is string {
   if (typeof value !== 'string' || !value.trim()) return false
   const length = Array.from(value).length
-  return length >= 8 && length <= 128
+  return length >= 8 && length <= maxLength
 }
 function checkNewPassword(value: unknown): asserts value is string {
-  if (!validPassword(value))
-    throw new AuthError(400, '密码须为 8 至 128 个字符，且不能全为空白')
+  if (!validPassword(value, 32))
+    throw new AuthError(400, '密码须为 8 至 32 个字符，且不能全为空白')
 }
 function profile(user: User) {
   const { id, username, phone, email, passwordHash } = user
@@ -322,9 +322,9 @@ export function createAuth(
       return issue(row, { requestId })
     })
   }
-  function current(token: string, reader: Pick<typeof db, 'select'> = db) {
+  function readSession(token: string, reader: Pick<typeof db, 'select'> = db) {
     const row = reader
-      .select({ user: users })
+      .select({ user: users, expiresAt: sessions.expiresAt })
       .from(sessions)
       .innerJoin(users, eq(users.id, sessions.userId))
       .where(
@@ -335,7 +335,16 @@ export function createAuth(
       )
       .get()
     if (!row) throw new AuthError(401, '请先登录')
-    return row.user
+    return row
+  }
+  // Cookie 迁移必须沿用数据库中的固定到期时间。中间件只能拿到脱敏资料，
+  // 写操作仍在原事务内通过 current 读取最新账号及会话，避免读请求体期间会话失效。
+  function session(token: string) {
+    const { user, expiresAt } = readSession(token)
+    return { user: profile(user), expiresAt }
+  }
+  function current(token: string, reader: Pick<typeof db, 'select'> = db) {
+    return readSession(token, reader).user
   }
   // 沿用登录的十分钟 IP 与账号双限频。两项操作单独计数，换会话不重置账号额度，
   // 修改展示名也不会消耗密码校验或正常登录的次数。键中不含用户提交的名称和密码。
@@ -434,7 +443,8 @@ export function createAuth(
     setPassword,
     changePassword,
     cleanup,
-    me: (token: string) => profile(current(token)),
+    session,
+    me: (token: string) => session(token).user,
     logout: (token: string) =>
       db
         .delete(sessions)

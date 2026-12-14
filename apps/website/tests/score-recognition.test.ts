@@ -6,6 +6,7 @@ import {
 import { webRecognition } from '../lib/score-recognition/api'
 
 const endpoint = '/api/score-recognition'
+const fingerprint = 'a'.repeat(32)
 const result = {
   fileName: '一首歌.lxm',
   downloadUrl: `${endpoint}/files/${'a0'.repeat(16)}.lxm`,
@@ -15,6 +16,11 @@ const result = {
 const files = ['第 2 张', '第 1 张'].map(
   (name) => new File([name], `${name}.png`, { type: 'image/png' })
 )
+const review = {
+  pageNumber: 2,
+  measureNumber: 18,
+  message: '时值不足，已补休止符。'
+}
 
 function mockFetch(response: Response) {
   const fetch = vi.fn<typeof globalThis.fetch>().mockResolvedValue(response)
@@ -33,7 +39,7 @@ function event(name: string, data: unknown) {
 }
 
 function submit(onProgress = vi.fn(), signal = new AbortController().signal) {
-  return webRecognition.recognize(files, onProgress, signal)
+  return webRecognition.recognize(fingerprint, files, onProgress, signal)
 }
 
 afterEach(() => {
@@ -44,12 +50,58 @@ afterEach(() => {
 })
 
 describe('官网图片识谱请求', () => {
+  it('查额不传页数，允许剩余 0 张，忽略非公开字段', async () => {
+    const quota = {
+      limit: 30,
+      remaining: 0,
+      resetAt: '2027-01-01T16:00:00.000Z'
+    }
+    const fetch = mockFetch(Response.json({ ...quota, user: 'unused' }))
+    const { signal } = new AbortController()
+    await expect(
+      webRecognition.quota(fingerprint, signal)
+    ).resolves.toStrictEqual(quota)
+    expect(fetch).toHaveBeenCalledWith(
+      `${endpoint}/quota`,
+      expect.objectContaining({
+        method: 'GET',
+        signal,
+        headers: { 'X-Recognition-Fingerprint': fingerprint }
+      })
+    )
+  })
+
+  it.each([
+    { remaining: -1 },
+    { remaining: 31 },
+    { remaining: 2.5 },
+    { limit: 0 },
+    { resetAt: '无效' }
+  ])('不接受异常额度 %j', async (data) => {
+    mockFetch(
+      Response.json({
+        limit: 30,
+        remaining: 0,
+        resetAt: '2027-01-01T16:00:00.000Z',
+        ...data
+      })
+    )
+    await expect(
+      webRecognition.quota(fingerprint, new AbortController().signal)
+    ).rejects.toMatchObject({ code: 'INVALID_RESPONSE' })
+  })
+
   it('上传和取件默认使用同源路径，完成事件只携带取件路径', async () => {
     const fetch = mockFetch(Response.json({}))
     fetch.mockResolvedValueOnce(stream(event('completed', result)))
     const artifact = await submit()
     expect(artifact.downloadUrl).toBe(result.downloadUrl)
     await webRecognition.retrieve(artifact, new AbortController().signal)
+    expect(
+      new Headers(fetch.mock.calls[1][1]?.headers).has(
+        'X-Recognition-Fingerprint'
+      )
+    ).toBe(false)
     expect(fetch.mock.calls.map(([url]) => url)).toEqual([
       endpoint,
       result.downloadUrl
@@ -86,7 +138,7 @@ describe('官网图片识谱请求', () => {
     const fetch = mockFetch(response)
     const progress = vi.fn()
     const { signal } = new AbortController()
-    await expect(submit(progress, signal)).resolves.toEqual(result)
+    await expect(submit(progress, signal)).resolves.toStrictEqual(result)
     expect(fetch).toHaveBeenCalledTimes(1)
     const [url, request] = fetch.mock.calls[0]
     expect(url).toBe(endpoint)
@@ -94,7 +146,10 @@ describe('官网图片识谱请求', () => {
       method: 'POST',
       signal,
       redirect: 'error',
-      headers: { Accept: 'text/event-stream' }
+      headers: {
+        Accept: 'text/event-stream',
+        'X-Recognition-Fingerprint': fingerprint
+      }
     })
     expect(new Headers(request?.headers).has('Content-Type')).toBe(false)
     expect(Array.from((request?.body as FormData).entries())).toEqual(
@@ -104,6 +159,43 @@ describe('官网图片识谱请求', () => {
       [{ pageNumber: 1, stage: 'recognizing' }],
       [{ pageNumber: 1, stage: 'converting' }]
     ])
+  })
+
+  it('completed 保留整谱小节号和可选节拍，仅传递公开的复核字段', async () => {
+    const beat = { ...review, beatNumber: 3, message: '品位不清，已保留节奏。' }
+    const reviews = [review, beat]
+    mockFetch(
+      stream(
+        event('completed', {
+          ...result,
+          reviews: reviews.map((item) => ({ ...item, internal: '不可展示' }))
+        })
+      )
+    )
+    await expect(submit()).resolves.toStrictEqual({ ...result, reviews })
+  })
+
+  it('允许 completed 带空复核清单', async () => {
+    const completed = { ...result, reviews: [] }
+    mockFetch(stream(event('completed', completed)))
+    await expect(submit()).resolves.toStrictEqual(completed)
+  })
+
+  it.each([
+    ['非数组', review],
+    ['非对象', [null]],
+    ['页号越界', [review, { ...review, pageNumber: 3 }]],
+    ['缺少小节号', [{ ...review, measureNumber: undefined }]],
+    ['小节号为零', [{ ...review, measureNumber: 0 }]],
+    ['小节号超出精度', [{ ...review, measureNumber: 2 ** 53 }]],
+    ['节拍为零', [{ ...review, beatNumber: 0 }]],
+    ['非整数节拍', [{ ...review, beatNumber: 1.5 }]],
+    ['节拍为 null', [{ ...review, beatNumber: null }]],
+    ['缺少原因', [{ ...review, message: '  ' }]],
+    ['原因非文本', [{ ...review, message: 3 }]]
+  ] as const)('拒绝异常复核信息（%s）', async (_, reviews) => {
+    mockFetch(stream(event('completed', { ...result, reviews })))
+    await expect(submit()).rejects.toMatchObject({ code: 'INVALID_RESPONSE' })
   })
 
   it('HTTP 入流前保留上传错误页号，仅取公开错误字段', async () => {
@@ -393,7 +485,7 @@ describe('官网开发代理', () => {
       proxyClientMaxBodySize: 52 * 1024 * 1024
     })
     const rules = await nextConfig.rewrites?.()
-    expect(rules).toHaveLength(3)
+    expect(rules).toHaveLength(4)
     if (!Array.isArray(rules)) throw new Error('缺少开发代理规则')
     for (const rule of rules) {
       expect(new URL(rule.destination).origin).toBe('http://127.0.0.1:3100')
@@ -417,7 +509,12 @@ describe('官网开发代理', () => {
       'change-password',
       'logout'
     ].map((action) => `/api/auth/${action}`)
-    for (const path of [endpoint, result.downloadUrl, ...authPaths]) {
+    for (const path of [
+      endpoint,
+      `${endpoint}/quota`,
+      result.downloadUrl,
+      ...authPaths
+    ]) {
       expect(new URL((await rewrite(path))!).pathname).toBe(path)
     }
     expect(await rewrite('/api/other')).toBeNull()

@@ -154,6 +154,10 @@ export function useWorkspaceOverlays({
       }
       previousModal = topModal
       if (topModal) {
+        // 宿主顶栏用 showModal() 时浏览器已隔离整个背景。这里若再给入口加 inert，
+        // close() 同步还焦时入口仍不可用，要到下一帧才恢复，键盘用户会丢失焦点。
+        // 普通 dialog 和非原生浮层仍由下方逻辑管理。
+        if (topModal.matches('[data-editor-header-extra] dialog:modal')) return
         // 独立输出、导入确认及属性确认不一定由运行时 modal controller 创建。
         // 从实际最上层域向 body 逐级隔离兄弟分支，也覆盖内联确认和工作区外 portal。
         let domain: HTMLElement =

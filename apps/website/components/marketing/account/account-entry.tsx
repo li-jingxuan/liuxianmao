@@ -24,11 +24,8 @@ import { useAccountSession } from './use-account-session'
 import { useAuthAttempts } from './use-auth-attempts'
 import styles from './account.module.scss'
 
-export function AccountEntry(): ReactElement | null {
-  const hydrated = useHydrated()
-  const entry = useRef<HTMLButtonElement>(null)
-  const panel = useRef<HTMLDivElement>(null)
-  const panelId = useId()
+/** 编辑器从侧栏发起登录时，仍由顶栏显示同一个弹窗，共用发码限频和账号状态。 */
+export function useAccountEntry() {
   const [expanded, setExpanded] = useState(false)
   const [mode, setMode] = useState<Mode | null>(null)
   const attempts = useAuthAttempts()
@@ -40,6 +37,26 @@ export function AccountEntry(): ReactElement | null {
     reset()
   }, [reset])
   const session = useAccountSession(resetUi)
+  return { expanded, setExpanded, mode, setMode, attempts, session }
+}
+
+export function AccountEntry({ compact = false }: { compact?: boolean }) {
+  const account = useAccountEntry()
+  return <AccountControls account={account} compact={compact} />
+}
+
+export function AccountControls({
+  compact,
+  account
+}: {
+  compact: boolean
+  account: ReturnType<typeof useAccountEntry>
+}): ReactElement | null {
+  const hydrated = useHydrated()
+  const entry = useRef<HTMLButtonElement>(null)
+  const panel = useRef<HTMLDivElement>(null)
+  const panelId = useId()
+  const { expanded, setExpanded, mode, setMode, attempts, session } = account
   const { user, loading, busy, notice } = session
 
   useEffect(() => {
@@ -55,7 +72,7 @@ export function AccountEntry(): ReactElement | null {
       document.removeEventListener('pointerdown', outside)
       document.removeEventListener('focusin', outside)
     }
-  }, [expanded])
+  }, [expanded, setExpanded])
 
   function open(next: Mode): void {
     // 原生 dialog 关闭时恢复 showModal 之前的焦点。菜单项会被隐藏，
@@ -74,13 +91,19 @@ export function AccountEntry(): ReactElement | null {
   }
 
   // 与官网其他交互入口一致，脚本尚未接管时不提供无法点击的账号操作。
-  if (!hydrated) return null
+  // 编辑器从首帧开始预留同样的宽度，避免接管页面、恢复登录或退出时导出按钮跳动。
+  if (!hydrated)
+    return compact ? (
+      <div className={styles.compact} aria-hidden='true' />
+    ) : null
   const contact = user?.phone || user?.email
   const display = user?.username || contact
   const signedIn = user && !loading
   return (
     <div
-      className={styles.account}
+      className={
+        compact ? `${styles.account} ${styles.compact}` : styles.account
+      }
       onKeyDown={(event) => {
         if (!signedIn || mode || busy) return
         if (event.key === 'Escape' && expanded) {

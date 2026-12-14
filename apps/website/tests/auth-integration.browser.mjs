@@ -1,6 +1,7 @@
 // Node 24.7+、OpenSSL、Chrome，沿用官网浏览器用例的 Playwright 模块路径。
 // LXM_PLAYWRIGHT_MODULE=/.../playwright/index.mjs node apps/website/tests/auth-integration.browser.mjs
 // 默认验证官网 HTTPS。--dev-proxy 验证 Next 开发代理，--dev-cors 验证本地跨端口直连。
+// 任一模式加 --recognition 改跑 /editor 登录、识谱、计量和取件联调。
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { once } from 'node:events'
@@ -15,18 +16,23 @@ import { createAuth } from '../../server/src/auth/service.ts'
 import { openDatabase } from '../../server/src/db/connection.ts'
 import { runMigrations } from '../../server/src/db/migrate.ts'
 import { createApp } from '../../server/src/server.ts'
+import {
+  createRecognitionFixture,
+  recognitionPath
+} from './recognition-integration.mjs'
 
 const runtime = process.env.LXM_PLAYWRIGHT_MODULE ?? 'playwright'
 const { chromium } = await import(
   isAbsolute(runtime) ? pathToFileURL(runtime).href : runtime
 )
 const cors = process.argv.includes('--dev-cors')
+const recognition = process.argv.includes('--recognition')
 const development = cors || process.argv.includes('--dev-proxy')
 const loopback = '127.0.0.1'
 const host = cors ? 'localhost' : development ? loopback : 'www.liuxianmao.com'
 let origin = `https://${host}`
 let apiOrigin = origin
-let preflights = 0
+const preflights = new Set()
 const phone = '13800000000'
 const email = 'music@example.com'
 const phoneMask = '138****0000'
@@ -36,7 +42,7 @@ const emailName = '弦上清风'
 const initial = 'Guitar2026'
 const changed = 'NewGuitar2026'
 
-// 只有外部投递由内存代替。短信保留前导零并校验发送时的请求编号，邮件直接
+// 认证只将外部投递用内存代替。短信保留前导零并校验发送时的请求编号，邮件直接
 // 使用服务生成的随机码。请求消费、账号、密码和会话均经真实路由和数据库。
 const inbox = new Map()
 let smsId
@@ -131,9 +137,16 @@ async function startDev(stack, dir, koa) {
   // 检查实际副本导出的规则，防止配置遗漏或回退到本机已有的 3100 服务。
   const service = createServer(koa)
   service.on('request', (req, res) => {
-    if (req.method === 'OPTIONS' && req.url === '/api/auth/send-code')
+    if (req.method === 'OPTIONS')
       res.once('finish', () => {
-        if (res.statusCode === 204) preflights++
+        if (res.statusCode !== 204) return
+        if (
+          req.url === '/api/auth/send-code' ||
+          req.headers['access-control-request-headers']
+            ?.toLowerCase()
+            .includes('x-recognition-fingerprint')
+        )
+          preflights.add(req.url)
       })
   })
   const backend = await listen(stack, service)
@@ -146,12 +159,15 @@ async function startDev(stack, dir, koa) {
   const config = pathToFileURL(join(process.cwd(), 'next.config.ts'))
   const { default: settings } = await import(config.href)
   const rules = await settings.rewrites()
-  const source = '/api/auth/:path*'
-  assert.equal(
-    rules.find((rule) => rule.source === source)?.destination,
-    `http://${loopback}:${backend}${source}`,
-    'Next 认证代理必须指向本次测试的 Koa 监听端口'
-  )
+  const sources = ['/api/auth/:path*']
+  if (recognition) sources.push(recognitionPath, `${recognitionPath}/quota`)
+  for (const source of sources) {
+    assert.equal(
+      rules.find((rule) => rule.source === source)?.destination,
+      `http://${loopback}:${backend}${source}`,
+      `Next ${source} 代理必须指向本次测试的 Koa 监听端口`
+    )
+  }
 
   // 站点入口全部交给 Next，不在测试代码里分派认证路径。
   // Playwright 的 page.route 会直接应答 OPTIONS，掩盖实际的跨域预检。
@@ -159,10 +175,16 @@ async function startDev(stack, dir, koa) {
   const server = createServer()
   const port = await listen(stack, server)
   if (cors) {
+    const allowed = [`${direct}/api/auth/`]
+    if (recognition)
+      allowed.push(
+        `${direct}${recognitionPath}`,
+        `${direct}${recognitionPath}/`
+      )
     server.on('request', (_req, res) => {
       res.setHeader(
         'Content-Security-Policy',
-        `default-src 'self' 'unsafe-inline' 'unsafe-eval' data: blob:; connect-src 'self' ws://${host}:${port} ${direct}/api/auth/`
+        `default-src 'self' 'unsafe-inline' 'unsafe-eval' data: blob:; connect-src 'self' ws://${host}:${port} ${allowed.join(' ')}`
       )
     })
   }
@@ -214,6 +236,11 @@ async function startHttps(stack, dir, koa) {
   tls.on('request', (req, res) => {
     if (req.headers.host !== host) return res.writeHead(403).end()
     if (req.url.startsWith('/api/auth/')) return koa(req, res)
+    if (
+      recognition &&
+      (req.url === recognitionPath || req.url.startsWith(`${recognitionPath}/`))
+    )
+      return koa(req, res)
     if (req.url.startsWith('/api/')) return res.writeHead(404).end()
     return website(req, res)
   })
@@ -238,17 +265,27 @@ async function startBrowser(stack, dir, koa) {
 }
 
 const errors = []
-async function openPage(browser, path) {
-  // 每个页面属于独立浏览器上下文。这样第一台手机会话、第二台手机会话
-  // 和邮箱会话各自持有 Cookie，才能真实验证改密后仅撤销其他手机会话。
-  const context = await browser.newContext({
-    viewport: { width: 1440, height: 900 },
-    serviceWorkers: 'block',
-    ignoreHTTPSErrors: true
-  })
+async function openPage(browser, path, sharedContext) {
+  // 认证用例默认隔离设备。识谱换号用例显式共享浏览器上下文，验证跨标签同步。
+  const context =
+    sharedContext ??
+    (await browser.newContext({
+      viewport: { width: 1440, height: 900 },
+      serviceWorkers: 'block',
+      ignoreHTTPSErrors: true
+    }))
   const page = await context.newPage()
   page.setDefaultTimeout(10000)
   page.on('pageerror', (error) => errors.push(error.message))
+  page.on('request', (request) => {
+    if (!request.headers()['x-recognition-fingerprint']) return
+    const url = request.url()
+    if (
+      url !== apiOrigin + recognitionPath &&
+      url !== `${apiOrigin}${recognitionPath}/quota`
+    )
+      errors.push('查额和提交以外的请求携带了识谱指纹')
+  })
   if (!cors) {
     await page.route('**/*', (route) => {
       if (new URL(route.request().url()).origin === origin)
@@ -259,11 +296,16 @@ async function openPage(browser, path) {
   }
   const response = await page.goto(origin + path, { timeout: 60000 })
   assert.equal(response.status(), 200)
-  await header(page).getByRole('link', { name: '编辑器下载' }).waitFor()
+  if (path === '/editor')
+    await page.locator('[data-recognition-panel]').waitFor()
+  else await header(page).getByRole('link', { name: '编辑器下载' }).waitFor()
   return page
 }
 
-const header = (page) => page.getByRole('banner')
+const header = (page) =>
+  recognition
+    ? page.locator('[data-editor-header-extra]')
+    : page.getByRole('banner')
 const entry = (page) =>
   header(page).getByRole('button', { name: /登录\s*\/\s*注册/ })
 const account = (page, text) =>
@@ -325,9 +367,39 @@ async function menu(page, display, item) {
   await header(page).getByText(item, { exact: true }).click()
 }
 
-async function register(page, target, masked, name) {
+// 同名 Cookie 按路径分别保存。只断言路径与属性，避免在失败输出中包含会话值。
+async function checkCookie(page, signedIn) {
+  const name = development ? 'lxm-dev' : '__Secure-lxm'
+  const cookies = (await page.context().cookies()).filter(
+    (item) => item.name === name
+  )
+  assert.deepEqual(
+    cookies.map(({ path }) => path),
+    signedIn ? ['/api'] : []
+  )
+  if (!signedIn) return
+  const [cookie] = cookies
+  assert.equal(cookie.httpOnly, true)
+  assert.equal(cookie.secure, !development)
+  assert.equal(cookie.sameSite, 'Lax')
+  return cookie
+}
+
+async function verifyCookieMigration(page, name) {
+  // 只在本次临时浏览器内还原旧版路径，再让官网刷新时通过 /me 完成迁移。
+  const context = page.context()
+  const original = await checkCookie(page, true)
+  await context.clearCookies({ name: original.name, path: '/api' })
+  await context.addCookies([{ ...original, path: '/api/auth' }])
+  await refresh(page, name)
+  const migrated = await checkCookie(page, true)
+  // 浏览器按响应的 Date 校准到期时间，容许 HTTP 日期的秒级舍入误差。
+  assert.ok(Math.abs(migrated.expires - original.expires) <= 1)
+}
+
+async function codeLogin(page, target, masked, trigger = entry(page)) {
   const url = page.url()
-  await entry(page).click()
+  await trigger.click()
   const form = dialog(page)
   await form.getByLabel('手机号或邮箱').fill(target)
   const sent = await request(page, 'send-code', 201, () =>
@@ -341,16 +413,24 @@ async function register(page, target, masked, name) {
   assert.equal(user.hasPassword, false)
   assert.equal(user.username, null)
   await account(page, masked).waitFor()
+  await checkCookie(page, true)
   assert.equal(page.url(), url)
+  return user.id
+}
+
+async function register(page, target, masked, name) {
+  const id = await codeLogin(page, target, masked)
+  const form = dialog(page)
   await menu(page, masked, '修改用户名')
   const username = form.getByLabel('用户名', { exact: true })
   assert.equal(await username.inputValue(), '')
   await username.fill(name)
   await request(page, 'set-username', 200, () => submit(page).click())
   await account(page, name).waitFor()
-  await refresh(page, name)
+  if (target === phone) await verifyCookieMigration(page, name)
+  else await refresh(page, name)
   console.log(`${masked} 验码注册、修改用户名、刷新恢复通过`)
-  return user.id
+  return id
 }
 
 async function passwordLogin(page, password, status = 200) {
@@ -380,9 +460,14 @@ async function passwordForm(page, currentPassword, newPassword) {
   await form.waitFor({ state: 'hidden' })
 }
 
-async function logout(page, name) {
+async function signOut(page, name) {
   await request(page, 'logout', 204, () => menu(page, name, '退出登录'))
   await entry(page).waitFor()
+  await checkCookie(page, false)
+}
+
+async function logout(page, name) {
+  await signOut(page, name)
   await page.reload()
   await checkGuest(page)
 }
@@ -393,7 +478,6 @@ async function verify(browser) {
   await Promise.all([checkGuest(main), checkGuest(first)])
   console.log('官网首页、下载页均返回 200，访客首屏无 /me 请求')
   const phoneId = await register(main, phone, phoneMask, phoneName)
-  if (cors) assert.ok(preflights > 0, '发码前应收到真实浏览器的 OPTIONS 预检')
   await passwordForm(main, null, initial)
   await header(main).getByRole('link', { name: '编辑器下载' }).click()
   await main.waitForURL(origin + '/download', { timeout: 60000 })
@@ -426,8 +510,29 @@ async function verify(browser) {
   await refresh(second, phoneName)
   await logout(second, phoneName)
   await logout(main, emailName)
-  assert.deepEqual(errors, [])
   console.log('退出仅结束当前会话，全部账号退出通过')
+}
+
+async function verifyRecognition(browser, fixture) {
+  const page = await openPage(browser, '/editor')
+  await checkGuest(page)
+  await fixture.verify(page, {
+    apiOrigin,
+    login: (trigger) => codeLogin(page, phone, phoneMask, trigger),
+    async switchAccount() {
+      const tab = await openPage(browser, '/editor', page.context())
+      await account(tab, phoneMask).waitFor()
+      await signOut(tab, phoneMask)
+      await entry(page).waitFor()
+      const id = await codeLogin(tab, email, emailMask)
+      await account(page, emailMask).waitFor()
+      return { tab, id }
+    },
+    async logout(tab) {
+      await signOut(page, emailMask)
+      await entry(tab).waitFor()
+    }
+  })
 }
 
 // 启动失败和断言失败也按逆序关浏览器、Next、代理与数据库。恢复原目录
@@ -443,14 +548,32 @@ try {
   const db = openDatabase(dir)
   stack.defer(() => db.sqlite.close())
   runMigrations(db)
+  const logger = { write() {} }
+  const fixture = recognition
+    ? await createRecognitionFixture(dir, db, logger)
+    : undefined
   const app = createApp({
     ...(development ? { trustedProxy: loopback, localAuth: true } : {}),
     auth: createAuth(db.db, channels),
-    logger: { write() {} },
+    recognition: fixture?.dependencies,
+    logger,
     checkDatabase() {},
     isAccepting: () => true
   })
-  await verify(await startBrowser(stack, dir, app.callback()))
+  const browser = await startBrowser(stack, dir, app.callback())
+  if (fixture) await verifyRecognition(browser, fixture)
+  else await verify(browser)
+  if (cors) {
+    assert.ok(
+      preflights.has('/api/auth/send-code'),
+      '发码前应收到 OPTIONS 预检'
+    )
+    if (recognition) {
+      assert.ok(preflights.has(`${recognitionPath}/quota`), '查额应预检指纹头')
+      assert.ok(preflights.has(recognitionPath), '上传应预检指纹头')
+    }
+  }
+  assert.deepEqual(errors, [])
 } catch (error) {
   console.error(error)
   process.exitCode = 1

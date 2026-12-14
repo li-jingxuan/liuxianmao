@@ -4,25 +4,57 @@
 import { LxmEditor } from '@liuxianmao/lxm-editor-react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
+import { useCallback, useLayoutEffect, useMemo, useRef } from 'react'
+import {
+  AccountControls,
+  useAccountEntry
+} from '../../components/marketing/account/account-entry'
 import { websiteEditorResources } from '../../lib/editor/resources'
-import { webRecognition } from '../../lib/score-recognition/api'
+import { createWorkspaceRecognition } from '../../lib/score-recognition/workspace'
 import {
   resetWebsiteEditorSession,
   websiteEditorSession
 } from '../website-editor-session'
 
-/** 识谱批次随宿主对象的身份变化而重建。直接传入模块级 webRecognition，
- * 导航更新或父组件重渲染时仍能保留当前图片、进度和取件结果。 */
+/** 主动退出或换号才切换宿主。普通重渲染、改名和同账号重新登录保留原有批次。 */
 export function EditorWorkspace({ learningOpen }: { learningOpen: boolean }) {
   const router = useRouter()
+  const account = useAccountEntry()
+  const {
+    mode,
+    setMode,
+    session: { user, loading, expire, expiredId }
+  } = account
+  const requested = useRef(false)
+  const login = useCallback(() => {
+    requested.current = true
+    setMode('code')
+  }, [setMode])
+  const owner = user?.id ?? expiredId
+  const recognition = useMemo(() => createWorkspaceRecognition(owner), [owner])
+  const signedIn = !!user
+  useLayoutEffect(() => {
+    recognition.sync({
+      loading,
+      login,
+      onExpire: signedIn ? expire : undefined,
+      fromLogin: requested.current
+    })
+    return recognition.stop
+  }, [recognition, loading, signedIn, expire, login])
+  // 只有从识谱入口完成登录才自动查额。取消后从顶栏登录仍需手动开始。
+  useLayoutEffect(() => {
+    if (!mode) requested.current = false
+  }, [mode])
   return (
     <LxmEditor
       fullPage
       session={websiteEditorSession}
       resources={websiteEditorResources}
-      scoreRecognition={webRecognition}
+      scoreRecognition={recognition.host}
       navigation={{
         homeHref: '/',
+        headerExtra: <AccountControls compact account={account} />,
         // 只在显式开启本地进阶预览时声明入口，公共写谱工作台仍使用同一会话和退出确认。
         learningHref: learningOpen ? '/guitar-advanced' : undefined,
         onNavigate: router.push,

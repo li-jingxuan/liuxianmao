@@ -17,9 +17,12 @@ export {
 } from './LxmEditor.js'
 export type {
   ScoreRecognition,
+  RecognitionAccess,
+  RecognitionAccessState,
   RecognitionFailure,
   RecognitionProgress,
-  RecognitionResult
+  RecognitionResult,
+  RecognitionReview
 } from './score-recognition.js'
 export type {
   EditorHost,

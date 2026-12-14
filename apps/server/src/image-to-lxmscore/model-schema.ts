@@ -16,7 +16,8 @@ const beat = z
       z
         .object({
           string: z.number(),
-          fret: z.union([z.number(), z.literal('x'), z.literal('-')])
+          // 局部看不清的品位用 null 区分于谱上明确写出的 x，前者需要提示复核。
+          fret: z.union([z.number(), z.literal('x'), z.literal('-')]).nullable()
         })
         .strict()
     ),

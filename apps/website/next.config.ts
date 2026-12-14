@@ -18,7 +18,7 @@ const nextConfig: NextConfig = {
   }
 }
 
-// 本地页面通过同源路径调用认证、识谱上传和取件。只允许调整 Koa 的回环端口，
+// 本地页面通过同源路径调用认证、识谱查额、上传和取件。只允许调整 Koa 的回环端口，
 // 不从请求中读取代理目标。生产环境沿用官网 Nginx，不打包开发代理。
 if (process.env.NODE_ENV === 'development') {
   const port = process.env.LXM_DEV_SERVER_PORT ?? '3100'
@@ -31,6 +31,7 @@ if (process.env.NODE_ENV === 'development') {
   nextConfig.rewrites = async () => [
     { source: auth, destination: `${server}${auth}` },
     { source: recognition, destination: target },
+    { source: `${recognition}/quota`, destination: `${target}/quota` },
     {
       source: `${recognition}/files/:id([0-9a-f]{32}).lxm`,
       destination: `${target}/files/:id.lxm`

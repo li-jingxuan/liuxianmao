@@ -26,6 +26,8 @@ function normalizeBaseUrl(value: string): string {
     url.hash
   )
     throw new TypeError('baseUrl 只允许协议、域名和可选端口')
+
+  console.log(`API 基础地址: ${url.origin}`)
   return url.origin
 }
 

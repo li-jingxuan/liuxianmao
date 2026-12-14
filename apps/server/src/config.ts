@@ -22,7 +22,12 @@ export function loadLocalEnvironment(): void {
  * 测试可以独立验证默认值和错误分支。视觉模型的密钥由启动入口检查。
  */
 export function readConfig(
-  env: Partial<Record<'PORT' | 'DATA_DIR' | 'MODEL', string>>,
+  env: Partial<
+    Record<
+      'PORT' | 'DATA_DIR' | 'MODEL' | 'RECOGNITION_FINGERPRINT_KEY',
+      string
+    >
+  >,
   args: readonly string[]
 ) {
   // 仅显式的容器参数允许绑定所有网卡，本地开发模式也只监听回环地址。
@@ -54,6 +59,9 @@ export function readConfig(
     host: isContainer ? '0.0.0.0' : '127.0.0.1',
     dataDirectory: resolve(packageDirectory, dataDirectory ?? '.data'),
     // Compose 和本地配置都可以省略模型名或留空，统一使用服务的默认模型。
-    modelId: env.MODEL?.trim() || defaultRecognitionModelId
+    modelId: env.MODEL?.trim() || defaultRecognitionModelId,
+    // 未配置时保留框架、账号与持链取件能力。不得随机生成替代密钥，否则重启会重置当天的指纹额度。
+    recognitionFingerprintKey:
+      env.RECOGNITION_FINGERPRINT_KEY?.trim() || undefined
   }
 }

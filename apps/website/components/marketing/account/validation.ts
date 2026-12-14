@@ -13,19 +13,45 @@ function invalid(field: FieldName, message: string): Submission {
   return { type: 'invalid', field, message }
 }
 
-/** 只读取当前模式需要的字段。密码原样提交，确认密码只在这里比对，
+/** 比较时保留首尾空白。首次设置没有当前密码，改密时只限制新密码的长度。 */
+export function newPasswordError(
+  next = '',
+  current?: string
+): string | undefined {
+  if (!validNewPassword(next)) return '请输入 8 至 32 个字符，不能全为空白。'
+  if (current === next) return '新密码不能与当前密码相同。'
+}
+
+/** 设密表单由 Ant Design 先完成失焦和提交校验，只取接口需要的字段。
  * 首次设置时不传当前密码，避免被接口误判为修改已有密码。 */
 export function validateSubmission(
   mode: Mode,
-  data: FormData,
+  data: FormData | Partial<Record<FieldName, string>>,
   contact: Contact | null,
   challenge: Challenge | undefined,
   now: number
 ): Submission {
+  // 由当前模式决定要提交的字段，兼容原生表单和 Ant Design 的字段值，避免换模式时串用草稿。
+  function read(name: FieldName): string {
+    return data instanceof FormData
+      ? String(data.get(name) ?? '')
+      : (data[name] ?? '')
+  }
+  if (mode === 'set' || mode === 'change') {
+    const current = mode === 'change' ? read('currentPassword') : undefined
+    if (mode === 'change' && !current)
+      return invalid('currentPassword', '请输入当前密码。')
+    const next = read('newPassword')
+    const error = newPasswordError(next, current)
+    if (error) return invalid('newPassword', error)
+    if (next !== read('confirm'))
+      return invalid('confirm', '两次输入的新密码不一致。')
+    return { type: 'password', next, current }
+  }
   if (mode === 'code' || mode === 'password') {
     if (!contact) return invalid('target', invalidContact)
     if (mode === 'password') {
-      const password = String(data.get('password') ?? '')
+      const password = read('password')
       if (!password) return invalid('password', '请输入登录密码。')
       return {
         type: 'login',
@@ -35,7 +61,7 @@ export function validateSubmission(
     // 后台标签页的定时器可能降频。即使画面还没显示过期，提交也要复查期限。
     if (!challenge) return invalid('code', '请先获取验证码。')
     if (challenge.expiresAt <= now) return invalid('code', expiredCode)
-    const code = String(data.get('code') ?? '')
+    const code = read('code')
     if (!/^\d{6}$/.test(code)) return invalid('code', '请输入 6 位数字验证码。')
     return {
       type: 'login',
@@ -43,23 +69,8 @@ export function validateSubmission(
     }
   }
 
-  if (mode === 'name') {
-    const username = String(data.get('username') ?? '').trim()
-    if (!username || usernameLength(username) > usernameLimit)
-      return invalid('username', '请输入 1 至 20 个字符，不能全为空白。')
-    return { type: 'rename', username }
-  }
-
-  const current =
-    mode === 'change' ? String(data.get('currentPassword') ?? '') : undefined
-  const next = String(data.get('newPassword') ?? '')
-  if (mode === 'change' && !current)
-    return invalid('currentPassword', '请输入当前密码。')
-  if (!validNewPassword(next))
-    return invalid('newPassword', '请输入 8 至 128 个字符，不能全为空白。')
-  if (current === next)
-    return invalid('newPassword', '新密码不能与当前密码相同。')
-  if (next !== data.get('confirm'))
-    return invalid('confirm', '两次输入的新密码不一致。')
-  return { type: 'password', next, current }
+  const username = read('username').trim()
+  if (!username || usernameLength(username) > usernameLimit)
+    return invalid('username', '请输入 1 至 20 个字符，不能全为空白。')
+  return { type: 'rename', username }
 }

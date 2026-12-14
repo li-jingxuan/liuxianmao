@@ -17,6 +17,7 @@ export function aliyunChannels(env: NodeJS.ProcessEnv): Channels {
   const accessKeyId = env.AUTH_ACCESS_KEY_ID?.trim()
   const accessKeySecret = env.AUTH_ACCESS_KEY_SECRET?.trim()
   if (!accessKeyId || !accessKeySecret) return channels
+
   const config = (endpoint: string) =>
     new $OpenApiUtil.Config({
       accessKeyId,
@@ -25,6 +26,8 @@ export function aliyunChannels(env: NodeJS.ProcessEnv): Channels {
       connectTimeout: 3000,
       readTimeout: 5000
     })
+  // 阿里云赠送签名也需要显式传入。只配置邮件的环境可能共用这对凭据，
+  // 所以缺少签名时保持短信关闭，不能替所有环境默认启用计费的发送能力。
   const signName = env.AUTH_SMS_SIGN?.trim()
   const templateCode = env.AUTH_SMS_TEMPLATE?.trim() || '100001'
   if (signName) {

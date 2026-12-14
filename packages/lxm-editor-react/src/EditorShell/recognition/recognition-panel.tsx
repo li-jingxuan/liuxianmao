@@ -1,17 +1,33 @@
 'use client'
 
-import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
+import {
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  useSyncExternalStore
+} from 'react'
 import { useStore } from 'zustand'
 import { Button } from 'antd'
 import { ChevronLeft, GripVertical, Plus } from 'lucide-react'
+import type { RecognitionReview } from '../../score-recognition'
 import { useEditorSessionStore } from '../../stores/editor-store'
 import { ScoreFileDialog } from '../output/ScoreFileDialog'
 import type { useScoreFileFlow } from '../output/use-score-file-flow'
 import { captureEditorVersion } from '../session/editor-session-version'
-import { maxPages, type RecognitionBatch, type RecognitionPage } from './batch'
+import { AccessAction, AccessGate, QuotaMeter } from './access'
+import {
+  maxPages,
+  readyQuota,
+  type RecognitionBatch,
+  type RecognitionPage
+} from './batch'
 import styles from './recognition.module.scss'
 
 const imageTypes = 'image/png,image/jpeg,image/webp'
+const noAccess = () => undefined
+const noSubscription = () => noAccess
 
 /** 缩略图跟随文件。换图、移除或重建编辑区时释放旧 URL，原文件仍由批次持有。 */
 function Thumbnail({ file }: { file: File }) {
@@ -57,6 +73,28 @@ function Reason({ number, text }: { number: number; text: string }) {
         {text}
       </p>
     </>
+  )
+}
+
+/** 复核是整谱成功后的提示。少量原因直接展示，长列表默认收起，取件按钮始终留在列表外。 */
+function ReviewList({ reviews }: { reviews: readonly RecognitionReview[] }) {
+  return (
+    <details className={styles.reviews} open={reviews.length <= 2}>
+      <summary>已自动处理 {reviews.length} 项，请对照原图复核</summary>
+      <ul>
+        {reviews.map(
+          ({ pageNumber, measureNumber, beatNumber, message }, i) => (
+            <li key={i}>
+              <b>
+                第 {pageNumber} 页 · 整谱第 {measureNumber} 小节
+                {beatNumber !== undefined && ` 第 ${beatNumber} 拍`}
+              </b>
+              {message}
+            </li>
+          )
+        )}
+      </ul>
+    </details>
   )
 }
 
@@ -137,8 +175,33 @@ export function RecognitionPanel({
   const { pages, phase, skipped, notice, fetching, result } = useStore(
     batch.store
   )
+  // 登录、查额由宿主独立推送，不重建当前批次。未接入的宿主没有订阅和额度限制。
+  const { access } = batch
+  const state = useSyncExternalStore(
+    access?.subscribe ?? noSubscription,
+    access?.getState ?? noAccess,
+    access?.getState ?? noAccess
+  )
+  const quota = state && readyQuota(state)
+  const canSelect = !access || !!quota
   const editing = phase === 'draft' || phase === 'adjust'
   const running = phase === 'running'
+  // 在途批次仍可取消，已发布整谱始终可取件。刷新时留在原列表，移除文件控件并暂停提交。
+  const gate =
+    state && !quota
+      ? state.phase === 'ready'
+        ? 'error'
+        : state.phase
+      : undefined
+  const showGate = !running && !result && !(gate === 'checking' && pages.length)
+  const recoverAccess =
+    result && gate && gate !== 'checking' && gate !== 'loading'
+  const exhausted = quota?.remaining === 0
+  const insufficient =
+    !!quota && pages.length > quota.remaining && !result && !running
+  const failed = phase === 'repair' || phase === 'failed'
+  const canRefresh =
+    !running && quota && (exhausted || insufficient || phase === 'unknown')
   const issues = pages.flatMap((page, i) =>
     page.reason ? [`第 ${i + 1} 页`] : []
   )
@@ -179,7 +242,7 @@ export function RecognitionPanel({
           : reply.current?.querySelector('button')
       next?.focus()
     }
-  }, [phase, open, editing, running])
+  }, [phase, open, editing, running, canSelect])
 
   // 模态消失后浮层协调器需要一帧解除 inert，再把焦点还给面板内的按钮。
   function closeDiscard(clear: boolean) {
@@ -207,7 +270,7 @@ export function RecognitionPanel({
   function row(page: RecognitionPage, index: number) {
     const number = index + 1
     const sortable = editing && pages.length > 1
-    const repair = !!page.reason && !running
+    const repair = !!page.reason && !running && canSelect
     const remove = editing && (
       <button
         type='button'
@@ -258,10 +321,12 @@ export function RecognitionPanel({
           />
         )}
         <Thumbnail file={page.file} />
-        <div>
+        <div className={access ? styles.pageInfo : undefined}>
           <div className={styles.meta}>
             <b>第 {number} 页</b>
-            {page.status && <small>{page.status}</small>}
+            {(page.status || access) && (
+              <small>{page.status ?? '待提交'}</small>
+            )}
           </div>
           <span className={styles.filename} title={page.file.name}>
             {page.file.name}
@@ -302,19 +367,29 @@ export function RecognitionPanel({
       </li>
     )
   }
-  const action = running
-    ? '取消转换'
-    : result
-      ? '＋ 新转换任务'
-      : phase === 'repair'
-        ? `重新提交完整 ${pages.length} 页`
-        : phase === 'expired'
-          ? '重新提交图片'
-          : phase === 'failed'
-            ? '重试转换'
-            : pages.length
-              ? `提交 ${pages.length} 页识谱`
-              : '提交识谱'
+  function actionLabel() {
+    if (running) return '取消转换'
+    if (result) return '＋ 新转换任务'
+    if (exhausted) return '今日次数已用完'
+    if (phase === 'repair') return `重新提交完整 ${pages.length} 页`
+    if (phase === 'expired') return '重新提交图片'
+    if (phase === 'failed') return '重试转换'
+    if (phase === 'unknown') return '重新转换'
+    return pages.length ? `提交 ${pages.length} 页识谱` : '提交识谱'
+  }
+
+  function usage() {
+    if (running) return `正在识谱，成功后扣 ${pages.length} 张。`
+    if (result)
+      return exhausted
+        ? '今日可用次数已用完，次日 0 点刷新。仍可下载或打开本次结果。'
+        : `转换成功，本次使用 ${pages.length} 张。`
+    if (exhausted) return '今日可用次数已用完，次日 0 点刷新'
+    if (insufficient && quota)
+      return `本批需要 ${pages.length} 张，当前还可转换 ${quota.remaining} 张。`
+    if (pages.length && editing)
+      return `本批 ${pages.length} 张，成功后扣 ${pages.length} 张`
+  }
 
   return (
     <aside
@@ -342,159 +417,223 @@ export function RecognitionPanel({
           <ChevronLeft size={18} />
         </button>
       </header>
-      <div className={styles.scroll}>
-        <p>
-          上传同一首曲子的连续六线谱，AI 将按页序合成一份 <code>.lxm</code>{' '}
-          曲谱。
-        </p>
-        <small>静态 PNG、JPEG、WebP · 每张 ≤ 10 MiB</small>
-        <div className={styles.listHead}>
-          <strong>谱页顺序</strong>
-          <span>
-            {pages.length} / {maxPages}
-          </span>
-        </div>
-        {editing && pages.length > 1 && (
-          <p className={styles.hint}>拖动谱页排序，或在排序柄上按 ↑ ↓。</p>
-        )}
-        <ol ref={list} aria-label='按提交顺序排列的谱页'>
-          {pages.map(row)}
-        </ol>
-        {editing && (
-          <button
-            type='button'
-            ref={pick}
-            className={styles.pick}
-            disabled={pages.length >= maxPages}
-            onClick={() => selectable.current?.click()}
-          >
-            <Plus size={14} />
-            添加图片
-          </button>
-        )}
-        <input
-          type='file'
-          hidden
-          multiple
-          ref={selectable}
-          accept={imageTypes}
-          aria-label='选择谱页图片'
-          onChange={(event) => {
-            batch.select(Array.from(event.target.files ?? []))
-            event.target.value = ''
-          }}
+      {showGate && gate && access ? (
+        <AccessGate
+          phase={gate}
+          start={access.start}
+          notice={phase === 'unknown' ? notice : failed ? '本批未扣额度。' : ''}
         />
-        <input
-          type='file'
-          hidden
-          ref={replacement}
-          accept={imageTypes}
-          aria-label='选择替换图片'
-          onChange={(event) => {
-            batch.select(Array.from(event.target.files ?? []), target.current)
-            event.target.value = ''
-            requestAnimationFrame(() =>
-              (
-                list.current?.querySelector<HTMLButtonElement>(
-                  '[data-replace]'
-                ) ?? send.current
-              )?.focus()
-            )
-          }}
-        />
-        <div ref={reply} aria-live='polite' role='log'>
-          {phase === 'repair' && (
-            <div className={styles.reply}>
-              <strong>
-                {issues.length
-                  ? `${issues.join('、')}需要处理`
-                  : '替换完成，等待重提'}
-              </strong>
-              <p>
-                {issues.length
-                  ? '请替换异常页，或返回调整谱页。'
-                  : '请按当前顺序重新提交全部图片，核对新图并合成整谱。'}
-              </p>
+      ) : (
+        <>
+          <div className={styles.scroll}>
+            <p>
+              上传同一首曲子的连续六线谱，AI 将按页序合成一份 <code>.lxm</code>{' '}
+              曲谱。
+            </p>
+            <small>静态 PNG、JPEG、WebP · 每张 ≤ 10 MiB</small>
+            <div className={styles.listHead}>
+              <strong>谱页顺序</strong>
+              <span>
+                {pages.length} / {maxPages}
+              </span>
             </div>
-          )}
-          {result && (
-            <div className={styles.result}>
-              <strong>{pages.length} 页已合成一份曲谱</strong>
-              <p>
-                每行下载同一份整谱。ZIP 内含一份 <code>.lxm</code>，链接有效期
-                30 分钟。
-              </p>
-              <div>
-                <button
-                  type='button'
-                  className={styles.link}
-                  disabled={!!fetching}
-                  onClick={() => void batch.retrieve('zip')}
-                >
-                  下载全部
-                </button>
-                <button
-                  type='button'
-                  className={styles.link}
-                  aria-haspopup='dialog'
-                  aria-disabled={!!fetching}
-                  onClick={(event) => openScore(event.currentTarget)}
-                >
-                  添加到编辑器
-                </button>
-              </div>
-            </div>
-          )}
-        </div>
-      </div>
-      <div className={styles.compose}>
-        <div role='status' className={styles.notice}>
-          {fetching ? '正在获取整谱…' : notice}
-        </div>
-        {!!skipped.length && (
-          <details>
-            <summary>有 {skipped.length} 张未加入，查看原因</summary>
-            <ul>
-              {skipped.map((text, index) => (
-                <li key={index}>{text}</li>
-              ))}
-            </ul>
-          </details>
-        )}
-        {!running && !result && phase !== 'draft' && (
-          <div className={styles.recovery}>
-            {!editing && (
-              <button type='button' className={styles.link} onClick={adjust}>
-                返回调整谱页
+            {editing && pages.length > 1 && (
+              <p className={styles.hint}>拖动谱页排序，或在排序柄上按 ↑ ↓。</p>
+            )}
+            <ol ref={list} aria-label='按提交顺序排列的谱页'>
+              {pages.map(row)}
+            </ol>
+            {editing && canSelect && (
+              <button
+                type='button'
+                ref={pick}
+                className={styles.pick}
+                disabled={pages.length >= maxPages}
+                onClick={() => selectable.current?.click()}
+              >
+                <Plus size={14} />
+                添加图片
               </button>
             )}
-            <button
-              type='button'
-              ref={discardButton}
-              className={styles.link}
-              aria-haspopup='dialog'
-              onClick={() => setDiscard(true)}
-            >
-              放弃本批
-            </button>
+            {canSelect && (
+              <>
+                <input
+                  type='file'
+                  hidden
+                  multiple
+                  ref={selectable}
+                  accept={imageTypes}
+                  aria-label='选择谱页图片'
+                  onChange={(event) => {
+                    batch.select(Array.from(event.target.files ?? []))
+                    event.target.value = ''
+                  }}
+                />
+                <input
+                  type='file'
+                  hidden
+                  ref={replacement}
+                  accept={imageTypes}
+                  aria-label='选择替换图片'
+                  onChange={(event) => {
+                    batch.select(
+                      Array.from(event.target.files ?? []),
+                      target.current
+                    )
+                    event.target.value = ''
+                    requestAnimationFrame(() =>
+                      (
+                        list.current?.querySelector<HTMLButtonElement>(
+                          '[data-replace]'
+                        ) ?? send.current
+                      )?.focus()
+                    )
+                  }}
+                />
+              </>
+            )}
+            <div ref={reply} aria-live='polite' role='log'>
+              {phase === 'repair' && (
+                <div className={styles.reply}>
+                  <strong>
+                    {issues.length
+                      ? `${issues.join('、')}需要处理`
+                      : '替换完成，等待重提'}
+                  </strong>
+                  <p>
+                    {issues.length
+                      ? '请替换异常页，或返回调整谱页。'
+                      : '请按当前顺序重新提交全部图片，核对新图并合成整谱。'}
+                  </p>
+                </div>
+              )}
+              {result && (
+                <div className={styles.result}>
+                  <strong>{pages.length} 页已合成一份曲谱</strong>
+                  <p>
+                    每行下载同一份整谱。ZIP 内含一份 <code>.lxm</code>
+                    ，链接有效期 30 分钟。
+                  </p>
+                  {!!result.reviews?.length && (
+                    <ReviewList reviews={result.reviews} />
+                  )}
+                  <div>
+                    <button
+                      type='button'
+                      className={styles.link}
+                      disabled={!!fetching}
+                      onClick={() => void batch.retrieve('zip')}
+                    >
+                      下载全部
+                    </button>
+                    <button
+                      type='button'
+                      className={styles.link}
+                      aria-haspopup='dialog'
+                      aria-disabled={!!fetching}
+                      onClick={(event) => openScore(event.currentTarget)}
+                    >
+                      添加到编辑器
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
           </div>
-        )}
-        <button
-          type='button'
-          ref={send}
-          className={running || result ? styles.secondary : styles.primary}
-          disabled={!pages.length || (!running && !!issues.length)}
-          onClick={() => {
-            if (running) adjust()
-            else if (result) {
-              batch.reset()
-              requestAnimationFrame(() => pick.current?.focus())
-            } else void batch.submit()
-          }}
-        >
-          {action}
-        </button>
-      </div>
+          <div className={styles.compose}>
+            <div role='status' className={styles.notice}>
+              {fetching ? '正在获取整谱…' : notice}
+              {access && failed && (
+                <p>
+                  本批未扣额度。
+                  {phase === 'repair'
+                    ? '替换后请重新提交整批。'
+                    : '可用原图重试。'}
+                </p>
+              )}
+              {access && (
+                <p
+                  className={
+                    result
+                      ? styles.good
+                      : exhausted || insufficient
+                        ? styles.problem
+                        : styles.neutral
+                  }
+                >
+                  {usage()}
+                </p>
+              )}
+            </div>
+            {!!skipped.length && (
+              <details>
+                <summary>有 {skipped.length} 张未加入，查看原因</summary>
+                <ul>
+                  {skipped.map((text, index) => (
+                    <li key={index}>{text}</li>
+                  ))}
+                </ul>
+              </details>
+            )}
+            {!running && !result && phase !== 'draft' && (
+              <div className={styles.recovery}>
+                {!editing && (
+                  <button
+                    type='button'
+                    className={styles.link}
+                    onClick={adjust}
+                  >
+                    返回调整谱页
+                  </button>
+                )}
+                <button
+                  type='button'
+                  ref={discardButton}
+                  className={styles.link}
+                  aria-haspopup='dialog'
+                  onClick={() => setDiscard(true)}
+                >
+                  放弃本批
+                </button>
+              </div>
+            )}
+            {access && (
+              <QuotaMeter
+                quota={running ? undefined : quota}
+                refresh={canRefresh ? access.refresh : undefined}
+              />
+            )}
+            {recoverAccess && access ? (
+              <AccessAction phase={gate} start={access.start} />
+            ) : (
+              <button
+                type='button'
+                ref={send}
+                className={
+                  running || result ? styles.secondary : styles.primary
+                }
+                disabled={
+                  !pages.length ||
+                  (!running &&
+                    (!!issues.length ||
+                      !canSelect ||
+                      exhausted ||
+                      insufficient))
+                }
+                onClick={() => {
+                  if (running) adjust()
+                  else if (result) {
+                    batch.reset()
+                    requestAnimationFrame(() => pick.current?.focus())
+                  } else void batch.submit()
+                }}
+              >
+                {actionLabel()}
+              </button>
+            )}
+          </div>
+        </>
+      )}
       {discard && (
         <ScoreFileDialog
           title='放弃本批识谱？'

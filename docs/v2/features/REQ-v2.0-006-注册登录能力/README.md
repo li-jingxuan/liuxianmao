@@ -68,7 +68,7 @@
 
 1. **发码。** 同一目标的发码和验码串行处理，调用阿里云时不占用数据库事务。通过检查后关闭旧请求，写入 `sending`。有效期 5 分钟、冷却 60 秒，均从发起时计算。仅阿里云受理成功后改为 `ready`，响应不区分是否注册。发送失败关闭新请求，返回 `502` 和 `resendAfter`，不恢复旧码，冷却继续。
 2. **验证码登录。** 按 `requestId` 读取 `kind` 和 `target`，只核验未过期的 `ready` 请求。无效请求或错码返回 `400`，第 5 次错码关闭请求。阿里云核验超时或结果不明返回 `502`，不计错、不关闭、不登录。验码通过后，在登录事务中仅对仍有效的请求执行 `ready` 到 `closed` 的条件更新。未更新到记录返回 `400`，成功才按目标查找或创建账号。
-3. **首次设置密码。** 账号只取自会话。密码须为 8 至 128 个字符，不能全为空白，否则返回 `400`。仅在 `password_hash IS NULL` 时写入哈希并更新 `updated_at`。重复或并发设置只有首次成功，已设置返回 `409`，保留原密码和会话。
+3. **首次设置密码。** 账号只取自会话。新密码须为 8 至 32 个 Unicode 码点，不能全为空白，否则返回 `400`。登录和改密时核验当前密码仍允许旧版最长 128 个码点。仅在 `password_hash IS NULL` 时写入哈希并更新 `updated_at`。重复或并发设置只有首次成功，已设置返回 `409`，保留原密码和会话。
 4. **密码登录。** 按联系方式查已有账号并校验密码。账号不存在、未设密码或密码错误统一返回 `401` `{"error":"账号或密码错误"}`，不注册、不发码。
 5. **修改用户名。** 去首尾空白后须为 1 至 20 个 Unicode 码点，否则返回 `400`。允许重名。
 6. **修改密码。** 未设密返回 `409`。当前密码错误、新旧相同或新密码不符合首次设密规则返回 `400`。成功时在同一事务中更新密码并撤销同账号其他会话，当前会话不续期。首次设密保留所有会话。改名和改密分别按账号、IP 限频，超限返回 `429` 和 `resendAfter`。
@@ -79,15 +79,21 @@
 
 在 [Nginx 配置](../../../../deploy/aliyun-v2/nginx.conf) 中为 `/api/auth/` 增加到 [Koa 路由](../../../../apps/server/src/router/index.ts) 的转发，覆盖写入 `X-Forwarded-Proto` 和 `X-Forwarded-For`。确保 Koa 只接受可信代理转发后，在 [服务入口](../../../../apps/server/src/server.ts) 开启 `app.proxy`，让 Koa 识别外部 HTTPS 并使用代理传入的客户端 IP 限频。
 
-会话 Cookie 设置 `HttpOnly`、`Secure`、`SameSite=Lax` 和 `Path=/api/auth`，与会话同时到期，退出时按原路径清除。修改状态的浏览器请求检查官网来源，认证响应禁用缓存。密码及其哈希绝不回传或记入日志。日志只记请求 ID 和结果，不记联系方式、验证码、Cookie 或密钥。
+会话 Cookie 设置 `HttpOnly`、`Secure`、`SameSite=Lax` 和 `Path=/api`，与会话同时到期。[识谱登录与每日额度](../REQ-v2.0-011-AI图片识谱登录与每日额度/server.md)接入后，`/api/auth/me` 将旧路径 `/api/auth` 的有效会话迁移到 `/api`，不续期，退出时清除两条路径。修改状态的浏览器请求检查官网来源，认证响应禁用缓存。密码及其哈希绝不回传或记入日志。日志只记请求 ID 和结果，不记联系方式、验证码、Cookie 或密钥。
 
 ## 阿里云接入
 
 ### 短信认证
 
+本地开发在 `apps/server/.env` 中配置 `AUTH_ACCESS_KEY_ID`、`AUTH_ACCESS_KEY_SECRET` 和 `AUTH_SMS_SIGN`。签名名称从[赠送签名配置](https://dypns.console.aliyun.com/smsCertParamsConfig/sign)选择，登录注册模板 `AUTH_SMS_TEMPLATE` 默认使用 `100001`。修改环境文件后重启服务端，检查 `auth.channels` 的 `smsConfigured` 和 `missingSmsConfig`。该日志只表示本地通道初始化结果，不能确认云端权限或短信送达。
+
+签名或凭据为空时，手机号发码返回 `503 发码服务未配置`，不会调用阿里云或写入短信冷却记录。已初始化通道但上游发送失败时返回 `502 验证码发送失败`。请勿在日志或工单中粘贴密钥。
+
 按[个人开发者指南](https://help.aliyun.com/zh/pnvs/use-cases/sms-verify-for-individual-developers)开通短信认证，用预置签名和模板调用 [SendSmsVerifyCode](https://help.aliyun.com/zh/pnvs/developer-reference/api-dypnsapi-2017-05-25-sendsmsverifycode)。阿里云生成六位数字码，有效期 300 秒，重发使旧码失效。用请求 ID 作为 `OutId` 关联发码和 [CheckSmsVerifyCode](https://help.aliyun.com/zh/pnvs/developer-reference/api-dypnsapi-2017-05-25-checksmsverifycode) 核验，仅 `Model.VerifyResult=PASS` 算通过。
 
 ### 邮件推送
+
+本地首次配置可参考 [apps/server/.env.example](../../../../apps/server/.env.example)。邮件和短信共用阿里云凭据，邮件另需填写 `AUTH_MAIL_FROM` 和 `AUTH_MAIL_KEY`。前者是已启用的发信地址，后者是独立的随机摘要密钥，至少 32 个字符。可用 `openssl rand -hex 32` 生成一次并妥善保存。更换密钥会使未使用的邮箱验证码失效。邮件标题和正文由服务端直接传入，无需配置邮件模板。
 
 在 DirectMail 完成[发信域名、地址和 DNS 配置](https://help.aliyun.com/zh/direct-mail/getting-started/simplified-procedure-of-configuring-email-delivery)。服务端安全随机生成六位数字码，保存摘要，用 [SingleSendMail](https://help.aliyun.com/zh/direct-mail/api-dm-2015-11-23-singlesendmail) 发送验证码和有效期，验码时比对摘要。
 

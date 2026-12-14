@@ -10,6 +10,7 @@ import type {
   AuthForm,
   FieldName,
   LoginMode,
+  PasswordValues,
   Problem
 } from './types'
 import { validateSubmission } from './validation'
@@ -21,7 +22,7 @@ export function useAuthForm({
   close
 }: AuthDialogProps): AuthForm {
   const { user, busy, setBusy, finish, isCurrent, onBackgroundError } = session
-  const form = useRef<HTMLFormElement>(null)
+  const dialog = useRef<HTMLDialogElement>(null)
   const [mode, setMode] = useState(initialMode)
   const [problem, setProblem] = useState<Problem>()
   const [target, setTarget] = useState('')
@@ -53,10 +54,12 @@ export function useAuthForm({
   function fail(message: string, field?: FieldName): void {
     // 关窗后请求仍可能返回。当前会话的错误改由导航提示，避免对已卸载的
     // 输入框设置焦点。发生换号时则在处理响应前丢弃旧表单的错误和倒计时。
-    if (!form.current) return onBackgroundError(message)
+    if (!dialog.current) return onBackgroundError(message)
     setProblem({ field, message })
     if (field)
-      form.current.querySelector<HTMLInputElement>(`[name="${field}"]`)?.focus()
+      dialog.current
+        .querySelector<HTMLInputElement>(`[name="${field}"]`)
+        ?.focus()
   }
 
   function record(event: AttemptEvent): void {
@@ -77,7 +80,7 @@ export function useAuthForm({
       if (!isCurrent()) return
       record({ type: 'sent', receipt })
       setCode('')
-      form.current?.querySelector<HTMLInputElement>('[name=code]')?.focus()
+      dialog.current?.querySelector<HTMLInputElement>('[name=code]')?.focus()
     } catch (error) {
       if (!isCurrent()) return
       if (error instanceof AuthError) {
@@ -139,12 +142,13 @@ export function useAuthForm({
     fail(error.message)
   }
 
-  async function submit(): Promise<void> {
-    if (busy || retry || !form.current) return
+  async function submit(data: FormData | PasswordValues): Promise<void> {
+    // Ant Design 校验完成时弹窗可能已经关闭，不能再发起写请求。
+    if (busy || retry || !dialog.current) return
     setProblem(undefined)
     const submission = validateSubmission(
       mode,
-      new FormData(form.current),
+      data,
       contact,
       challenge,
       Date.now()
@@ -177,7 +181,7 @@ export function useAuthForm({
   }
 
   return {
-    form,
+    dialog,
     retry,
     submit,
     switchLogin,

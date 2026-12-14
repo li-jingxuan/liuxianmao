@@ -1,8 +1,9 @@
 // @env browser
-import { useId, useLayoutEffect, useRef, type ReactElement } from 'react'
+import { useId, useLayoutEffect, type ReactElement } from 'react'
 import { X } from 'lucide-react'
 import { BrandIcon } from '../../brand-icon'
 import { AuthFields } from './auth-fields'
+import { PasswordForm } from './password-form'
 import { loginTabs, modes } from './constants'
 import type { AuthDialogProps } from './types'
 import { useAuthForm } from './use-auth-form'
@@ -13,9 +14,8 @@ export function AuthDialog(props: AuthDialogProps): ReactElement {
     close,
     session: { user }
   } = props
-  const dialog = useRef<HTMLDialogElement>(null)
   const id = useId()
-  const { form, fields, retry, submit, clearProblem, switchLogin } =
+  const { dialog, fields, retry, submit, clearProblem, switchLogin } =
     useAuthForm(props)
   const { mode, busy, sending, problem } = fields
   const login = mode === 'code' || mode === 'password'
@@ -28,7 +28,7 @@ export function AuthDialog(props: AuthDialogProps): ReactElement {
     element.showModal()
     element.querySelector('input')?.focus()
     return () => element.close()
-  }, [])
+  }, [dialog])
 
   return (
     <dialog
@@ -82,53 +82,58 @@ export function AuthDialog(props: AuthDialogProps): ReactElement {
           当前账号 &nbsp; {user?.phone || user?.email}
         </p>
       )}
-      <form
-        ref={form}
-        noValidate
-        aria-busy={busy}
-        id={`${id}-fields`}
-        role={login ? 'tabpanel' : undefined}
-        aria-labelledby={login ? `${id}-${mode}` : id}
-        onInput={clearProblem}
-        onSubmit={(event) => {
-          event.preventDefault()
-          void submit()
-        }}
-      >
-        <AuthFields {...fields} />
-        <p className={styles.hint}>
-          {hint}
-          {mode === 'password' && (
-            <button
-              type='button'
-              disabled={busy}
-              onClick={() => {
-                switchLogin('code')
-                form.current?.querySelector('input')?.focus()
-              }}
-            >
-              用验证码登录
+      {mode === 'set' || mode === 'change' ? (
+        <PasswordForm
+          {...{ id, mode, busy, problem, retry, submit, clearProblem }}
+        />
+      ) : (
+        <form
+          noValidate
+          aria-busy={busy}
+          id={`${id}-fields`}
+          role={login ? 'tabpanel' : undefined}
+          aria-labelledby={login ? `${id}-${mode}` : id}
+          onInput={clearProblem}
+          onSubmit={(event) => {
+            event.preventDefault()
+            void submit(new FormData(event.currentTarget))
+          }}
+        >
+          <AuthFields {...fields} />
+          <p className={styles.hint}>
+            {hint}
+            {mode === 'password' && (
+              <button
+                type='button'
+                disabled={busy}
+                onClick={() => {
+                  switchLogin('code')
+                  dialog.current?.querySelector('input')?.focus()
+                }}
+              >
+                用验证码登录
+              </button>
+            )}
+          </p>
+          {problem && !problem.field && <p role='alert'>{problem.message}</p>}
+          <div className={styles.actions}>
+            {mode === 'name' && (
+              <button type='button' disabled={busy} onClick={close}>
+                取消
+              </button>
+            )}
+            <button type='submit' disabled={busy || !!retry}>
+              {busy && !sending
+                ? login
+                  ? '正在登录…'
+                  : '正在保存…'
+                : retry
+                  ? `${retry} 秒后重试`
+                  : action}
             </button>
-          )}
-        </p>
-        {problem && !problem.field && <p role='alert'>{problem.message}</p>}
-        <div className={styles.actions}>
-          {mode === 'name' && (
-            <button type='button' disabled={busy} onClick={close}>
-              取消
-            </button>
-          )}
-          <button type='submit' disabled={busy || !!retry}>
-            {busy && !sending
-              ? login
-                ? '正在登录…'
-                : '正在保存…'
-              : retry
-                ? `${retry} 秒后重试`
-                : action}
-          </button>
-        </div>
-      </form>
+          </div>
+        </form>
+      )}
     </dialog>
   )
 }

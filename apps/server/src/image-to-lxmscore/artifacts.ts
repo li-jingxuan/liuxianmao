@@ -6,6 +6,7 @@ import { and, eq, gt, lte, or } from 'drizzle-orm'
 import { imgToLxmArtifacts } from '../db/schema.ts'
 import { HttpError, writeLog } from '../middleware.ts'
 import type { LogWriter } from '../logger-types.ts'
+import { settleRecognition } from './quota.ts'
 import type {
   ArtifactInput,
   ArtifactStore,
@@ -81,7 +82,8 @@ export async function createArtifactStore(
   /** 完整写入文件并登记下载信息后，才返回供客户端使用的链接。 */
   async function publish(
     { fileName, bytes }: ArtifactInput,
-    signal: AbortSignal
+    signal: AbortSignal,
+    requestId: string
   ): Promise<PublishedArtifact> {
     signal.throwIfAborted()
     if (bytes.length === 0) throw new Error('无法发布空的识谱产物。')
@@ -109,18 +111,30 @@ export async function createArtifactStore(
       await rename(temporaryPath, finalPath)
       ownedPath = finalPath
       signal.throwIfAborted()
-      // 30 分钟的有效期从正式文件就绪、准备写入数据库时起算，下载时不会续期。
-      const createdAt = Date.now()
-      const expiresAt = createdAt + artifactTtlMs
-      db.insert(imgToLxmArtifacts)
-        .values({
-          id,
-          fileName: name,
-          sizeBytes: bytes.length,
-          createdAt,
-          expiresAt
-        })
-        .run()
+      // 磁盘写入已结束。登记成品和结算预占一起提交，任何一步失败都回滚并移除文件。
+      const expiresAt = db.transaction(
+        (tx) => {
+          const createdAt = Date.now()
+          const expiresAt = createdAt + artifactTtlMs
+          const { changes } = tx
+            .insert(imgToLxmArtifacts)
+            .values({
+              id,
+              fileName: name,
+              sizeBytes: bytes.length,
+              createdAt,
+              expiresAt
+            })
+            .run()
+          if (changes !== 1) throw new Error('未能登记识谱成品。')
+          settleRecognition(tx, requestId)
+          signal.throwIfAborted()
+          return expiresAt
+        },
+        { behavior: 'immediate' }
+      )
+      // 提交后即使回包失败，链接和额度也已经生效。
+      ownedPath = undefined
       return {
         fileName: name,
         downloadUrl: `${downloadPath}/${id}.lxm`,

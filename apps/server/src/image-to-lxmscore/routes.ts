@@ -1,16 +1,12 @@
 // @env node
 import { PassThrough } from 'node:stream'
 import type Router from '@koa/router'
+import { requireAuth } from '../auth/middleware.ts'
 import type { RouteDependencies } from '../router/types.ts'
 import { HttpError } from '../middleware.ts'
-import {
-  downloadPath,
-  maxActiveBatches,
-  recognitionPath,
-  recognitionTimeoutMs
-} from './constants.ts'
+import { downloadPath, maxActiveBatches, recognitionPath } from './constants.ts'
 import { recognizeImages, RecognitionPageError } from './recognize.ts'
-import type { RecognitionErrorBody } from './types.ts'
+import type { PageProgress, RecognitionErrorBody } from './types.ts'
 import { readImages } from './upload.ts'
 
 /** 只公开明确约定的业务错误。上游和系统异常的原始内容可能包含上传图片或密钥。 */
@@ -32,12 +28,32 @@ export function registerRecognitionRoutes(
   options: RouteDependencies
 ): void {
   const recognition = options.recognition
+  const authenticated = requireAuth(options)
+  // 指纹由 FingerprintJS 生成，统一大小写以免同一 visitorId 被计入不同额度。
+  // 即使未装配额度服务也必须先登录，只有持链下载不依赖这两项配置。
+  function quotaContext(value: string) {
+    if (!/^[0-9a-f]{32}$/i.test(value))
+      throw new HttpError(400, 'FINGERPRINT_REQUIRED', '请重新检查浏览器环境。')
+    if (!recognition?.quota)
+      throw new HttpError(503, 'QUOTA_UNAVAILABLE', '图片识谱额度尚未配置。')
+    return { quota: recognition.quota, fingerprint: value.toLowerCase() }
+  }
+
+  router.get(`${recognitionPath}/quota`, authenticated, (ctx) => {
+    const { quota, fingerprint } = quotaContext(
+      ctx.get('X-Recognition-Fingerprint')
+    )
+    ctx.set('Cache-Control', 'no-store')
+    ctx.body = quota.get(ctx.state.userId, fingerprint)
+  })
+
   // 计数从接收表单前开始，包含上传、逐页识别和成品保存。取件请求不占名额。
   let activeBatches = 0
 
-  router.post(recognitionPath, async (ctx) => {
-    if (!options.isAccepting())
-      throw new HttpError(503, 'SERVER_STOPPING', '服务正在停止。')
+  router.post(recognitionPath, authenticated, async (ctx) => {
+    const { quota, fingerprint } = quotaContext(
+      ctx.get('X-Recognition-Fingerprint')
+    )
     if (!recognition?.model) {
       throw new HttpError(503, 'MODEL_UNAVAILABLE', '图片识谱尚未配置。')
     }
@@ -46,6 +62,8 @@ export function registerRecognitionRoutes(
     }
 
     activeBatches += 1
+    const requestId: string = ctx.state.requestId
+    let pending = false
     const disconnected = new AbortController()
     // close 也会在正常响应结束后触发，只有提前断开才取消请求。
     const closeRequest = () => {
@@ -61,6 +79,14 @@ export function registerRecognitionRoutes(
     const finish = () => {
       ctx.res.off('close', closeRequest)
       activeBatches -= 1
+      if (pending) {
+        // 仅删除本次请求仍未结算的行。即使释放时数据库不可用，到期后也会自动退出统计。
+        try {
+          quota.release(requestId)
+        } catch (error) {
+          options.logRequestError?.(error, ctx, 'recognition')
+        }
+      }
     }
 
     // 开始发 SSE 后，由发送进度的后台任务负责结束本批，外层不再释放名额。
@@ -97,23 +123,37 @@ export function registerRecognitionRoutes(
       // 图片先校验，再确定是否开始 SSE。这样格式错误仍能用普通 HTTP 状态码告知调用方。
       const images = await readImages(ctx.req, uploadSignal)
       uploadSignal.throwIfAborted()
-      // 从图片校验通过开始计时。所有谱页共用同一个期限，换页时不重新计时。
-      timeout = AbortSignal.timeout(recognitionTimeoutMs)
+      // 拿到预占之后才能调用模型或发送进度。超时信号与数据库采用同一个截止时刻。
+      const deadline = quota.reserve({
+        id: requestId,
+        userId: ctx.state.userId,
+        fingerprint,
+        pageCount: images.length,
+        recheckAuth: ctx.state.recheckAuth
+      })
+      pending = true
+      timeout = AbortSignal.timeout(Math.max(0, deadline - Date.now()))
       const signal = AbortSignal.any([uploadSignal, timeout])
       const model = recognition.model
+      const run = async (report: (page: PageProgress) => void) => {
+        const result = await recognizeImages(
+          images,
+          model,
+          recognition.artifacts,
+          requestId,
+          signal,
+          report
+        )
+        pending = false
+        return result
+      }
       ctx.vary('Accept')
       if (
         ctx.accepts('application/json', 'text/event-stream') !==
         'text/event-stream'
       ) {
         ctx.set('Cache-Control', 'private, no-store')
-        ctx.body = await recognizeImages(
-          images,
-          model,
-          recognition.artifacts,
-          signal,
-          () => {}
-        )
+        ctx.body = await run(() => {})
         return
       }
 
@@ -134,13 +174,7 @@ export function registerRecognitionRoutes(
       // 先把流交给 Koa，让识别期间也能返回进度。请求仍持有本批的并发名额。
       void (async () => {
         try {
-          const result = await recognizeImages(
-            images,
-            model,
-            recognition.artifacts,
-            signal,
-            (page) => send('page', page)
-          )
+          const result = await run((page) => send('page', page))
           send('completed', result)
         } catch (error) {
           if (!disconnected.signal.aborted)

@@ -15,6 +15,7 @@ import { runMigrations } from './db/migrate.ts'
 import { createArtifactStore } from './image-to-lxmscore/artifacts.ts'
 import { cleanupIntervalMs } from './image-to-lxmscore/constants.ts'
 import { createRecognitionModel } from './image-to-lxmscore/model.ts'
+import { createRecognitionQuota } from './image-to-lxmscore/quota.ts'
 import { createDevRequestLogger, createLogger } from './logger.ts'
 import { createLoggingMiddleware, writeLog } from './middleware.ts'
 import { createRouter } from './router/index.ts'
@@ -65,7 +66,8 @@ async function startServer(): Promise<void> {
   const args = process.argv.slice(2)
   const container = args.includes('--container')
   if (!container) loadLocalEnvironment()
-  const { host, port, dataDirectory, modelId } = readConfig(process.env, args)
+  const { host, port, dataDirectory, modelId, recognitionFingerprintKey } =
+    readConfig(process.env, args)
   const apiKey = process.env.API_KEY?.trim()
   if ((container || process.env.API_KEY !== undefined) && !apiKey) {
     throw new Error('API_KEY 不能为空。')
@@ -75,6 +77,7 @@ async function startServer(): Promise<void> {
   let server: ReturnType<typeof createServer>
   let artifacts: Awaited<ReturnType<typeof createArtifactStore>>
   let auth: ReturnType<typeof createAuth>
+  let quota: ReturnType<typeof createRecognitionQuota> | undefined
   const stopping = new AbortController()
   // 路由通过闭包读取最新状态。启动完成后置为 true，收到停机信号时立即清零。
   let accepting = false
@@ -88,12 +91,29 @@ async function startServer(): Promise<void> {
     const { db } = database
     // 只有迁移成功后才开始监听，避免并发请求读到尚未就绪的 schema。
     runMigrations(database)
+    const channels = aliyunChannels(process.env)
+    // 开发时一次性提示通道配置。只列出缺失的变量名，不打印密钥、签名或 SDK 对象。
+    // 初始化成功仅表示配置齐全，启动时不向阿里云发码或验证权限。
+    if (devRequestLogger) {
+      logger.write('info', 'auth.channels', {
+        smsConfigured: Boolean(channels.sms),
+        mailConfigured: Boolean(channels.mail),
+        missingSmsConfig: [
+          'AUTH_ACCESS_KEY_ID',
+          'AUTH_ACCESS_KEY_SECRET',
+          'AUTH_SMS_SIGN'
+        ].filter((name) => !process.env[name]?.trim())
+      })
+    }
     auth = createAuth(
       db,
-      aliyunChannels(process.env),
+      channels,
       Number(process.env.AUTH_SMS_DAILY_LIMIT || 100)
     )
     artifacts = await createArtifactStore(dataDirectory, db, logger)
+    // 额度和成品使用同一个连接，发布时才能在同一事务中完成登记和结算。
+    if (recognitionFingerprintKey)
+      quota = createRecognitionQuota(database.sqlite, recognitionFingerprintKey)
     const app = createApp({
       auth,
       localAuth: args.includes('--dev'),
@@ -106,6 +126,7 @@ async function startServer(): Promise<void> {
       devRequestLogger,
       recognition: {
         artifacts,
+        quota,
         model: apiKey ? createRecognitionModel(apiKey, modelId) : undefined,
         shutdownSignal: stopping.signal
       }
@@ -135,12 +156,18 @@ async function startServer(): Promise<void> {
   }
 
   let cleanup: Promise<void> | undefined
-  function cleanupArtifacts(): void {
+  function cleanupExpired(): void {
     if (cleanup) return
     try {
       auth.cleanup()
     } catch {
       logger.write('error', 'auth.cleanup_failed')
+    }
+    // 清理仅回收过期记录。单次数据库异常不应影响成品文件或下个周期的回收。
+    try {
+      quota?.cleanup(Date.now())
+    } catch {
+      logger.write('error', 'score_recognition.quota_cleanup_failed')
     }
     cleanup = artifacts
       .cleanupExpired()
@@ -151,8 +178,8 @@ async function startServer(): Promise<void> {
         cleanup = undefined
       })
   }
-  cleanupArtifacts()
-  const cleanupTimer = setInterval(cleanupArtifacts, cleanupIntervalMs)
+  cleanupExpired()
+  const cleanupTimer = setInterval(cleanupExpired, cleanupIntervalMs)
   cleanupTimer.unref()
 
   /** 撤销就绪、停止接收连接，最后关闭数据库。重复信号复用当前停机过程。 */

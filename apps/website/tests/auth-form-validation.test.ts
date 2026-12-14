@@ -40,10 +40,8 @@ describe('账号表单提交校验', () => {
   })
 
   it('首设密码不传当前密码，改密要求当前密码，均保留输入的首尾空格', () => {
-    const data = new FormData()
     const next = ' abcdef '
-    data.set('newPassword', next)
-    data.set('confirm', next)
+    const data = { newPassword: next, confirm: next, currentPassword: '' }
     expect(validateSubmission('set', data, null, undefined, 0)).toEqual({
       type: 'password',
       next
@@ -51,13 +49,13 @@ describe('账号表单提交校验', () => {
     expect(
       validateSubmission('change', data, null, undefined, 0)
     ).toMatchObject({ type: 'invalid', field: 'currentPassword' })
-    data.set('currentPassword', ' previous ')
+    data.currentPassword = ' previous '
     expect(validateSubmission('change', data, null, undefined, 0)).toEqual({
       type: 'password',
       next,
       current: ' previous '
     })
-    data.set('confirm', next.trim())
+    data.confirm = next.trim()
     expect(
       validateSubmission('change', data, null, undefined, 0)
     ).toMatchObject({ type: 'invalid', field: 'confirm' })

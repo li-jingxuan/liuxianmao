@@ -1,7 +1,9 @@
 import type {
+  RecognitionAccessState,
   RecognitionFailure,
   RecognitionProgress,
-  RecognitionResult
+  RecognitionResult,
+  RecognitionReview
 } from '@liuxianmao/lxm-editor-react'
 import { isRecord } from '../http/client'
 import { readSse } from '../http/sse'
@@ -24,6 +26,26 @@ export function invalidResponse(): RecognitionError {
   return new RecognitionError('INVALID_RESPONSE', '识谱服务响应异常，请重试。')
 }
 
+/** 未知余额不等同于零。对接口异常或重置时间异常统一开放重试，避免错误放行。 */
+export function parseQuota(
+  value: unknown
+): NonNullable<RecognitionAccessState['quota']> {
+  if (!isRecord(value)) throw invalidResponse()
+  const { limit, remaining, resetAt } = value
+  if (
+    !isPosition(limit) ||
+    typeof remaining !== 'number' ||
+    !Number.isSafeInteger(remaining) ||
+    remaining < 0 ||
+    remaining > limit ||
+    typeof resetAt !== 'string' ||
+    !/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?Z$/.test(resetAt) ||
+    !Number.isFinite(Date.parse(resetAt))
+  )
+    throw invalidResponse()
+  return { limit, remaining, resetAt }
+}
+
 function hasReason(value: unknown): value is FailureReason {
   return (
     isRecord(value) &&
@@ -34,14 +56,13 @@ function hasReason(value: unknown): value is FailureReason {
   )
 }
 
-// 服务从 1 开始编号。进度和失败清单都只能引用此次实际提交的页，不能按可变的界面列表解释。
+// 进度、失败清单和复核提示都只能引用此次实际提交的页，不能按可变的界面列表解释。
 function isPage(value: unknown, count: number): value is number {
-  return (
-    typeof value === 'number' &&
-    Number.isInteger(value) &&
-    value >= 1 &&
-    value <= count
-  )
+  return isPosition(value) && value <= count
+}
+
+function isPosition(value: unknown): value is number {
+  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 1
 }
 
 /** 上传校验返回的 JSON 和流内 failed 事件共用 { error }，错误页保留原位换图所需的原因。 */
@@ -102,6 +123,27 @@ export function parseArtifact(
   return { downloadUrl, expiresAt, deadline }
 }
 
+/** 取件前没有整谱内容，不能用图片页数限制小节号，也不能按拍号猜测节拍序号上限。
+ * 仅传递已校验的公开字段，保留服务返回的顺序和同一位置的多条处理原因。
+ */
+function parseReviews(data: unknown, count: number): RecognitionReview[] {
+  if (!Array.isArray(data)) throw invalidResponse()
+  return data.map((item: unknown) => {
+    if (!isRecord(item)) throw invalidResponse()
+    const { pageNumber, measureNumber, beatNumber, message } = item
+    if (
+      !isPage(pageNumber, count) ||
+      !isPosition(measureNumber) ||
+      (beatNumber !== undefined && !isPosition(beatNumber)) ||
+      typeof message !== 'string' ||
+      !message.trim()
+    )
+      throw invalidResponse()
+    const review = { pageNumber, measureNumber, message: message.trim() }
+    return beatNumber === undefined ? review : { ...review, beatNumber }
+  })
+}
+
 /** 完成事件必须覆盖本次提交的全部页。同一文件名也用于 ZIP 条目，不能带目录。 */
 function parseResult(data: unknown, count: number): RecognitionResult {
   if (!isRecord(data)) throw invalidResponse()
@@ -116,7 +158,10 @@ function parseResult(data: unknown, count: number): RecognitionResult {
     data.downloadUrl,
     data.expiresAt
   )
-  return { fileName, downloadUrl, expiresAt, pageCount }
+  const result = { fileName, downloadUrl, expiresAt, pageCount }
+  // 旧服务不返回复核信息，保留原有成功结果的字段集合。
+  if (data.reviews === undefined) return result
+  return { ...result, reviews: parseReviews(data.reviews, count) }
 }
 
 /** 单页 succeeded 仅表示本页处理完毕。只有整批 completed 才能交付可取件的曲谱。 */

@@ -35,7 +35,7 @@
 
 官网账号和图片识谱复用[公共 HTTP 模块](../../../../apps/website/lib/http/client.ts)。识谱使用批次的取消信号，保留原始响应流。[SSE 读取器](../../../../apps/website/lib/http/sse.ts)按空行组装事件，[识谱协议](../../../../apps/website/lib/score-recognition/protocol.ts)校验页号、终态和取件信息。[浏览器下载工具](../../../../packages/lxm-editor-react/src/EditorShell/output/download.ts)供面板和编辑器导出共用，下载确认和保存状态仍归编辑器文件流程管理。
 
-- **官网注入识谱服务。** [EditorWorkspace](../../../../apps/website/app/editor/editor-workspace.tsx) 把 [webRecognition](../../../../apps/website/lib/score-recognition/api.ts) 传给 `LxmEditor` 的可选属性 `scoreRecognition`。宿主实现 [ScoreRecognition](../../../../packages/lxm-editor-react/src/score-recognition.ts) 约定的上传及进度、取消、取件和副本保存。未提供该属性时不显示入口，也没有识谱请求。
+- **官网注入识谱服务。** [EditorWorkspace](../../../../apps/website/app/editor/editor-workspace.tsx) 把[当前账号的识谱服务](../../../../apps/website/lib/score-recognition/workspace.ts)传给 `LxmEditor` 的可选属性 `scoreRecognition`。宿主实现 [ScoreRecognition](../../../../packages/lxm-editor-react/src/score-recognition.ts) 约定的访问状态、上传及进度、取消、取件和副本保存。未提供该属性时不显示入口，也没有识谱请求。选图和换图需要登录，计量规则见 [REQ-v2.0-011](../REQ-v2.0-011-AI图片识谱登录与每日额度/README.md)。
 - **共享编辑器管理交互。** [面板](../../../../packages/lxm-editor-react/src/EditorShell/recognition/recognition-panel.tsx) 负责选图、排序、原位换图和预览交接。[批次](../../../../packages/lxm-editor-react/src/EditorShell/recognition/batch.ts) 管理进度、失败合并、过期、取件和 ZIP。由 [EditorSession](../../../../packages/lxm-editor-react/src/EditorShell/session/EditorSession.tsx) 持有批次，换谱只重建下方编辑区，成品仍可下载。切换宿主能力对象、切换会话句柄或卸载工作台时清空旧批次。
 - **左栏与现有布局协作。** 把识谱入口接到现有 `EditorHistoryRail` 所在左轨，同一时刻仅打开一个左侧面板。识谱在 `desktop` 档即占列，历史沿用其宽度分档。首开默认展开识谱，Esc 收起当前面板并回焦对应轨道按钮。模态弹窗优先响应 Esc。增补工作区浮层协调，处理右侧属性栏、背景焦点隔离和回焦。用 `aria-live` 宣告批次状态和失败摘要，排序柄及行末原因可键盘操作。 [工作台](../../../../packages/lxm-editor-react/src/EditorShell/index.tsx) · [面板轨道](../../../../packages/lxm-editor-react/src/EditorShell/workspace/EditorHistoryPanel.tsx) · [宽度分档](../../../../packages/lxm-editor-react/src/EditorShell/workspace/use-editor-host-width.ts) · [浮层协调](../../../../packages/lxm-editor-react/src/EditorShell/workspace/use-workspace-overlays.ts)
 - **谱面适应宽度。** 面板展开后按中央列宽度缩放标准纸张，最高 125%。收起后恢复默认倍率。用户主动选定的倍率持续到换谱或重新选择「适应宽度」。打印、导出和曲谱数据不随视图缩放变化。 [谱面视图](../../../../packages/lxm-editor-react/src/EditorShell/score/use-score-view.ts)
@@ -63,6 +63,12 @@
 
 每次提交时将各行重置为「等待中」。整批失败后停止进行中的提示，已知坏页保留原因，尚未处理的页显示「未识别」。对标记为坏页的文件，替换通过本地检查或移除后即可解除该页的重提限制。技术故障直接提供重试按钮，由下一次提交刷新所有页的进度。
 
+### BUG-104 自动补全与复核
+
+成功结果含 `reviews` 时，在左侧「AI 图片识谱」结果中按上传页、整谱小节和可选拍位列出处理原因。1–2 项直接展开，更多项目点击摘要查看。复核不影响下载和添加到编辑器，启动新批次清除旧提示。
+
+验收时按顺序选择工单两张《当你老了》谱图，提交后查看第 1 页整谱第 8 小节。模型若只识别出两个附点四分音符及其琶音箭头，应成功合谱并提示对应拍位。若已给出有效起音，该处无需补全。下载或添加到编辑器后检查琶音方向、6/8 时值和后续小节顺序。
+
 ### 错误与恢复动作
 
 | 来源                                                                                           | 恢复动作                                                                                                                                                                                                              |
@@ -85,7 +91,7 @@
 
 ## 联调与部署
 
-1. 开发页使用 `http://localhost:3000` 时默认跨端口直连 `http://localhost:3100`。同源模拟测试使用 `http://127.0.0.1:3000/editor`，无需模型配置。同源模式下 [Next](../../../../apps/website/next.config.ts) 将两个识谱路径代理到 `127.0.0.1:3100`，上限为 52 MiB 和 360 秒。上传和取件始终使用同一个 API 地址。
+1. 开发页使用 `http://localhost:3000` 时默认跨端口直连 `http://localhost:3100`。同源模拟测试使用 `http://127.0.0.1:3000/editor`，无需模型配置。同源模式下 [Next](../../../../apps/website/next.config.ts) 将查额、上传和取件路径代理到 `127.0.0.1:3100`，上限为 52 MiB 和 360 秒。上传和取件始终使用同一个 API 地址。
 2. 生产环境沿用官网编辑器发布开关 `LXM_WEBSITE_WEB_EDITOR=1`。仓库中的 [Nginx 识谱代理](../../../../deploy/aliyun-v2/nginx.conf) 已将识谱上传路径的 `proxy_read_timeout` 从 150 秒调至 360 秒，让无心跳的 SSE 有时间返回 [300 秒应用超时](../../../../apps/server/src/image-to-lxmscore/constants.ts)。尚未部署或修改线上服务。发布时按 [部署步骤](../../../../deploy/aliyun-v2/README.md) 核对代理及真实 Krill 新线路。
 
 ## 验收清单

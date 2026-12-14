@@ -475,50 +475,59 @@ export const EditorHeader = ({
       >
         {scoreTitle}
       </strong>
-      {!empty && (
-        <div className={styles.headerActions}>
-          <span
-            className={styles.fileStatus}
-            data-file-status={status}
-            role='status'
-          >
-            {onSave && status === 'exported'
-              ? '已保存'
-              : onSave && status === 'pending'
-                ? '未保存'
-                : statusText[status]}
-          </span>
-          {homeLabel && onSave && (
-            <button
-              type='button'
-              className={`${styles.menuButton} ${styles.desktopSave}`}
-              onClick={(event) => onSave(false, event.currentTarget)}
+      {/* 导出依赖曲谱，宿主导航不依赖。分开判断，避免空工作台无法登录，
+          也不为没有扩展入口的桌面端额外预留宽度。 */}
+      <div className={styles.headerActions}>
+        {!empty && (
+          <>
+            <span
+              className={styles.fileStatus}
+              data-file-status={status}
+              role='status'
             >
-              保存
-            </button>
-          )}
-          {renderMenu('export', '导出', [
-            // 桌面导出 .lxm 复用另存副本入口及原生对话框，保持库内保存基线；Web 仍使用既有下载流程。
-            {
-              key: 'json',
-              label: SCORE_FILE_LABEL,
-              run: (trigger: HTMLButtonElement) =>
-                onSave ? onSave(true, trigger) : onExportAction('json', trigger)
-            },
-            {
-              key: 'png',
-              label: '图片(.png)',
-              run: (trigger) => onExportAction('png', trigger)
-            },
-            'divider',
-            {
-              key: 'print',
-              label: '打印',
-              run: (trigger) => onExportAction('print', trigger)
-            }
-          ])}
-        </div>
-      )}
+              {onSave && status === 'exported'
+                ? '已保存'
+                : onSave && status === 'pending'
+                  ? '未保存'
+                  : statusText[status]}
+            </span>
+            {homeLabel && onSave && (
+              <button
+                type='button'
+                className={`${styles.menuButton} ${styles.desktopSave}`}
+                onClick={(event) => onSave(false, event.currentTarget)}
+              >
+                保存
+              </button>
+            )}
+            {renderMenu('export', '导出', [
+              // 桌面导出 .lxm 复用另存副本入口及原生对话框，保持库内保存基线；Web 仍使用既有下载流程。
+              {
+                key: 'json',
+                label: SCORE_FILE_LABEL,
+                run: (trigger: HTMLButtonElement) =>
+                  onSave
+                    ? onSave(true, trigger)
+                    : onExportAction('json', trigger)
+              },
+              {
+                key: 'png',
+                label: '图片(.png)',
+                run: (trigger) => onExportAction('png', trigger)
+              },
+              'divider',
+              {
+                key: 'print',
+                label: '打印',
+                run: (trigger) => onExportAction('print', trigger)
+              }
+            ])}
+          </>
+        )}
+        {navigation?.headerExtra && (
+          <div data-editor-header-extra>{navigation.headerExtra}</div>
+        )}
+      </div>
     </header>
   )
 }

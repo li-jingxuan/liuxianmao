@@ -4,7 +4,6 @@ import {
   CURRENT_SCHEMA_VERSION,
   GUITAR_STRING_COUNT,
   LXMTimeSignatureSchema,
-  MAX_FRET,
   SCORE_DOCUMENT_SCHEMA,
   calculateRhythmTicks,
   createDocumentIdFactory,
@@ -13,13 +12,17 @@ import {
   getMeasureCapacityTicks,
   normalizeMusicText,
   parsePitchMidi,
+  reconcileMeasureTimeline,
   scoreFileName,
   type ILXMDocument,
+  type ILXMMeasure,
   type ILXMNote,
   type ILXMTrack,
   type ILXMTuning
 } from '@liuxianmao/lxm-editor'
 import type { RecognizedTabPage } from './model-types.ts'
+import { completeArpeggio, completeNotes } from './repair.ts'
+import type { RecognitionReview } from './types.ts'
 
 /** 小节校验只使用服务端固定文案，路由可安全公开页号、小节号和原因。 */
 export class ScoreMeasureError extends Error {
@@ -105,12 +108,14 @@ function checkRepeats(track: ILXMTrack): void {
 
 /**
  * 按上传顺序将所有小节放入一条吉他轨，校验各页的全曲信息、节拍时长和反复线。
- * 返回可直接下载的文件名和字节。任一处校验失败时抛出异常，整批不生成成品。
+ * 局部补全后附复核位置。整谱仍须通过编辑器实际导入校验才能发布。
  */
 export function buildScore(pages: readonly RecognizedTabPage[]): {
   fileName: string
   bytes: Buffer
+  reviews: RecognitionReview[]
 } {
+  const reviews: RecognitionReview[] = []
   if (!pages.length) throw new Error('没有可转换的六线谱页。')
   for (const [index, page] of pages.entries()) {
     if (page.unsupportedReason?.trim()) {
@@ -177,7 +182,7 @@ export function buildScore(pages: readonly RecognizedTabPage[]): {
   const ids = createDocumentIdFactory(document)
   // 击弦连接目标音和同弦上一个音。跨小节或跨页可继续查找，遇到明确休止则断开。
   const previousNotes = new Map<number, ILXMNote>()
-  // 没有印出拍号的续页沿用上一小节。全曲第一小节缺失时按常见 4/4 检查，时长不符则拒绝。
+  // 没有印出拍号的续页沿用上一小节。全曲第一小节缺失时按常见 4/4 检查。
   let timeSignature = { numerator: 4, denominator: 4 }
   for (const [pageIndex, page] of pages.entries()) {
     const previous = track.measures.at(-1)
@@ -198,6 +203,15 @@ export function buildScore(pages: readonly RecognizedTabPage[]): {
     for (const [measureIndex, measure] of page.measures.entries()) {
       const invalidMeasure = (reason: string) =>
         new ScoreMeasureError(pageIndex + 1, measureIndex + 1, reason)
+      // 失败换图使用原页内小节号，成功后的复核则要能直接在整谱中找到对应位置。
+      const review = (message: string, beatNumber?: number) => {
+        reviews.push({
+          pageNumber: pageIndex + 1,
+          measureNumber: track.measures.length + 1,
+          beatNumber,
+          message
+        })
+      }
       // 首尾从合并后的整首曲谱判断，单页的开头和末尾不一定是全曲首尾。
       const first = !track.measures.length
       const last =
@@ -248,32 +262,36 @@ export function buildScore(pages: readonly RecognizedTabPage[]): {
           })
         }
 
+        const reviewBeat = (message: string) => review(message, beatIndex + 1)
+        const completed = completeNotes(notes, reviewBeat)
+        if (!completed) throw invalidMeasure('的弦号无效。')
         const beat = {
           id: beatId,
           tick,
           rhythm,
-          kind: notes.length ? ('notes' as const) : ('rest' as const),
-          notes: notes.map(({ string, fret }) => {
-            if (
-              !Number.isInteger(string) ||
-              string < 1 ||
-              string > GUITAR_STRING_COUNT
-            ) {
-              throw invalidMeasure('的弦号无效。')
-            }
-            if (
-              typeof fret === 'number' &&
-              (!Number.isInteger(fret) || fret < 0 || fret > MAX_FRET)
-            ) {
-              throw invalidMeasure('的品位无效。')
-            }
-            return { id: ids.createNoteId(), string, fret }
-          })
+          kind: completed.length ? ('notes' as const) : ('rest' as const),
+          notes: completed.map((note) => ({ id: ids.createNoteId(), ...note }))
         }
         // 模型只给出谱面位置。建立技巧引用后才更新各弦的前音，避免同拍音符相互连接。
+        const hammerStrings = new Set<number>()
+        let hasArpeggio = false
         for (const technique of techniquesByBeat.get(beatIndex + 1) ?? []) {
           const id = ids.createTechniqueId()
           if (technique.type === 'hammerOn') {
+            // 弦号本身无法定位时，不能确定要复核哪两个音，沿用技巧引用错误提示。
+            if (
+              !Number.isInteger(technique.string) ||
+              technique.string < 1 ||
+              technique.string > GUITAR_STRING_COUNT
+            )
+              throw invalidMeasure('的击弦弦号无效。')
+            if (hammerStrings.has(technique.string)) {
+              reviewBeat(
+                `第 ${technique.string} 弦有重复的击弦标记，已忽略重复项，请核对。`
+              )
+              continue
+            }
+            hammerStrings.add(technique.string)
             const from = previousNotes.get(technique.string)
             const to = beat.notes.find(
               ({ string }) => string === technique.string
@@ -285,7 +303,11 @@ export function buildScore(pages: readonly RecognizedTabPage[]): {
               typeof to.fret !== 'number' ||
               from.fret >= to.fret
             ) {
-              throw invalidMeasure('的击弦需要同弦上先低后高的两个确定品位。')
+              // 未定品位不能建立有效击弦，保留节拍与两端已有音符，提示用户补回技巧。
+              reviewBeat(
+                `第 ${technique.string} 弦缺少先低后高的两个确定品位，已保留原音符，请核对并补标击弦。`
+              )
+              continue
             }
             track.techniques.push({
               id,
@@ -294,16 +316,37 @@ export function buildScore(pages: readonly RecognizedTabPage[]): {
               toNoteId: to.id
             })
           } else {
-            const { direction, minString, maxString } = technique
-            // 琶音和它覆盖的弦区间沿用 Core 表示。短横仅延长上一拍，不用单独创建琶音。
-            if (
-              !beat.notes.some(
-                ({ string, fret }) =>
-                  string >= minString && string <= maxString && fret !== '-'
+            // 同一拍只能标一个琶音，重复时以第一处为准，不合并不同方向和区间。
+            if (hasArpeggio) {
+              reviewBeat(
+                '同拍有重复的琶音标记，已保留第一个，请核对弦区间和方向。'
               )
-            ) {
-              throw invalidMeasure('的琶音缺少弦区间内的起音。')
+              continue
             }
+            hasArpeggio = true
+            const { direction } = technique
+            const minString = Math.min(technique.minString, technique.maxString)
+            const maxString = Math.max(technique.minString, technique.maxString)
+            // 模型有时按箭头方向倒序给出端点。只交换有效端点，不让越界值进入补音循环。
+            if (
+              !Number.isInteger(minString) ||
+              !Number.isInteger(maxString) ||
+              minString < 1 ||
+              maxString > GUITAR_STRING_COUNT ||
+              minString === maxString
+            ) {
+              throw invalidMeasure('的琶音弦区间无效。')
+            }
+            if (minString !== technique.minString)
+              reviewBeat('琶音弦区间已按弦号排序，请核对箭头方向。')
+            completeArpeggio(
+              beat.notes,
+              minString,
+              maxString,
+              ids.createNoteId,
+              reviewBeat
+            )
+            if (beat.notes.length) beat.kind = 'notes'
             track.techniques.push({
               id,
               type: 'arpeggio',
@@ -320,7 +363,7 @@ export function buildScore(pages: readonly RecognizedTabPage[]): {
         return beat
       })
 
-      // 普通小节须正好填满拍号。只有全曲首小节的弱起或全曲末小节的短尾可以少拍。
+      // 首尾明确标出的弱起或短尾保留实际时长。不能靠截掉音符解决超拍或跨页冲突。
       const capacity = getMeasureCapacityTicks(timeSignature)
       const partial =
         (first && measure.partial === 'pickup') ||
@@ -328,12 +371,12 @@ export function buildScore(pages: readonly RecognizedTabPage[]): {
       if (
         !Number.isSafeInteger(capacity) ||
         tick <= 0 ||
-        (measure.partial ? !partial || tick >= capacity : tick !== capacity)
+        (measure.partial ? !partial || tick >= capacity : tick > capacity)
       ) {
         throw invalidMeasure('的节拍与拍号或弱起、短尾标记不符。')
       }
 
-      track.measures.push({
+      const merged: ILXMMeasure = {
         id: ids.createMeasureId(),
         timeSignature,
         barline,
@@ -343,7 +386,21 @@ export function buildScore(pages: readonly RecognizedTabPage[]): {
         tuplets: [],
         numberedVoice: { events: [], tuplets: [] },
         ...(partial ? { actualDurationTicks: tick } : {})
-      })
+      }
+      if (!partial && tick < capacity) {
+        // 复用编辑器的按拍补休止规则。保护所有已识别的拍，包含末尾明确休止和技巧引用。
+        // 限制自动扩写量，避免异常大的拍号创建海量休止符。
+        if (timeSignature.numerator > 64)
+          throw invalidMeasure('的拍号超出自动补全范围。')
+        const result = reconcileMeasureTimeline(merged, {
+          createBeatId: ids.createBeatId,
+          protectedBeatIds: new Set(beats.map((beat) => beat.id))
+        })
+        if (!result.ok) throw invalidMeasure('的节拍无法按拍号补齐。')
+        review('小节时值不足，已在末尾补休止符，请核对节奏。', beats.length + 1)
+        previousNotes.clear()
+        track.measures.push(result.measure)
+      } else track.measures.push(merged)
     }
   }
   checkRepeats(track)
@@ -352,5 +409,9 @@ export function buildScore(pages: readonly RecognizedTabPage[]): {
   const bytes = Buffer.from(`${JSON.stringify(document, null, 2)}\n`, 'utf8')
   const checked = decodeScoreFile(bytes)
   if (!checked.ok) throw new Error(checked.errors.join('、'))
-  return { fileName: scoreFileName(checked.document.score.title), bytes }
+  return {
+    fileName: scoreFileName(checked.document.score.title),
+    bytes,
+    reviews
+  }
 }

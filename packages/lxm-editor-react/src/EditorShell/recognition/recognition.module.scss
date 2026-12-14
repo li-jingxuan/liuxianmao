@@ -71,6 +71,37 @@
     overflow: auto;
     overscroll-behavior: contain;
     padding: 14px;
+    scrollbar-width: thin;
+  }
+  // 登录和环境检查占用同一个滚动区，低视口下也能滚到入口和指纹用途说明。
+  .gate {
+    text-align: center;
+    padding-top: clamp(34px, 12vh, 126px);
+    h3 {
+      color: #202e42;
+      font-size: 15px;
+      line-height: 1.6;
+      margin: 0;
+    }
+    p {
+      color: #536479;
+      line-height: 1.75;
+      margin: 9px 6px 21px;
+      text-wrap: pretty;
+    }
+    small {
+      display: block;
+      color: #58697e;
+      font-size: 12px;
+      &:first-of-type {
+        margin-top: 10px;
+      }
+    }
+  }
+  .tabArt {
+    display: block;
+    width: 192px;
+    margin: 0 auto 18px;
   }
   .scroll > small {
     display: block;
@@ -99,6 +130,7 @@
     align-items: center;
     font-size: 12px;
     padding: 8px 2px;
+    min-height: 58px;
     border-bottom: 1px solid #e1e7ef;
     &[draggable='true'] {
       grid-template-columns: 20px 31px minmax(0, 1fr) auto;
@@ -122,6 +154,11 @@
     -webkit-line-clamp: 2;
     overflow: hidden;
     overflow-wrap: anywhere;
+  }
+  .pageInfo {
+    display: flex;
+    flex-direction: column-reverse;
+    gap: 3px;
   }
   .meta {
     display: flex;
@@ -179,6 +216,7 @@
     justify-content: flex-end;
   }
   .grip {
+    height: 34px;
     padding: 4px 0;
     cursor: grab;
     color: #536982;
@@ -193,7 +231,9 @@
     color: #205993;
   }
   .pick {
-    min-height: 32px;
+    width: 100%;
+    min-height: 36px;
+    border: 1px dashed #9eb5d5;
     margin-top: 8px;
   }
   .reply,
@@ -238,6 +278,59 @@
     padding: 10px 14px;
     border-top: 1px solid #e5e9ef;
   }
+  .meter {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin: -2px 0 6px;
+    color: #465b72;
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+    strong {
+      color: #1e5096;
+      font-size: 15px;
+      margin-inline: 3px;
+    }
+  }
+  // 向上展开，说明框留在 272px 的识谱栏内，不占用固定操作区高度。
+  .help {
+    position: relative;
+    margin-right: -6px;
+    button {
+      color: #205993;
+      padding: 0;
+      width: 28px;
+      height: 28px;
+      border: 0;
+    }
+    [role='tooltip'] {
+      position: absolute;
+      bottom: 100%;
+      right: 0;
+      z-index: 2;
+      box-sizing: border-box;
+      width: 234px;
+      background: #26384e;
+      border-radius: 6px;
+      padding: 9px 12px;
+      box-shadow: 0 3px 12px #14294324;
+      font-size: 12px;
+      color: white;
+      line-height: 1.65;
+    }
+  }
+  .notice {
+    line-height: 1.65;
+    .good {
+      color: #126147;
+    }
+    .problem {
+      color: #8b382a;
+    }
+    .neutral {
+      color: #465b72;
+    }
+  }
   .notice:not(:empty),
   details {
     color: #77451e;
@@ -259,6 +352,19 @@
     padding-left: 15px;
     margin: 6px 0 0;
   }
+  .reviews {
+    margin: 8px 0 0;
+    ul {
+      // 展开大量复核项时只滚动清单，避免把整谱操作推到面板下方。
+      max-height: 144px;
+    }
+    li + li {
+      margin-top: 6px;
+    }
+    b {
+      display: block;
+    }
+  }
   .recovery {
     margin: -4px -6px 6px;
   }
@@ -269,7 +375,9 @@
   .primary,
   .secondary {
     width: 100%;
-    min-height: 34px;
+    min-height: 36px;
+    font-size: 14px;
+    font-weight: 600;
   }
   .primary {
     color: white;

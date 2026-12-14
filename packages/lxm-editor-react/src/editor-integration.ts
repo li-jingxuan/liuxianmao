@@ -32,6 +32,8 @@ export interface LxmEditorNavigationLinkProps {
 
 export interface LxmEditorNavigation {
   homeHref?: string
+  /** 宿主在导出右侧提供的常驻导航内容。空谱时仍显示，未提供时不占位。 */
+  headerExtra?: ReactNode
   /** 同窗宿主可在品牌旁显示独立的返回入口，并沿用工作区离开保护。 */
   homeLabel?: string
   learningHref?: string

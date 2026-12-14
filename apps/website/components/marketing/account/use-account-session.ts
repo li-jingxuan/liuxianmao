@@ -27,14 +27,28 @@ function rememberSession(signedIn: boolean): void {
   }
 }
 
-export function useAccountSession(resetUi: () => void): AccountSession {
+export function useAccountSession(resetUi: () => void): AccountSession & {
+  expiredId: string | null
+  expire: () => void
+} {
   const [user, setUser] = useState<Profile | null>(null)
+  const [expiredId, setExpiredId] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState(false)
   const [notice, setNotice] = useState<Notice | null>(null)
   const [revision, setRevision] = useState(0)
   const generation = useRef(0)
   const channel = useRef<BroadcastChannel | null>(null)
+
+  // 登录失效仅保留批次归属，供同一账号重新登录后恢复。主动退出会清空归属。
+  const userId = user?.id
+  const expire = useCallback(() => {
+    if (!userId || generation.current !== revision) return
+    rememberSession(false)
+    setExpiredId(userId)
+    setUser(null)
+    resetUi()
+  }, [userId, revision, resetUi])
 
   // 刷新会在下一次渲染才检查恢复标记，先同步递增版本，让这段间隙内返回的
   // 旧结果也能被识别。写请求仍由原调用方释放 busy，避免重复提交。
@@ -59,12 +73,15 @@ export function useAccountSession(resetUi: () => void): AccountSession {
       if (!current()) return
       try {
         if (!shouldRestore()) {
+          setExpiredId(null)
           setUser(null)
           return
         }
         const profile = await auth.me()
         if (!current()) return
         if (!profile) rememberSession(false)
+        // 另一标签页可能在本页失效后完成登录。恢复成功后不再沿用失效账号的批次归属。
+        if (profile) setExpiredId(null)
         setUser(profile)
       } catch {
         // 403、网络异常或无效响应都不能确认当前身份。隐藏旧资料并直接开放
@@ -113,6 +130,7 @@ export function useAccountSession(resetUi: () => void): AccountSession {
     if (!isCurrent()) return reload()
     // 在广播前同步标记，其他标签页收到退出通知即可直接回到访客入口。
     rememberSession(profile !== null)
+    setExpiredId(null)
     setUser(profile)
     resetUi()
     setNotice({ text, error })
@@ -138,6 +156,8 @@ export function useAccountSession(resetUi: () => void): AccountSession {
   }
 
   return {
+    expiredId,
+    expire,
     user,
     loading,
     busy,

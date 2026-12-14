@@ -10,6 +10,7 @@ import {
   RecognitionError,
   invalidResponse,
   parseArtifact,
+  parseQuota,
   publicFailure,
   readRecognitionResult
 } from './protocol'
@@ -23,7 +24,7 @@ function mediaType(response: Response): string | undefined {
     .toLowerCase()
 }
 
-/** 断网和读流异常不向外传原文。主动取消保留 AbortSignal 的语义，让面板直接回到待提交。 */
+/** 断网和读流异常不向外传原文。保留主动取消的 AbortSignal 语义，交由批次提示结果未确认。 */
 function requestFailure(error: unknown, signal: AbortSignal): RecognitionError {
   signal.throwIfAborted()
   if (error instanceof RecognitionError) return error
@@ -31,9 +32,31 @@ function requestFailure(error: unknown, signal: AbortSignal): RecognitionError {
   return new RecognitionError('NETWORK_ERROR', '连接中断，请检查网络后重试。')
 }
 
+// 只在查额和上传时附带环境指纹。取件即使在会话过期后也能独立完成。
+const fingerprintHeader = 'X-Recognition-Fingerprint'
+function requireSession(response: Response) {
+  if (response.status === 401)
+    throw new RecognitionError('SESSION_EXPIRED', '登录已失效，请重新登录。')
+}
+
 /** 官网只负责传输和下载。图片排序、同批重提及过期恢复由共享编辑器管理。 */
-export const webRecognition: ScoreRecognition = {
-  async recognize(files, onProgress, signal): Promise<RecognitionResult> {
+export const webRecognition = {
+  async quota(fingerprint: string, signal: AbortSignal) {
+    const response = await request(`${recognitionPath}/quota`, {
+      method: 'GET',
+      headers: { [fingerprintHeader]: fingerprint },
+      signal
+    })
+    requireSession(response)
+    const data = await readJson(response)
+    if (!response.ok) throw publicFailure(data, 0) ?? invalidResponse()
+    return parseQuota(data)
+  },
+
+  async recognize(
+    fingerprint: string,
+    ...[files, onProgress, signal]: Parameters<ScoreRecognition['recognize']>
+  ): Promise<RecognitionResult> {
     const count = files.length
     const body = new FormData()
     // 保留调用时的显示顺序和原图，multipart 的边界由浏览器随请求生成。
@@ -41,11 +64,15 @@ export const webRecognition: ScoreRecognition = {
     try {
       const response = await request(recognitionPath, {
         method: 'POST',
-        headers: { Accept: 'text/event-stream' },
+        headers: {
+          Accept: 'text/event-stream',
+          [fingerprintHeader]: fingerprint
+        },
         body,
         signal
       })
       if (!response.ok) {
+        requireSession(response)
         // 代理可能直接返回空体或 HTML，无法解出服务错误时按 HTTP 状态给短提示。
         const failure = publicFailure(await readJson(response), count)
         if (failure) throw failure
@@ -72,7 +99,10 @@ export const webRecognition: ScoreRecognition = {
     }
   },
 
-  async retrieve({ downloadUrl, expiresAt }, signal): Promise<ArrayBuffer> {
+  async retrieve(
+    { downloadUrl, expiresAt }: RecognitionResult,
+    signal: AbortSignal
+  ): Promise<ArrayBuffer> {
     signal.throwIfAborted()
     const { deadline } = parseArtifact(downloadUrl, expiresAt)
     const expired = new RecognitionError(
@@ -100,7 +130,7 @@ export const webRecognition: ScoreRecognition = {
     }
   },
 
-  async save(name, bytes): Promise<void> {
+  async save(name: string, bytes: ArrayBuffer): Promise<void> {
     // ZIP 已由面板生成。两种下载都原样交给浏览器，不触发编辑器当前谱的保存基线更新。
     const type = name.endsWith('.zip')
       ? 'application/zip'

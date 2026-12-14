@@ -1,0 +1,263 @@
+/* 识谱沿用编辑器蓝。登录弹窗以官网账号样式为准。 */
+#panel {
+  min-width: 0;
+  font-size: 13px;
+  color: #293d59;
+}
+#title {
+  color: #202838;
+  font-size: 16px;
+}
+.panelHead button {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 32px;
+  padding: 0;
+}
+.panelHead svg {
+  width: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+.scrollArea {
+  min-height: 0;
+  scrollbar-width: thin;
+}
+#gate {
+  text-align: center;
+  padding-top: clamp(34px, 12vh, 126px);
+}
+.tabArt {
+  display: block;
+  width: 192px;
+  margin: 0 auto 18px;
+}
+#gateTitle {
+  font-size: 15px;
+  line-height: 1.6;
+  color: #202e42;
+}
+#gateCopy {
+  color: #536479;
+  line-height: 1.75;
+  margin: 9px 6px 21px;
+  text-wrap: pretty;
+}
+.primary,
+#send {
+  width: 100%;
+  min-height: 36px;
+  font-weight: 600;
+  font-size: 14px;
+}
+.primary {
+  color: white;
+  background: #285eac;
+  border: 0;
+}
+.primary:enabled:hover {
+  background: #1e5096;
+}
+#guestHint {
+  margin-top: 10px;
+}
+#pick {
+  width: 100%;
+  min-height: 36px;
+  border-style: dashed;
+  border-color: #9eb5d5;
+}
+#files li {
+  min-height: 58px;
+}
+#files li button.grip {
+  height: 34px;
+  font-size: 19px;
+}
+#files .filename {
+  margin-bottom: 3px;
+}
+.meter {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin: -2px 0 6px;
+  color: #465b72;
+  font-size: 12px;
+}
+#quota {
+  font-variant-numeric: tabular-nums;
+}
+#quota strong {
+  color: #1e5096;
+  font-size: 15px;
+  margin-inline: 3px;
+}
+.help {
+  position: relative;
+  margin-right: -6px;
+}
+#info {
+  display: grid;
+  place-items: center;
+  padding: 0;
+  width: 28px;
+  height: 28px;
+}
+#info:focus-visible {
+  outline: 2px solid #285eac;
+}
+#rule {
+  position: absolute;
+  bottom: 100%;
+  right: 0;
+  z-index: 2;
+  box-sizing: border-box;
+  width: 234px;
+  background: #26384e;
+  border-radius: 6px;
+  padding: 9px 12px;
+  box-shadow: 0 3px 12px #14294324;
+  font-size: 12px;
+  color: white;
+  line-height: 1.65;
+}
+#notice {
+  line-height: 1.65;
+}
+#notice.good {
+  color: #126147;
+}
+#notice.neutral {
+  color: #465b72;
+}
+#feed .textAction {
+  padding-inline: 4px;
+}
+#feed .problem {
+  color: #8b382a;
+  font-size: 12px;
+}
+#feed:has(.problem) {
+  background: #fff5ee;
+  border-color: #bf7759;
+}
+#review {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 7px 16px;
+  flex: none;
+}
+#scenes {
+  display: flex;
+  gap: 4px;
+}
+#scenes button {
+  border: 1px solid transparent;
+  background: transparent;
+  padding: 5px 9px;
+  font-size: 13px;
+  color: #435572;
+}
+#scenes button:is(:hover, [aria-pressed='true']) {
+  background: white;
+  border-color: #c4d6ee;
+  color: #205993;
+}
+#scenes [aria-pressed='true'] {
+  font-weight: 600;
+}
+#demoNote {
+  margin-left: auto;
+}
+#login {
+  width: 440px;
+  padding: 31px 31px 20px;
+  border-radius: 14px;
+  color: #18263f;
+  border-color: #d6deeb;
+  box-shadow: 0 20px 75px #14234c30;
+}
+#login::backdrop {
+  background: #12213f60;
+}
+#dismiss {
+  position: absolute;
+  right: 17px;
+  top: 17px;
+  padding: 0;
+  width: 34px;
+  height: 34px;
+  color: #556174;
+  font-size: 22px;
+  border: 0;
+}
+#loginHeading {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 26px;
+  letter-spacing: -0.035em;
+}
+.modes {
+  display: flex;
+  gap: 28px;
+  border-bottom: 1px solid #d6deeb;
+  margin: 20px 0 22px;
+}
+.modes button {
+  padding: 0;
+  min-height: 44px;
+  border: 0;
+  border-radius: 0;
+  color: #556174;
+  font-size: 16px;
+}
+.modes [aria-pressed='true'] {
+  color: #244edb;
+  box-shadow: 0 3px #244edb;
+  font-weight: 650;
+}
+.label {
+  margin: 17px 0 7px;
+  font-weight: 600;
+}
+.field {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 6px 0 13px;
+  border: 1px solid #bdc9dc;
+  border-radius: 7px;
+  min-height: 46px;
+  font-size: 15px;
+}
+#example {
+  letter-spacing: 0.2em;
+}
+#getCode {
+  color: #244edb;
+  border: 0;
+  font-size: 14px;
+}
+#tip {
+  margin: 12px 0 18px;
+  font-size: 13px;
+}
+#signIn {
+  background: #244edb;
+  font-size: 16px;
+  min-height: 44px;
+  border-radius: 7px;
+}
+#signIn:hover {
+  background: #1d3eb7;
+}
+.demo {
+  margin-top: 16px;
+  text-align: center;
+}
