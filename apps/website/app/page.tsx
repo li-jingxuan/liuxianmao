@@ -10,7 +10,7 @@ import {
   SiteFooter,
   SiteNav,
 } from "../components/marketing/site-chrome";
-import { scoreMedia } from "../components/marketing/marketing-assets";
+import { scoreMedia as media } from "../components/marketing/marketing-assets";
 import styles from "../components/marketing/home.module.scss";
 import site from "../components/marketing/site.module.scss";
 import { JsonLd } from "../components/seo/json-ld";
@@ -40,7 +40,6 @@ export const dynamic = "force-dynamic";
 
 export default function HomePage() {
   const release = readWebsiteRelease();
-  const media = scoreMedia(release.idealPreview);
   const details = [
     {
       ...media.tablature,
@@ -113,7 +112,6 @@ export default function HomePage() {
           workbench={media.workbench}
           workbenchSrcSet={media.workbenchSrcSet}
           title={media.title}
-          ideal={release.idealPreview}
         >
           <div className={styles.heroCopy}>
             <p className={styles.productName}>六线猫吉他六线谱编辑器</p>
@@ -206,9 +204,7 @@ export default function HomePage() {
               <div className={styles.pageMat}>
                 {/* A4 预览位于首屏下方，保留懒加载并按预览区域的最大宽度选择图片。 */}
                 <picture className="block">
-                  {media.printSrcSet && (
-                    <source srcSet={media.printSrcSet} sizes="540px" />
-                  )}
+                  <source srcSet={media.printSrcSet} sizes="540px" />
                   <Image
                     src={media.print}
                     width={860}

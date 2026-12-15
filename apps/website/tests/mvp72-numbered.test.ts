@@ -14,7 +14,7 @@ import { EXAMPLE_MVP_7_2_DOCUMENT, DEFAULT_MOCK_DOCUMENT } from "../../../packag
 import { getMeasureContentBottom } from "../../../packages/lxm-editor/src/layout/rhythm/rhythm-bounds";
 import { createEditorSessionStore as createEditorSession } from "../../../packages/lxm-editor-react/src/stores/editor-store";
 import { buildScoreScene } from "@liuxianmao/lxm-editor";
-import historicalSource from "../../../packages/lxm-editor/example/default-score.lxm.json";
+import { createNumberedWithLyrics } from "../../../packages/lxm-editor/tests/fixtures/numbered-with-lyrics";
 
 describe("简谱八度语法边界", () => {
   it.each(["1..", "#4..", "n6..", "b7'''", "♯2'''", "1..+3'''"])(
@@ -41,7 +41,7 @@ describe("简谱八度语法边界", () => {
   });
 });
 
-/** 验证首页默认 mock；历史谱例继续覆盖布局、会话和导出投影。 */
+/** 验证首页默认谱，另用独立节奏夹具覆盖布局、会话和导出投影。 */
 describe("MVP v7.2 简谱 mock", () => {
   it("首页通过正式加载器默认加载四十二小节《理想》", () => {
     const loaded = loadDocument(JSON.stringify(DEFAULT_MOCK_DOCUMENT));
@@ -103,33 +103,71 @@ describe("MVP v7.2 简谱 mock", () => {
     expect(track.measures[32]!.barline).toBe("repeatEnd");
   });
 
-  it("历史八小节 fixture 保留特殊符号与空拍的正式加载覆盖", () => {
-    const loaded = loadDocument(JSON.stringify(historicalSource));
+  it("正式加载无曲名歌词的节奏夹具时保留特殊符号、空拍与技巧", () => {
+    const loaded = loadDocument(JSON.stringify(EXAMPLE_MVP_7_2_DOCUMENT));
     if (!loaded.ok) throw new Error(loaded.errors.join("；"));
-    expect(loaded.document.documentRevision).toBe(231);
+    expect(loaded.document.documentRevision).toBe(
+      EXAMPLE_MVP_7_2_DOCUMENT.documentRevision,
+    );
+    expect(loaded.document.score.title).toBe("");
     const track = loaded.document.score.tracks[0]!;
     expect(track.measures).toHaveLength(8);
+    expect(track.measures.flatMap((m) => m.lyrics)).toEqual([]);
     const events = track.measures.flatMap((m) => m.numberedVoice.events);
-    expect(events).toHaveLength(28);
-    expect(track.techniques).toHaveLength(12);
-    expect(track.measures.map((m) => m.chordSymbols[0]!.chord.name)).toEqual([
-      "G", "C", "Em", "G", "G", "Am", "D", "G",
+    expect(events).toHaveLength(29);
+    expect(track.techniques.map((technique) => technique.type)).toEqual([
+      "hammerOn",
+      "slideUp",
+      "tie",
+      "bend",
+      "trill",
+      "arpeggio",
+      "strum",
+      "palmMute",
+      "letRing",
     ]);
+    expect(track.measures.map((m) => m.chordSymbols)).toEqual(
+      EXAMPLE_MVP_7_2_DOCUMENT.score.tracks[0]!.measures.map(
+        (m) => m.chordSymbols,
+      ),
+    );
     expect(
       track.measures[5]!.numberedVoice.events.some(
         (e) => e.tick === track.measures[5]!.beats[1]!.tick,
       ),
     ).toBe(false);
-    expect(track.measures[6]!.numberedVoice.events.length === 0).toBe(true);
+    expect(track.measures[6]!.numberedVoice.events).toEqual([]);
     expect(events.flatMap((e) => e.items.map((i) => i.token))).toEqual(
       expect.arrayContaining(["0", "-", "#4'", "b7.", "1''", "6.."]),
     );
   });
 
+  it("简谱有空拍时，加载器拒绝指向已删除事件的歌词", () => {
+    const fixture = createNumberedWithLyrics();
+    const measure = fixture.score.tracks[0]!.measures[1]!;
+    const event = measure.numberedVoice.events.find(
+      (item) => item.tick === 2400,
+    )!;
+    measure.numberedVoice.events = measure.numberedVoice.events.filter(
+      (item) => item !== event,
+    );
+    expect(loadDocument(JSON.stringify(fixture)).ok).toBe(false);
+    measure.lyrics = measure.lyrics.filter(
+      (lyric) => lyric.eventId !== event.id,
+    );
+    const loaded = loadDocument(JSON.stringify(fixture));
+    if (!loaded.ok) throw new Error(loaded.errors.join("；"));
+    expect(
+      loaded.document.score.tracks[0]!.measures.flatMap(
+        (item) => item.numberedVoice.events,
+      ),
+    ).toHaveLength(28);
+  });
+
   it.each(["compact", "comfortable"] as const)(
     "%s 布局保留八度点、可命中的音符及图片图元，左线停在首行歌词上缘",
     (density) => {
-      const layout = buildLayout(EXAMPLE_MVP_7_2_DOCUMENT, {
+      const layout = buildLayout(createNumberedWithLyrics(), {
         systemWidth: A4_CONTENT_WIDTH,
         density,
       });
@@ -215,26 +253,17 @@ describe("MVP v7.2 简谱 mock", () => {
     },
   );
 
-  it("完整示例的和弦名称与指法图匹配且快照独立，显示开关只改变布局", () => {
+  it("和弦名称与指法图匹配且快照独立，显示开关只改变布局", () => {
     const chords = EXAMPLE_MVP_7_2_DOCUMENT.score.tracks[0]!.measures.flatMap(
       (m) => m.chordSymbols,
     );
     expect(chords).toHaveLength(8);
-    expect(chords.map((symbol) => symbol.chord.name)).toEqual([
-      "C",
-      "G",
-      "Am",
-      "C",
-      "F",
-      "G",
-      "Am",
-      "C",
-    ]);
+    expect(chords.map((symbol) => symbol.chord.name)).toEqual(["C", "G", "C", "G", "C", "G", "C", "G"]);
     for (const symbol of chords) {
       expect(symbol.display).toBe("nameAndDiagram");
       expect(symbol.chord).toEqual(copyChordPreset(symbol.chord.name));
     }
-    expect(chords[0]!.chord.diagram).not.toBe(chords[1]!.chord.diagram);
+    expect(chords[0]!.chord.diagram).not.toBe(chords[2]!.chord.diagram);
     const visible = buildLayout(EXAMPLE_MVP_7_2_DOCUMENT, {
       showChordDiagrams: true,
     });
@@ -281,10 +310,10 @@ describe("MVP v7.2 简谱 mock", () => {
   });
 
   it("跨小节连续录入需确认覆盖，跳拍保留原内容，TAB 不变且历史只有一条", () => {
-    const fixture = structuredClone(EXAMPLE_MVP_7_2_DOCUMENT);
+    const fixture = createNumberedWithLyrics();
     const second = fixture.score.tracks[0]!.measures[1]!;
     const following = second.numberedVoice.events.find(event => event.tick === 2400)!;
-    // 原谱在第三拍后半已有音和词，完整一拍的延音不能覆盖它；再留出半拍，复用同一串输入验证确认成功。
+    // 第三拍后半已有音和词，完整一拍的延音不能覆盖它；再留出半拍，复用同一串输入验证确认成功。
     const original = createEditorSession(fixture);
     const parsed = parseNumberedSequence("6 _ 1+3+5 0 1' -");
     if (!parsed.ok) throw Error(parsed.message);

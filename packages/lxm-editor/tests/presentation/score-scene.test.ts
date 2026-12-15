@@ -3,18 +3,19 @@ import { describe, expect, it } from "vitest";
 import {
   buildLayout,
   buildScoreScene,
-  EXAMPLE_MVP_7_2_DOCUMENT,
   SCORE_TEXT_FONT,
   textPrimitive,
 } from "../../src/index";
 import { screenshot } from "../fixtures/technique-dense-chords";
+import { createNumberedWithLyrics } from "../fixtures/numbered-with-lyrics";
 
 /** Node 直接消费公共入口；摘要同时锁定图元顺序、身份、样式与坐标。 */
 describe("纯音乐场景投影", () => {
   it.each(["editing", "presentation"] as const)(
     "%s 保留简谱与密集技巧的完整绘制输出",
     (purpose) => {
-      const scenes = [EXAMPLE_MVP_7_2_DOCUMENT, screenshot()].map((document) => {
+      // 简谱场景覆盖双行占位字，密集技巧场景只保留音符，分别锁定两种投影。
+      const scenes = [createNumberedWithLyrics(), screenshot()].map((document) => {
         const layout = buildLayout(document, { purpose });
         const before = JSON.stringify(layout);
         const scene = buildScoreScene(layout);
@@ -25,6 +26,9 @@ describe("纯音乐场景投影", () => {
         expect(scene.systems.some((system) => system.items.length > 0)).toBe(true);
         return scene;
       });
+      const items = scenes[0]!.systems.flatMap((system) => system.items);
+      for (const text of ["甲", "乙"])
+        expect(items).toContainEqual(expect.objectContaining({ kind: "text", text }));
       expect(createHash("sha256").update(JSON.stringify(scenes)).digest("hex"))
         .toMatchSnapshot();
     },

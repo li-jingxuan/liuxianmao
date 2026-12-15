@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/no-require-imports -- 独立运行，沿用手册验收的 Playwright 环境。 */
 /* global require, process, window, document, navigator, console */
-// 启动 Website 并打开《理想》预览，设置 PLAYWRIGHT_MODULE 后运行 node apps/website/tests/docs-api.browser.cjs。
+// 启动 Website，设置 PLAYWRIGHT_MODULE 后运行 node apps/website/tests/docs-api.browser.cjs。
 const assert = require("node:assert/strict");
 const { readFileSync } = require("node:fs");
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || "playwright");

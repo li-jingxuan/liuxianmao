@@ -159,7 +159,7 @@ describe("歌词选区边界与紧凑显示", () => {
   it("已有歌词仍对齐原音符，并按文字宽度显示编辑焦点", () => {
     const { document, target } = fixture([event(0, "notes", "whole")]);
     document.score.tracks[0]!.measures[0]!.lyrics = [
-      { id: "lyric", eventId: target.eventId, verse: 1, text: "随风轻轻唱起" },
+      { id: "lyric", eventId: target.eventId, verse: 1, text: "多字占位测试" },
     ];
     const layout = buildLayout(document, {
       purpose: "editing",

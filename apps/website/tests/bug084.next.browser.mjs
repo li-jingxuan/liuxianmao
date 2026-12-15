@@ -8,8 +8,10 @@ page.setDefaultTimeout(10_000);
 const errors = [];
 page.on("pageerror", (error) => errors.push(error.message));
 
-const fixture = JSON.parse(await readFile(new URL("../../../packages/lxm-editor/example/default-score.lxm.json", import.meta.url), "utf8"));
+const fixture = JSON.parse(await readFile(new URL("../../../packages/lxm-editor/example/technique-rhythm-score.lxm.json", import.meta.url), "utf8"));
 const track = fixture.score.tracks[0];
+// 只取两个四拍小节，用三个独立的扫弦、琶音记号覆盖混选和未选中的对照组。
+track.measures = track.measures.slice(2, 4);
 const [strum, arpeggio] = ["bug084-strum", "bug084-arpeggio"];
 track.techniques = [
   { id: strum, type: "strum", beatId: track.measures[0].beats[0].id, stroke: "down", minString: 1, maxString: 4 },

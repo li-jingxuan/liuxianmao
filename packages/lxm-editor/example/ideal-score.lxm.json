@@ -10,7 +10,7 @@
     "meta": {
       "fixture": "bug035-042-ideal-next-mock-candidate",
       "purpose": "按BUG042截图人工复刻谱面的下次mock候选，不是用户原始JSON，不能推断截图外或隐含状态。",
-      "source": "BUG042截图；前8小节TAB、和弦与技巧结构取自default-score.lxm.json；第10小节简谱参考BUG041截图中的8个十六分1，属于相邻截图补充候选。",
+      "source": "BUG042截图；第10小节简谱参考BUG041截图中的8个十六分1，属于相邻截图补充候选。",
       "limitations": [
         "本文件只用于复刻谱面的mock；静态JSON不保留对象引用身份。实际保存失败须另行执行measure.copy/measure.copyRange复现timeSignature/beat.rhythm共享以及inspectStructure全局WeakSet误拒；JSON.stringify后inspectScoreFile可正常通过。",
         "截图末小节可见3个休止符，候选按继承4/4补足4个四分休止，需用户确认。",

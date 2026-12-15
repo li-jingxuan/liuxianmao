@@ -88,8 +88,8 @@ try {
   assert.equal(await page.getByRole("heading", { level: 1 }).innerText(), "六线猫\n给灵感上弦");
   assert.equal(await page.getByText("六线猫吉他六线谱编辑器", { exact: true }).count(), 1);
   assert.equal(await page.getByText("编辑工作台", { exact: true }).count(), 1);
-  // 评审原图可以直接访问，生产默认首页和下载页仍需展示仓库自有样谱。
-  if (production) await page.getByRole("img", { name: /^六线猫编辑器中的《风吹过山谷》/ }).waitFor();
+  // 样谱与编辑器入口的发布状态独立，两个环境展示相同的工作台和谱页。
+  await page.getByRole("img", { name: /^六线猫编辑器中的《理想》/ }).waitFor();
   const availability = production ? "桌面" : "可以在线使用的";
   await page.getByText(`六线猫是一款${availability}吉他曲谱编辑器，同一份曲谱可写六线谱（TAB）、简谱、歌词和和弦指法，还能试听。`, { exact: true }).waitFor();
   await imagesDecode(page);
@@ -112,15 +112,15 @@ try {
     return { cssDuration, start: keyframes?.cssRules[0].style.transform, end: keyframes?.cssRules[1].style.transform };
   });
   assert.deepEqual(entrance, { cssDuration: "1.32s", start: "translateY(72px) rotate(-2deg)", end: "rotate(-2deg)" });
-  const cue = page.locator("[data-example]");
-  await page.waitForFunction(() => document.querySelector("[data-example]").getAnimations()[0]?.playState === "running");
+  const cue = page.locator("[data-measure-cue]");
+  await page.waitForFunction(() => document.querySelector("[data-measure-cue]").getAnimations()[0]?.playState === "running");
   assert.deepEqual(await cue.evaluate((element) => [getComputedStyle(element).animationDuration, getComputedStyle(element).animationDelay]), ["4s", "1.04s"]);
   assert.equal(await page.locator("[data-cue-active] figure button").count(), 0);
   const site = page.locator("main").locator("..");
   await site.evaluate((element) => { element.scrollTop = element.scrollHeight; });
-  await page.waitForFunction(() => document.querySelector("[data-example]").getAnimations()[0]?.playState === "paused");
+  await page.waitForFunction(() => document.querySelector("[data-measure-cue]").getAnimations()[0]?.playState === "paused");
   await site.evaluate((element) => { element.scrollTop = 0; });
-  await page.waitForFunction(() => document.querySelector("[data-example]").getAnimations()[0]?.playState === "running");
+  await page.waitForFunction(() => document.querySelector("[data-measure-cue]").getAnimations()[0]?.playState === "running");
 
   const homeGitHub = page.getByRole("link", { name: "查看 GitHub 源码" });
   assert.equal(await homeGitHub.getAttribute("href"), github);
@@ -210,7 +210,7 @@ try {
   else assert.equal(new URL(await page.getByRole("link", { name: "在线体验" }).getAttribute("href"), origin).href, `${origin}/editor`);
 
   const gallery = page.getByRole("region", { name: "编辑器画面" });
-  if (production) await gallery.getByRole("img", { name: /^《风吹过山谷》编辑器谱面/ }).waitFor();
+  await gallery.getByRole("img", { name: /^《理想》编辑器谱面/ }).waitFor();
   const current = gallery.getByLabel("当前画面");
   await current.waitFor();
   await page.clock.install();
@@ -261,7 +261,7 @@ try {
 
   const noScript = await browser.newPage({ viewport, javaScriptEnabled: false });
   await noScript.goto(origin);
-  assert.equal(await noScript.locator("[data-example]").evaluate((element) => element.getAnimations().length), 0);
+  assert.equal(await noScript.locator("[data-measure-cue]").evaluate((element) => element.getAnimations().length), 0);
   await noScript.getByRole("link", { name: "下载桌面编辑器" }).click();
   await noScript.getByRole("heading", { name: "六线谱编辑", exact: true }).waitFor();
   assert.equal(await noScript.getByRole("button", { name: "下一张" }).count(), 0);

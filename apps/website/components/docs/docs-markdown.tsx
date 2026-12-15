@@ -58,7 +58,7 @@ export function DocsMarkdown({
 }: {
   markdown: ParsedMarkdown;
   guide?: boolean;
-  api?: { showPreview: boolean };
+  api?: boolean;
 }): ReactElement {
   // 正文由 ReactMarkdown 输出标准 HTML。关闭原始 HTML，正文作者只能通过 Markdown 生成元素。
   return (
@@ -69,18 +69,12 @@ export function DocsMarkdown({
           pre: ({ node, children }) =>
             node ? <ApiSample node={node} /> : <pre>{children}</pre>,
           a: ({ href, children }) => {
-            // 部署关闭谱例预览时，源码构建路径仍带同一份《理想》，不展示会返回 404 的附件。
+            // 只给原谱链接指定下载文件名，正文里的页面链接仍按普通导航处理。
             if (href === sitePath("/docs/ideal.lxm"))
-              return api.showPreview ? (
+              return (
                 <a href={href} download="理想.lxm">
                   {children}
                 </a>
-              ) : (
-                <>
-                  <code>理想.lxm</code>（将源码中的{" "}
-                  <code>packages/lxm-editor/example/ideal-score.lxm.json</code>{" "}
-                  复制并改为此名）
-                </>
               );
             return <a href={href}>{children}</a>;
           },

@@ -32,18 +32,24 @@ describe("API 文档《理想》谱例", () => {
     );
   });
 
-  it("发布开关关闭时直接请求下载、试听均不可用", async () => {
-    vi.stubEnv("LXM_WEBSITE_IDEAL_PREVIEW", "0");
-    for (const url of ["", "?preview=1"]) {
-      const response = get(url);
-      expect(response.status).toBe(404);
-      expect(response.headers.get("cache-control")).toBe("no-store");
-      expect(await response.text()).toBe("");
-    }
-  });
+  it.each(["development", "production"])(
+    "%s 下直接提供原谱和首小节试听",
+    async (mode) => {
+      vi.stubEnv("NODE_ENV", mode);
+      vi.resetModules();
+      const { GET } = await import("../app/docs/ideal.lxm/route");
+      for (const url of ["", "?preview=1"]) {
+        const response = GET(
+          new Request(`https://www.liuxianmao.com${idealDownloadUrl}${url}`),
+        );
+        expect(response.status).toBe(200);
+        expect(response.headers.get("cache-control")).toBe("no-store");
+        expect(response.headers.get("x-robots-tag")).toBe("noindex");
+      }
+    },
+  );
 
   it("下载完整 v8 原谱并经正式文件导入流程重开，首小节计划与整曲的第一次演奏相同", async () => {
-    vi.stubEnv("LXM_WEBSITE_IDEAL_PREVIEW", "1");
     const download = get();
     expect(download.status).toBe(200);
     expect(download.headers.get("content-disposition")).toBe(

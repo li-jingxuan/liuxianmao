@@ -10,7 +10,6 @@ import {
   Sparkles,
 } from "lucide-react";
 import Link from "next/link";
-import { connection } from "next/server";
 import { docsEntries } from "../../lib/docs/catalog";
 import { apiManual } from "../../lib/docs/seo";
 import { readWebsiteRelease } from "../../lib/website-release";
@@ -50,16 +49,14 @@ function External({ href, children }: { href: string; children: ReactNode }) {
 
 // 保留 /api/core 和 /api/react 作为可直接分享的快速接入页。详细参考按主题单独输出，
 // 只有当前页的 Markdown 和示例进入响应，查找其他方法时才按需读取全库索引。
-export async function DocsReader({
+export function DocsReader({
   entry,
   markdown,
 }: {
   entry: ApiEntry;
   markdown: ParsedMarkdown;
 }) {
-  // 与下载路由同步读取启动时的样谱开关，避免构建时生成的下载链接在运行时失效。
-  await connection();
-  const { github, idealPreview: showPreview } = readWebsiteRelease();
+  const { github } = readWebsiteRelease();
   const skills = entry.slug === "skills";
   const reference = entry.referenceFor;
   const current = reference ?? (entry.slug === "react" ? "react" : "core");
@@ -174,7 +171,7 @@ export async function DocsReader({
           )}
           <div className={styles.columns}>
             <article id="article">
-              <DocsMarkdown markdown={markdown} api={{ showPreview }} />
+              <DocsMarkdown markdown={markdown} api />
               <nav className={styles.next} aria-label="延伸阅读">
                 {reference || skills ? (
                   <Link href={`/docs/api/${current}`}>返回快速接入</Link>
@@ -206,7 +203,7 @@ export async function DocsReader({
                 </>
               ) : (
                 <>
-                  {showPreview && <IdealPreview key={entry.slug} />}
+                  <IdealPreview key={entry.slug} />
                   {skills ? (
                     <section className={styles.callout}>
                       <h2>

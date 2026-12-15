@@ -3,7 +3,7 @@ import Link from "next/link";
 import { EditorGallery } from "../../components/marketing/editor-gallery";
 import { ReleaseEntry } from "../../components/marketing/release-entry";
 import { MarketingIcon, SiteNav } from "../../components/marketing/site-chrome";
-import { scoreMedia } from "../../components/marketing/marketing-assets";
+import { scoreMedia as media } from "../../components/marketing/marketing-assets";
 import styles from "../../components/marketing/download.module.scss";
 import site from "../../components/marketing/site.module.scss";
 import { JsonLd } from "../../components/seo/json-ld";
@@ -52,7 +52,6 @@ const platforms = [
 
 export default function DownloadPage() {
   const release = readWebsiteRelease();
-  const media = scoreMedia(release.idealPreview);
 
   return (
     <div className={site.site}>

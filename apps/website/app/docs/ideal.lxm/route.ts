@@ -4,11 +4,9 @@ import {
   type PlaybackPlan,
 } from "@liuxianmao/lxm-editor";
 import ideal from "../../../../../packages/lxm-editor/example/ideal-score.lxm.json";
-import { isIdealPreviewOpen } from "../../../lib/website-release";
 
 // 和编辑器读取同一份文件，避免 public 里再放一份不随曲谱修订更新的副本。
-// 谱例、歌词和再分发授权需要在发布前核实。按运行环境判断能否对外提供谱例，
-// 关闭时直链和试听一并失效，不能让 CDN 或静态构建继续返回之前的完整文件。
+// 下载和首小节试听共用 URL，按查询参数动态返回附件或播放计划，避免缓存混用两种响应。
 export const dynamic = "force-dynamic";
 const headers = { "Cache-Control": "no-store", "X-Robots-Tag": "noindex" };
 const text = JSON.stringify(ideal);
@@ -40,8 +38,6 @@ function firstMeasure(): PlaybackPlan {
 }
 
 export function GET(request: Request): Response {
-  if (!isIdealPreviewOpen())
-    return new Response(null, { status: 404, headers });
   if (new URL(request.url).searchParams.get("preview") === "1") {
     return Response.json(firstMeasure(), { headers });
   }

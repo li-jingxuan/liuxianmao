@@ -127,14 +127,13 @@ describe("官网 API 文档", () => {
     }
   });
 
-  it("关闭下载时仍能找到同一份源码谱例", () => {
+  it("API 正文中的谱例链接均可直接下载《理想》", () => {
     for (const article of articles) {
       const html = renderToStaticMarkup(
-        <DocsMarkdown markdown={article} api={{ showPreview: false }} />,
+        <DocsMarkdown markdown={article} api />,
       );
-      expect(html).not.toContain("/docs/ideal.lxm");
       if (article.source.includes("/docs/ideal.lxm"))
-        expect(html).toContain("ideal-score.lxm.json");
+        expect(html).toContain('href="/docs/ideal.lxm" download="理想.lxm"');
     }
   });
 

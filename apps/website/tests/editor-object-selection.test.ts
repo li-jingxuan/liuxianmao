@@ -7,7 +7,7 @@ import {
   LXMScoreCommandEnum as C,
   type ILXMTabCellReference,
 } from "@liuxianmao/lxm-editor";
-import { EXAMPLE_MVP_7_2_DOCUMENT } from "../../../packages/lxm-editor/example/fixtures";
+import { createNumberedWithLyrics } from "../../../packages/lxm-editor/tests/fixtures/numbered-with-lyrics";
 import {
   resolveScorePointerAction,
   isScoreSelectionValid,
@@ -22,7 +22,7 @@ import { resolveChordFocus } from "../../../packages/lxm-editor-react/src/Editor
 
 /** 路由与草稿决策直接调用生产模块，保持真实布局、命中和业务 ID。 */
 const fixture = () => {
-  const document = structuredClone(EXAMPLE_MVP_7_2_DOCUMENT);
+  const document = createNumberedWithLyrics();
   const layout = buildLayout(document, { systemWidth: A4_CONTENT_WIDTH });
   const measure = layout.systems[0]!.measures[0]!;
   const target: ILXMTabCellReference = {
