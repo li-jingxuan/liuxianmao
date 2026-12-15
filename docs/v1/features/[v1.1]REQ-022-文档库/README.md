@@ -6,7 +6,7 @@
 
 三个接入页与 11 篇接口参考共用[官网正文](../../../../apps/website/data/docs/api)。示例按 [GitHub 公开版 1.0.0](https://github.com/li-jingxuan/liuxianmao/tree/c09b713a369caaf4eb1fccc2781436a96940581e) 的源码构建和同版本本地包验证。浏览器验收见 [docs-api.browser.cjs](../../../../apps/website/tests/docs-api.browser.cjs)。
 
-下载和试听沿用 `LXM_WEBSITE_IDEAL_PREVIEW`。开发环境默认开启，生产环境核实曲谱再分发授权后设为 `1`。关闭时正文引导读者使用仓库中的谱例。下载包含 42 小节，首小节试听约 2.67 秒。整谱展开反复后有 1376 个声音事件，时长 168 秒。
+开发与生产环境均提供《理想》原谱下载 `/docs/ideal.lxm` 和首小节试听 `/docs/ideal.lxm?preview=1`，与在线编辑器共用同一份示例谱。下载包含 42 小节，首小节试听约 2.67 秒。整谱展开反复后有 1376 个声音事件，时长 168 秒。
 
 ### API 搜索与引用
 
