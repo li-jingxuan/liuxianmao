@@ -20,7 +20,8 @@
     ├── .env                          # 本地运行配置，包含 PORT、DATA_DIR、API_KEY 和 MODEL
     ├── src/
     │   ├── server.ts                 # 启动服务，停机时取消正在处理的识谱请求
-    │   ├── config.ts                 # 读取端口、模型密钥和数据目录设置
+    │   ├── config.ts                 # 读取端口、数据目录和模型名，提供默认模型
+    │   ├── constants.ts              # 服务清理周期与停机时限
     │   ├── logger.ts                 # 设置 Pino 文件日志和开发终端日志
     │   ├── middleware.ts             # 给请求分配 ID，记录结果和耗时
     │   ├── router/
@@ -28,14 +29,22 @@
     │   ├── db/
     │   │   └── schema.ts             # 定义数据库里记录生成文件的表
     │   └── image-to-lxmscore/
+    │       ├── constants.ts          # 识谱路由前缀、取件路由和下载地址前缀
     │       ├── routes.ts             # 处理识谱和下载请求，向前端发送进度或结果
-    │       ├── upload.ts             # 接收并检查图片，按上传顺序编号
+    │       ├── upload.ts             # 限制上传大小和页数，按顺序编号并检查签名、元数据和动画标记
+    │       ├── quota.ts              # 查询和预占额度，确定处理截止时间，结算或释放预占
     │       ├── recognize.ts          # 并行识别各页，按上传顺序合成整谱并保存
-    │       ├── model.ts              # 用 Vercel AI SDK Core 把图片发给模型，取回谱面数据
-    │       ├── model-schema.ts       # 约定模型返回哪些谱面字段
-    │       ├── repair.ts             # 处理同拍重复弦、未知品位和琶音缺起音，标出需复核的内容
-    │       ├── score.ts              # 把多页合成一份 .lxm，检查文件能否导入编辑器
-    │       └── artifacts.ts          # 保存文件、按链接查找文件、清理过期文件
+    │       ├── types.ts              # 上传图片、识谱进度、结果和路由依赖的共用类型
+    │       ├── model/
+    │       │   ├── index.ts          # 调用视觉模型，取回单页谱面数据
+    │       │   ├── schema.ts         # 用 Zod 校验模型输出
+    │       │   └── types.ts          # 从校验规则推导谱页、小节和节拍类型
+    │       ├── score/
+    │       │   ├── build.ts          # 把多页合成一份 .lxm，检查文件能否导入编辑器
+    │       │   └── repair.ts         # 处理重复弦、未知品位和琶音缺起音，标出需复核的内容
+    │       └── artifacts/
+    │           ├── index.ts          # 保存文件、按链接查找文件、清理过期文件
+    │           └── types.ts          # 定义成品存储接口和下载信息
     ├── drizzle/                      # 新增文件记录表所需的数据库变更
     └── test/
         └── score-recognition.test.ts # 用模拟模型测试上传、进度和下载
@@ -43,7 +52,7 @@
 
 官网用 SSE 看逐页进度，命令行用 JSON 一次拿到结果。两种方式走同一套识谱流程。测试可以用模拟结果代替真实模型调用，曲谱文件沿用现有 Core 的校验能力。 [Core 公共入口](../../../../packages/lxm-editor/src/public.ts)
 
-`model-types.ts` 从 Zod 校验规则推导模型返回类型。`types.ts` 定义上传图片、进度和转换结果，由识谱流程和路由共用。曲谱类型沿用 Core 的 `ILXMDocument`，数据库记录类型由 Drizzle 表定义推导。
+[识谱流程](../../../../apps/server/src/image-to-lxmscore/recognize.ts)按上传顺序收集[单页识别结果](../../../../apps/server/src/image-to-lxmscore/model/types.ts)，交给[合谱入口](../../../../apps/server/src/image-to-lxmscore/score/build.ts)生成整谱。成功响应复用[成品存储接口](../../../../apps/server/src/image-to-lxmscore/artifacts/types.ts)的下载信息。曲谱类型沿用 Core 的 `ILXMDocument`，数据库连接类型 `ServerDatabase` 由 `db/connection.ts` 提供。
 
 识谱文件由服务存放在 `DATA_DIR` 下。本地默认是 `apps/server/.data/`，生产使用容器挂载的数据卷。
 
@@ -61,9 +70,9 @@ DATA_DIR/
 
 **`POST /api/score-recognition`**。输入为 `multipart/form-data`，唯一业务字段 `images` 是上传的文件，可重复。传一张即识别一张。传多张时，服务以 multipart 中的文件顺序分配页号，从 1 开始。命令行联调使用 JSON 响应，官网编辑器首发使用同一路径的 SSE 响应。
 
-自 [REQ-v2.0-011](../REQ-v2.0-011-AI图片识谱登录与每日额度/README.md) 起，上传和 `GET /api/score-recognition/quota` 均要求登录并携带 `X-Recognition-Fingerprint`。服务端需配置 `RECOGNITION_FINGERPRINT_KEY`。从仓库根运行 `node apps/website/tests/auth-integration.browser.mjs --dev-proxy --recognition` 可在本地验证登录、查额、上传、SSE 和下载。持有效链接下载免登录，不计入额度。
+自 [REQ-v2.0-011](../REQ-v2.0-011-AI图片识谱登录与每日额度/README.md) 起，上传和 `GET /api/score-recognition/quota` 均要求登录并携带 `X-Recognition-Fingerprint`。常规启动和容器需配置 `RECOGNITION_FINGERPRINT_KEY`。仅 `--dev` 缺省时在数据目录中[生成并复用本地密钥](../BUG-107-本地识谱查额返回503/README.md)。从仓库根运行 `node apps/website/tests/auth-integration.browser.mjs --dev-proxy --recognition` 可在本地验证登录、查额、上传、SSE 和下载。持有效链接下载免登录，不计入额度。
 
-服务在本次请求内完成模型调用与文件生成。JSON 模式下，整谱通过导入预检且可下载后才响应 `200 OK`。`fileName` 是建议的下载文件名，`expiresAt` 为 UTC 过期时刻，`downloadUrl` 是可直接拼接官网 origin 使用的同源 URL。调用方无需申请任务、轮询状态或另行申请下载地址。
+服务在本次请求内完成模型调用与文件生成。JSON 模式下，整谱通过导入预检且可下载后才响应 `200 OK`。下例是 JSON 的 `data` 字段，也是 SSE 的 `completed` 事件数据。`fileName` 是建议的下载文件名，`expiresAt` 为 UTC 过期时刻，`downloadUrl` 是可直接拼接官网 origin 使用的同源 URL。调用方无需申请任务、轮询状态或另行申请下载地址。
 
 ```json
 {
@@ -82,7 +91,9 @@ BUG-104 合谱时如有局部补全，JSON 成功结果和 SSE `completed` 都�
 
 ### 失败和时限
 
-服务在调用模型前检查图片。首版接受 1–5 张可解码的静态 PNG、JPEG 或 WebP，每张最多 10 MiB 和 2500 万像素，含上传表单的请求体最多 52 MiB。图片留在内存中，服务同时最多处理两批。发现非六线谱、裁切严重或无法辨认的图片时，返回页号和原因。用户可以换图后重新提交整批。
+每批接受 1–5 张静态 PNG、JPEG 或 WebP，每张最多 10 MiB 和 2500 万像素，含上传表单的请求体最多 52 MiB。[上传校验](../../../../apps/server/src/image-to-lxmscore/upload.ts)逐页核对文件签名、Sharp 元数据中的格式和尺寸，并检查帧数和动画标记。服务保留原始字节，不展开整张图的像素，因此部分像素数据损坏的图片可能通过校验。模型报告非六线谱、裁切严重或无法辨认时，服务返回页号和原因。用户可以换图后重新提交整批。
+
+下例为已入流的 SSE `failed` 事件。普通 JSON 和入流前失败由[中间件](../../../../apps/server/src/middleware.ts)统一封装，HTTP 状态写入 `code`，错误码、提示和问题页分别在 `data.errorCode`、`msg` 和可选的 `data.pages` 中。
 
 ```json
 {
@@ -102,13 +113,14 @@ BUG-104 合谱时如有局部补全，JSON 成功结果和 SSE `completed` 都�
 
 | HTTP 状态             | 调用方可依赖的语义                                                                                                         |
 | --------------------- | -------------------------------------------------------------------------------------------------------------------------- |
-| `400` / `413` / `415` | 缺图或页数超限、文件或请求体过大、格式不支持或文件无法解码。可定位的错误附 1 起始页号                                      |
+| `400` / `413` / `415` | 缺图或页数超限、文件或请求体过大、格式不支持、元数据无效、动图或像素超限。可定位的错误附 1 起始页号                        |
 | `422`                 | `UNRECOGNIZABLE_PAGES` 附问题页列表。图像属于六线谱但候选整谱未通过校验时返回 `INVALID_SCORE`，只在可确定来源时附页号      |
-| `503`                 | 服务正忙，稍后可重新提交。                                                                                                 |
+| `429`                 | 本批所需张数超过当前可用额度，返回 `QUOTA_INSUFFICIENT`。                                                                  |
+| `503`                 | 服务正在停止，或登录验证、额度、模型服务不可用。                                                                           |
 | `502` / `504`         | 模型拒答、响应缺失或供应商故障返回 `MODEL_UNAVAILABLE`，超过总期限返回 `RECOGNITION_TIMEOUT`。前端可区分服务故障和图像问题 |
 | 下载 `404` / `410`    | ID 无效或产物不存在时返回 `404`。产物已过期且元数据仍在时返回 `410`，清理记录后返回 `404`                                  |
 
-上传时逐页解码以限制内存占用。全部图片通过校验后，同批最多 5 页并行调用模型，每页一次。SSE 按实际进度反馈，问题页清单和整谱都按上传顺序排列。图片问题会集中反馈，模型调用故障会立即取消同批其余在途调用。
+服务实例不设固定的并发批数上限。整批图片通过校验后，服务复核会话，按账号和指纹[预占本批额度](../../../../apps/server/src/image-to-lxmscore/quota.ts)。预占成功后，同批最多 5 页并行调用模型，每页一次。SSE 按实际进度反馈，问题页清单和整谱都按上传顺序排列。图片问题会集中反馈，模型调用故障会立即取消同批其余在途调用。
 
 上传检查通过后，识别和生成文件共用 300 秒的处理期限。本地用 Postman 测试 JSON 时，可将 Request Timeout 设为 310000 毫秒，以覆盖处理期限和上传耗时。客户端断开、处理超时或服务停机时，取消正在处理的识谱并清理暂存。POST 由用户主动重新提交，供应商可能对已接收的调用计费。有效链接的 GET 可以重试。
 
@@ -116,7 +128,7 @@ BUG-104 合谱时如有局部补全，JSON 成功结果和 SSE `completed` 都�
 
 | 阶段              | 谁执行               | 输入、输出及失败边界                                                                                                              |
 | ----------------- | -------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| 1. 接收与编号     | Koa 路由             | 接收 `images`，检查图片格式和大小，按上传顺序编号。服务以固定并发上限控制同时处理的批次数。                                       |
+| 1. 接收与编号     | Koa 路由             | 接收 `images`，按上传顺序编号，检查图片格式、大小和像素数。整批校验通过后才预占额度。                                             |
 | 2. 看图并提取谱面 | `gpt-6.2-astra`      | 每页发送一次图片和识谱指令，返回 `tab`、`not_tab` 或 `unreadable`。谱页结果包含曲名、调弦、拍号和分小节的弦号、品位、时值等数据。 |
 | 3. 检查识别结果   | 识谱代码             | 用 Zod 检查返回数据，再检查弦号、品位和小节节奏。失败时报告问题页。                                                               |
 | 4. 生成 `.lxm`    | 曲谱 Core + 识谱代码 | 按提交顺序生成一份 `ILXMDocument`。遇到无法判断的小节衔接或演奏跳转时返回错误。                                                   |
@@ -134,7 +146,7 @@ BUG-104 合谱时如有局部补全，JSON 成功结果和 SSE `completed` 都�
 
 ## Agent 编排选型
 
-**首版用 Vercel AI SDK Core 调用 Krill Code 的 OpenAI 官渠，默认模型为 `gpt-6.2-astra`。** 在 `model.ts` 用 `@ai-sdk/openai` 的 `createOpenAI` 指定 Krill 的 `baseURL` 和服务端 `API_KEY`，通过 `.responses(modelId)` 使用 `MODEL` 配置的模型。`generateText` 发送图片和识谱指令，`Output.object({ schema })` 读取结构化谱面数据，`maxRetries: 0` 使首版每页只调用一次。 [Krill 调用教程](https://www.krill-code.com/app/tutorial?channel=Openai+%E5%AE%98%E6%B8%A0&client=api-code) · [Krill 官渠状态](https://www.krill-code.com/status) · [AI SDK OpenAI 接入](https://ai-sdk.dev/providers/ai-sdk-providers/openai)
+**首版用 Vercel AI SDK Core 调用 Krill Code 的 OpenAI 官渠，默认模型为 `gpt-6.2-astra`。** 在 [model/index.ts](../../../../apps/server/src/image-to-lxmscore/model/index.ts) 用 `@ai-sdk/openai` 的 `createOpenAI` 指定 Krill 的 `baseURL` 和服务端 `API_KEY`，通过 `.responses(modelId)` 使用 `MODEL` 配置的模型。`generateText` 发送图片和识谱指令，`Output.object({ schema })` 读取结构化谱面数据，`maxRetries: 0` 使首版每页只调用一次。 [Krill 调用教程](https://www.krill-code.com/app/tutorial?channel=Openai+%E5%AE%98%E6%B8%A0&client=api-code) · [Krill 官渠状态](https://www.krill-code.com/status) · [AI SDK OpenAI 接入](https://ai-sdk.dev/providers/ai-sdk-providers/openai)
 
 官渠 Base URL 为账户所选线路加 `/codex/v1`，例如国内极速线路的 `https://api-slb.kbsfdxc.net/codex/v1`。API 代码教程展示 Chat Completions，同一官渠的 Pi 教程也列出 Responses。识谱计划走 `POST <baseURL>/responses`。真实联调先用一张授权样图验证该线路能同时接收图片并返回符合 Zod 规则的数据。 [Krill 调用教程](https://www.krill-code.com/app/tutorial?channel=Openai+%E5%AE%98%E6%B8%A0&client=api-code)
 

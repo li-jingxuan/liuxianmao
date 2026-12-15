@@ -331,7 +331,7 @@ function appendPages(incoming, skipped = []) {
   $('notice').textContent = ''
   render()
 }
-// 仅演示浏览器能直接判断的格式和体积。动画、像素和完整解码由正式接口检查。
+// 仅演示浏览器能直接判断的格式和体积。正式接口核对文件签名、图片元数据、动画标记和像素上限。
 function fileProblem(file) {
   if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type))
     return '请选择 PNG、JPEG 或 WebP 图片。'

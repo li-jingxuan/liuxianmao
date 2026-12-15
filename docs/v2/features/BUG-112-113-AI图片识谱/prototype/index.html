@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; img-src 'self' file:; style-src 'self' file:; script-src 'self' file:; connect-src 'none'; form-action 'none'; base-uri 'none'"
+    />
+    <title>六线猫 · AI 图片识谱 · BUG-112 / 113 交互稿</title>
+    <link rel="stylesheet" href="design.css" />
+    <script defer src="design.js"></script>
+  </head>
+  <body>
+    <svg
+      width="0"
+      height="0"
+      aria-hidden="true"
+      class="icons"
+      xmlns="http://www.w3.org/2000/svg"
+    >
+      <symbol id="spark" viewBox="0 0 24 24">
+        <path
+          fill="currentColor"
+          stroke="none"
+          d="M10 2Q11.5 11 20 12.5Q11.5 14 10 23Q8.5 14 0 12.5Q8.5 11 10 2M19 0Q19.5 4 24 5Q19.5 5.5 19 10Q18.5 5.5 14 5Q18.5 4 19 0"
+        />
+      </symbol>
+      <symbol id="back" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6" /></symbol>
+      <symbol id="down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6" /></symbol>
+      <symbol id="plus" viewBox="0 0 24 24">
+        <path d="M12 5v14M5 12h14" />
+      </symbol>
+      <symbol id="close" viewBox="0 0 24 24">
+        <path d="m6 6 12 12M18 6 6 18" />
+      </symbol>
+      <symbol id="grip" viewBox="0 0 24 24">
+        <path
+          stroke-width="3.4"
+          d="M8 5h.01M16 5h.01M8 12h.01M16 12h.01M8 19h.01M16 19h.01"
+        />
+      </symbol>
+      <symbol id="image" viewBox="0 0 24 24">
+        <path
+          d="M13 4H6a3 3 0 0 0-3 3v11a3 3 0 0 0 3 3h12a3 3 0 0 0 3-3v-7M3 18l5-5 3 3 5-5 5 5M19 2v6m-3-3h6"
+        />
+        <circle cx="8" cy="9" r="1" />
+      </symbol>
+      <symbol id="check" viewBox="0 0 24 24">
+        <path d="m5 12 5 5L20 6" stroke-width="2.5" />
+      </symbol>
+      <symbol id="download" viewBox="0 0 24 24">
+        <path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4" />
+      </symbol>
+      <symbol id="review" viewBox="0 0 24 24">
+        <circle cx="10" cy="10" r="7" />
+        <path d="m15 15 6 6M10 7v3m0 3h.01" />
+      </symbol>
+      <symbol id="help" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="9" />
+        <path d="M9 9a3 3 0 1 1 4.4 2.6Q12 12.4 12 14m0 3h.01" />
+      </symbol>
+      <symbol id="open" viewBox="0 0 24 24">
+        <path
+          d="M12 5H6a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-6M10 14 21 3m-7 0h7v7"
+        />
+      </symbol>
+      <symbol id="note" viewBox="0 0 24 24">
+        <path d="M9 17V5l12-2v12M9 9l12-2" />
+        <ellipse cx="6" cy="17.5" rx="3" ry="2.5" />
+        <ellipse cx="18" cy="15.5" rx="3" ry="2.5" />
+      </symbol>
+    </svg>
+    <header class="toolbar" aria-label="编辑器工具栏示意">
+      <b>理想</b><span id="account"></span>
+    </header>
+    <main>
+      <nav aria-label="左侧工具">
+        <button
+          id="launcher"
+          aria-label="AI 图片识谱"
+          title="AI 图片识谱"
+          aria-controls="panel"
+          aria-expanded="true"
+        >
+          <svg aria-hidden="true"><use href="#spark" /></svg>AI
+        </button>
+        <svg class="history" aria-label="操作历史示意" viewBox="0 0 24 24">
+          <path d="M3 5v6h6M4 10a9 9 0 1 1 0 6M12 7v5l4 2" />
+        </svg>
+      </nav>
+      <aside id="panel" aria-labelledby="heading">
+        <header>
+          <h1 id="heading" tabindex="-1">
+            <svg aria-hidden="true"><use href="#spark" /></svg>AI 图片识谱
+          </h1>
+          <button id="collapse" aria-label="收起图片识谱">
+            <svg><use href="#back" /></svg>
+          </button>
+        </header>
+        <div id="content"></div>
+        <footer id="actions"></footer>
+      </aside>
+      <section class="canvas" aria-label="示例曲谱">
+        <img src="score.webp" alt="理想 · 六线猫示例谱面" /><span
+          >−　 93% ﹀　＋</span
+        >
+      </section>
+      <div class="properties" aria-label="属性栏示意"></div>
+    </main>
+    <footer class="reviewbar">
+      <strong>离线评审</strong>
+      <div id="scenes" role="group" aria-label="切换场景"></div>
+      <span id="notice" role="status"></span>
+    </footer>
+    <dialog aria-labelledby="modalTitle">
+      <h2 id="modalTitle"></h2>
+      <p id="modalText"></p>
+      <div>
+        <button id="cancel">取消</button
+        ><button class="primary" id="confirm"></button>
+      </div>
+    </dialog>
+  </body>
+</html>

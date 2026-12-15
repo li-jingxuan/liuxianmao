@@ -17,6 +17,7 @@
 
 ## 发布入口与复核范围
 
+- 官网账号和识谱接口的普通 JSON 响应使用 `code`、`data`、`msg`，保留真实 HTTP 状态。SSE、文件下载和 204 空响应保持原协议。[BUG-109 接口示例与发布顺序](../features/BUG-109-统一服务端API响应/README.md)
 - 首页与下载页共用「登录 / 注册」。手机号或邮箱首次验码通过后自动注册，登录后可修改展示用的用户名、选择设置密码或修改已有密码。改密后只保留当前会话。写谱和下载仍可匿名使用。[008 官网验收](../features/REQ-v2.0-008-登录注册、密码修改功能界面设计与实现/README.md#官网验收) · [006 认证接口](../features/REQ-v2.0-006-注册登录能力/README.md#服务端-api)
 - 首页介绍写谱能力，`/download` 提供桌面版 1.0.1 的 Windows x64 和 macOS arm64 下载入口。[首页](../../../apps/website/app/page.tsx) · [下载页](../../../apps/website/app/download/page.tsx) · [桌面打包目标](../../../apps/desktop/electron-builder.yml)
 - 网站生产环境分别通过 `LXM_WEBSITE_WEB_EDITOR` 和 `LXM_WEBSITE_GUITAR_ADVANCED` 开放对应入口，值为 `1` 时启用，关闭时直接访问对应深链返回 404。仓库中的阿里云 v2 Compose 已开启两项。`/technique-test` 仅在开发环境显式开启内部预览时可用。官网与服务端可独立发布。[发布开关](../../../apps/website/lib/site/release.ts) · [路由检查](../../../apps/website/proxy.ts) · [Compose 配置](../../../deploy/aliyun-v2/compose.yaml) · [部署说明](../../../deploy/aliyun-v2/README.md)

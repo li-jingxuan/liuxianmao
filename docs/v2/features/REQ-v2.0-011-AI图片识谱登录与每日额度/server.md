@@ -53,7 +53,7 @@
 1. 在 `src/auth/middleware.ts` 集中提供 `requireAuth`，按路由挂载。复用 [auth/service.ts](../../../../apps/server/src/auth/service.ts) 的会话校验，登录成功写入 `ctx.state.userId`。不接收前端自报的用户 ID。未登录或会话失效返回 401，非法来源返回 403。先完成鉴权再接收上传。账号接口和识谱接口各自保留原错误体格式。
 2. 额度查询、上传和现有需要登录的账号路由复用该中间件。登录、发码、预检、健康检查和持链下载无需登录。退出沿用原清理语义。避免对整个识谱前缀统一拦截。保留服务层在写入前的会话复核，防止上传期间会话过期仍创建新任务。
 3. 登录 Cookie 的路径已从 `/api/auth` 扩至 `/api`。登录写入新路径，`/api/auth/me` 验证旧会话后迁移并保持原到期时间。迁移时清旧路径，退出时清两条路径，避免同名 `Set-Cookie` 相互覆盖。生产与本地开发的 Cookie 名称和安全属性沿用现状。
-4. 仅识谱查询和上传使用 `X-Recognition-Fingerprint` 请求头。缺失或格式不合法返回 `400 FINGERPRINT_REQUIRED`。只保存按北京时间日期和指纹计算的 HMAC-SHA256 摘要，密钥来自 `RECOGNITION_FINGERPRINT_KEY`，日内重启保持一致。不记录原始指纹、Cookie 和原图。指纹可能变化或碰撞，只作额度维度，身份以登录会话为准。
+4. 仅识谱查询和上传使用 `X-Recognition-Fingerprint` 请求头。缺失或格式不合法返回 `400 FINGERPRINT_REQUIRED`。只保存按北京时间日期和指纹计算的 HMAC-SHA256 摘要，密钥来自 `RECOGNITION_FINGERPRINT_KEY`，仅 `--dev` 缺省时[使用持久化的本地密钥](../BUG-107-本地识谱查额返回503/README.md)，日内重启保持一致。不记录原始指纹、Cookie 和原图。指纹可能变化或碰撞，只作额度维度，身份以登录会话为准。
 
 ## 3. 流程图
 
@@ -145,7 +145,7 @@ WHERE user_id = :user AND created_at >= :start AND created_at < :end
 | [认证路由](../../../../apps/server/src/auth/routes.ts)、[认证服务](../../../../apps/server/src/auth/service.ts)、新增 `auth/middleware.ts`                                                                                            | 提取 `requireAuth`，统一会话读取和 401 处理，Cookie 从 `/api/auth` 迁移至 `/api`。沿用原会话有效期和账号接口错误格式。 |
 | [数据库定义](../../../../apps/server/src/db/schema.ts)、`apps/server/drizzle/`                                                                                                                                                        | 增量迁移一张表和两个索引，生成快照与迁移日志，不改历史 SQL。                                                           |
 | [服务入口](../../../../apps/server/src/server.ts)、[路由依赖](../../../../apps/server/src/router/types.ts)、[识谱依赖](../../../../apps/server/src/image-to-lxmscore/types.ts)、新增 `image-to-lxmscore/quota.ts`                     | 注入现有连接和指纹摘要密钥。集中定义 30 张上限，实现双维度统计、预占、结算、释放。复用已有定时清理。                   |
-| [识谱路由](../../../../apps/server/src/image-to-lxmscore/routes.ts)、[识谱流程](../../../../apps/server/src/image-to-lxmscore/recognize.ts)、[成品库](../../../../apps/server/src/image-to-lxmscore/artifacts.ts)及其类型             | 增加一个 GET、改原 POST，JSON 与 SSE 共享收尾。仅调整成品发布事务，下载路由不改。                                      |
+| [识谱路由](../../../../apps/server/src/image-to-lxmscore/routes.ts)、[识谱流程](../../../../apps/server/src/image-to-lxmscore/recognize.ts)、[成品库](../../../../apps/server/src/image-to-lxmscore/artifacts/index.ts)及其类型       | 增加一个 GET、改原 POST，JSON 与 SSE 共享收尾。仅调整成品发布事务，下载路由不改。                                      |
 | [认证测试](../../../../apps/server/test/auth.test.ts)、[识谱测试](../../../../apps/server/test/score-recognition.test.ts)、[启动测试](../../../../apps/server/test/server.test.ts)、新增 `apps/server/test/recognition-quota.test.ts` | 验证中间件、旧会话迁移、接口响应、额度事务、并发和跨日。使用临时 SQLite 库与模拟模型。                                 |
 
 **中间件挂载范围**
@@ -166,12 +166,13 @@ WHERE user_id = :user AND created_at >= :start AND created_at < :end
 
 ### 5.3 保持不变
 
-保留每批 1–5 张、单实例最多并发两批、300 秒处理时限和 30 分钟成品有效期。模型、合谱、谱文件格式及下载权限保持不变。不新增任务查询、跨请求去重、后台队列、独立计数服务或管理页面。不回填旧成品的额度记录。
+保留每批 1–5 张、300 秒处理时限和 30 分钟成品有效期。实例不设固定的并发批数上限，各批独立预占、结算和释放额度。模型、合谱、谱文件格式及下载权限保持不变。不新增任务查询、跨请求去重、后台队列、独立计数服务或管理页面。不回填旧成品的额度记录。
 
 ## 6. 验收清单
 
 - 访客查额和直接上传均返回 401，登录和发码可正常使用。旧登录会话可迁移，退出后两条路径同步失效。缺失指纹不调用模型。跨端口预检与同源代理均能查额、提交。
 - 同账号换浏览器、同浏览器换账号，确认两个 30 张上限分别生效。余 2 张交 3 张被拒，交 2 张成功。查询无副作用，直接上传也无法超额。
 - 五页一坏、模型故障、发布前取消、超时、登记失败均释放整批。换图后成功扣 5。余 4 张并发两批各 3 张仅一批获准。按北京时间验证跨日、过期占用和迟到的成功回调。
+- 额度充足时，前两批 SSE 各一张且仍在识别，第三批一张的 JSON 请求能独立发布并下载。前两批预占仍有效，三批均成功后共扣 3 张。
 - JSON 与 SSE 成功均只计一次。模拟提交成功后断线，面板不宣称失败、不自动重传。有效链接在未登录、指纹不可用、额度耗尽时都能重复下载，过期不能下载且不退额度。
 - 用临时数据库和模拟模型执行 [认证](../../../../apps/server/test/auth.test.ts)、[识谱](../../../../apps/server/test/score-recognition.test.ts)及新增额度测试。按[迁移检查](../../../../apps/server/src/db/migrate.ts)验证旧库升级和重启。回退包须包含新迁移清单，避免旧包因数据库版本超前而拒绝启动。

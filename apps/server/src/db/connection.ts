@@ -4,6 +4,9 @@ import Database from 'better-sqlite3'
 import { drizzle } from 'drizzle-orm/better-sqlite3'
 import * as schema from './schema.ts'
 
+/** 账号、识谱额度和成品存储共用服务入口创建的 Drizzle 连接。 */
+export type ServerDatabase = ReturnType<typeof openDatabase>['db']
+
 /**
  * 创建数据目录，打开进程持有的 SQLite 连接，并用同一连接创建 Drizzle 实例。
  * 返回的 sqlite 负责连接管理和启动检查，db 供 ORM 查询和迁移使用。

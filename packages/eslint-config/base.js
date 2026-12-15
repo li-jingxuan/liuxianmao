@@ -46,4 +46,25 @@ export const baseConfig = [
   }
 ]
 
-export default [...baseConfig, prettier]
+// eslint-config-prettier 默认关闭 max-len。基础包和 Next.js 的配置都在最后展开这组规则，
+// 保证从仓库根目录或各工作区执行 lint 时，代码和注释的行宽上限一致。
+export const formattingConfig = [
+  prettier,
+  {
+    rules: {
+      // 制表符宽度与根目录 Prettier 一致。ESLint 按整行豁免字符串和模板字面量，
+      // 避免为换行修改识谱提示词、浏览器选择器或 SVG 路径中的实际文本。
+      'max-len': [
+        'warn',
+        {
+          code: 120,
+          tabWidth: 2,
+          ignoreStrings: true,
+          ignoreTemplateLiterals: true
+        }
+      ]
+    }
+  }
+]
+
+export default [...baseConfig, ...formattingConfig]

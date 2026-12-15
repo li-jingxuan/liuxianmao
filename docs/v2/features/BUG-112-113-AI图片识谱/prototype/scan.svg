@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 272 190" fill="none">
+  <defs>
+    <linearGradient id="paper" x2="1" y2=".65">
+      <stop stop-color="#fff"/><stop offset=".52" stop-color="#f1f6ff"/><stop offset="1" stop-color="#fff"/>
+    </linearGradient>
+    <linearGradient id="light" x2="1" y2="0">
+      <stop stop-color="#5acfff" stop-opacity="0"/><stop offset="1" stop-color="#56ecff" stop-opacity=".8"/>
+    </linearGradient>
+    <linearGradient id="beam" x2="0" y2="1">
+      <stop stop-color="#fff" stop-opacity="0"/><stop offset=".2" stop-color="#fff"/><stop offset=".8" stop-color="#fff"/><stop offset="1" stop-color="#fff" stop-opacity="0"/>
+    </linearGradient>
+    <filter id="shadow" x="-50%" y="-50%" width="200%" height="220%"><feDropShadow dx="0" dy="9" stdDeviation="8" flood-color="#071a8d" flood-opacity=".36"/></filter>
+    <filter id="halo" x="-500%" width="1100%"><feGaussianBlur stdDeviation="3"/></filter>
+    <path id="string" d="M-20 22C48 18 30 105 133 95S220 49 296 50"/>
+    <path id="spark" d="M0 -14C1 -4 4 -1 13 0 4 1 1 4 0 14 -1 4 -4 1 -13 0 -4 -1 -1 -4 0 -14"/>
+  </defs>
+  <g stroke="#c0efff" stroke-width=".8" opacity=".48">
+    <use href="#string"/><use href="#string" y="10"/><use href="#string" y="20"/>
+    <use href="#string" y="30"/><use href="#string" y="40"/><use href="#string" y="50"/>
+  </g>
+  <g transform="rotate(-8 136 91)">
+    <rect x="53" y="36" width="167" height="111" rx="10" transform="rotate(15 136 91)" fill="#bbd8ff" stroke="#fff" opacity=".72"/>
+    <g filter="url(#shadow)"><rect x="47" y="35" width="178" height="116" rx="10" fill="url(#paper)" stroke="white"/></g>
+    <path d="M65 76h143M65 85h143M65 94h143M65 103h143M65 112h143M65 121h143M65 76v45m143-45v45" stroke="#476088" stroke-width="1"/>
+    <path d="M82 125v10h49v-10m-24 0v10m48-10v10h43v-10m-22 0v10" stroke="#1b3358" stroke-width="1.8"/>
+    <g font-family="Arial,sans-serif" font-weight="700" font-size="14" fill="#263655" text-anchor="middle">
+      <text x="81" y="63">C</text><text x="157" y="63" fill="#254fe2">G</text>
+      <g stroke="#fbfdff" stroke-width="4" paint-order="stroke">
+        <text x="82" y="117">3</text><text x="107" y="99">0</text><text x="131" y="90">1</text>
+        <text x="155" y="126" fill="#204de1">3</text><text x="176" y="99" fill="#204de1">0</text><text x="198" y="81" fill="#204de1">3</text>
+      </g>
+    </g>
+    <rect x="167" y="84" width="18" height="20" rx="4" fill="#275bff"/>
+    <text x="176" y="99" fill="white" text-anchor="middle" font-family="Arial" font-weight="700" font-size="14">0</text>
+    <path d="M175 102l9 31 5-11 12-1z" fill="#183fc2" stroke="white" stroke-width="2" stroke-linejoin="round"/>
+    <rect x="113" y="35" width="32" height="116" fill="url(#light)"/>
+    <path d="M145 12v163" stroke="#02d9ff" stroke-width="6" filter="url(#halo)"/>
+    <path d="M145 12v163" stroke="url(#beam)" stroke-width="2.5"/>
+    <use href="#spark" x="145" y="35" fill="white"/>
+  </g>
+  <use href="#spark" x="229" y="34" fill="white"/>
+  <use href="#spark" transform="translate(244 19) scale(.43)" fill="#b6ffff"/>
+  <use href="#spark" transform="translate(32 130) scale(.66)" fill="white"/>
+  <circle cx="33" cy="46" r="2.3" fill="#b7faff"/><circle cx="237" cy="144" r="2.5" fill="#9cefff"/>
+</svg>

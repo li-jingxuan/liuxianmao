@@ -9,7 +9,7 @@ import {
 } from 'node:crypto'
 import { and, count, eq, gt, gte, isNull, lte, ne, desc } from 'drizzle-orm'
 import { z } from 'zod'
-import type { openDatabase } from '../db/connection.ts'
+import type { ServerDatabase } from '../db/connection.ts'
 import { users, requests, sessions } from '../db/schema.ts'
 import type { Channels } from './channels.ts'
 import { matchesPassword, passwordHash } from './password.ts'
@@ -17,7 +17,8 @@ import { matchesPassword, passwordHash } from './password.ts'
 type User = typeof users.$inferSelect
 type Contact = Pick<typeof requests.$inferSelect, 'kind' | 'target'>
 type LoginProof =
-  { requestId: string } | { userId: string; passwordHash: string }
+  | { requestId: string }
+  | { userId: string; passwordHash: string }
 type Body = Record<string, unknown>
 const minute = 60000
 const day = 86400000
@@ -77,7 +78,7 @@ function profile(user: User) {
 }
 
 export function createAuth(
-  db: ReturnType<typeof openDatabase>['db'],
+  db: ServerDatabase,
   channels: Channels,
   dailyLimit = 100,
   now = Date.now

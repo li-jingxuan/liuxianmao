@@ -1,11 +1,15 @@
 // @env node
+import { randomBytes } from 'node:crypto'
+import { existsSync } from 'node:fs'
+import { readFile, writeFile } from 'node:fs/promises'
 import { isAbsolute, resolve } from 'node:path'
 import { loadEnvFile } from 'node:process'
+import { setTimeout as delay } from 'node:timers/promises'
 import { fileURLToPath } from 'node:url'
-import { defaultRecognitionModelId } from './image-to-lxmscore/constants.ts'
 
 // src/ 和 dist/ 都在服务包根目录下。以文件位置为基准，从工作区或容器启动时都能找到同一个数据目录。
 const packageDirectory = fileURLToPath(new URL('../', import.meta.url))
+const defaultRecognitionModelId = 'gpt-6.2-astra'
 
 /** 从服务包目录读取 .env，已注入的环境变量优先。没有 .env 时仍可启动本地框架。 */
 export function loadLocalEnvironment(): void {
@@ -15,6 +19,37 @@ export function loadLocalEnvironment(): void {
     if (!(error instanceof Error && 'code' in error && error.code === 'ENOENT'))
       throw error
   }
+}
+
+/**
+ * 仅供 --dev 在未显式配置时调用。独立密钥随本地数据库保存，避免热重启或切换
+ * 模型后同一浏览器的当日额度被重置。调用前数据库已创建数据目录。
+ */
+export async function loadDevFingerprintKey(
+  dataDirectory: string
+): Promise<string> {
+  const path = resolve(dataDirectory, 'dev-recognition-fingerprint.key')
+  if (!existsSync(path)) {
+    // 首次启动可能有多个进程同时发现文件缺失。只允许一个进程独占创建，其他进程读同一份。
+    try {
+      await writeFile(path, randomBytes(32).toString('hex'), {
+        flag: 'wx',
+        mode: 0o600
+      })
+    } catch (error) {
+      if (
+        !(error instanceof Error && 'code' in error && error.code === 'EEXIST')
+      )
+        throw error
+    }
+  }
+  // 并行启动可能在创建和写完之间读到空文件。只短暂等待读取，绝不覆盖损坏的文件。
+  for (const wait of [0, 10, 50, 100]) {
+    if (wait) await delay(wait)
+    const key = await readFile(path, 'utf8')
+    if (/^[a-f0-9]{64}$/.test(key)) return key
+  }
+  throw new Error('本地识谱指纹密钥无效。')
 }
 
 /**
@@ -60,7 +95,7 @@ export function readConfig(
     dataDirectory: resolve(packageDirectory, dataDirectory ?? '.data'),
     // Compose 和本地配置都可以省略模型名或留空，统一使用服务的默认模型。
     modelId: env.MODEL?.trim() || defaultRecognitionModelId,
-    // 未配置时保留框架、账号与持链取件能力。不得随机生成替代密钥，否则重启会重置当天的指纹额度。
+    // 显式配置始终优先。仅 --dev 可在数据库就绪后从本地数据目录补齐缺省值。
     recognitionFingerprintKey:
       env.RECOGNITION_FINGERPRINT_KEY?.trim() || undefined
   }

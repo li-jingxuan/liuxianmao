@@ -47,10 +47,12 @@ export const webRecognition = {
       headers: { [fingerprintHeader]: fingerprint },
       signal
     })
+    // HTTP 401 已能确认会话失效。其余失败继续解析业务码，区分浏览器指纹缺失和服务不可用。
+    // 查额不包含上传图片，传入页数 0，防止异常响应把错误关联到当前面板中的某一页。
     requireSession(response)
-    const data = await readJson(response)
-    if (!response.ok) throw publicFailure(data, 0) ?? invalidResponse()
-    return parseQuota(data)
+    const result = await readJson(response)
+    if (!response.ok) throw publicFailure(result, 0) ?? invalidResponse()
+    return parseQuota(result.data)
   },
 
   async recognize(
@@ -73,7 +75,8 @@ export const webRecognition = {
       })
       if (!response.ok) {
         requireSession(response)
-        // 代理可能直接返回空体或 HTML，无法解出服务错误时按 HTTP 状态给短提示。
+        // 即使请求了 SSE，服务端也会在开始推送前用普通 JSON 报告上传、鉴权和额度错误。
+        // 优先恢复业务码和出错页，代理直接返回空体或 HTML 时再按 HTTP 状态给短提示。
         const failure = publicFailure(await readJson(response), count)
         if (failure) throw failure
         if (response.status === 413)

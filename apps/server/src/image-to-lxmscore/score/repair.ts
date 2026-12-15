@@ -3,7 +3,7 @@ import {
   MAX_FRET,
   type ILXMNote
 } from '@liuxianmao/lxm-editor'
-import type { RecognizedMeasure } from './model-types.ts'
+import type { RecognizedMeasure } from '../model/types.ts'
 
 type Beat = RecognizedMeasure['beats'][number]
 type Note = Pick<ILXMNote, 'string' | 'fret'>

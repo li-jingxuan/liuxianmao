@@ -2,7 +2,6 @@
 import { readFileSync } from 'node:fs'
 import type Router from '@koa/router'
 import type { Context, Middleware } from 'koa'
-import { HttpError } from '../middleware.ts'
 import {
   checkAuthRequest,
   requireAuth,
@@ -52,21 +51,29 @@ export function registerAuthRoutes(router: Router, options: RouteDependencies) {
     return next()
   }
   const token = (ctx: Context) => sessionToken(ctx, localAuth)
+  // 账号路由只把服务层主动抛出的 AuthError 转成公开错误，实际的 JSON 外层由公共中间件生成。
+  // 这样发码、登录、修改资料共用同一处理方式，服务层也无需依赖 Koa 的上下文。
   router.use('/api/auth', async (ctx, next) => {
     try {
       await next()
     } catch (error) {
-      if (!(error instanceof AuthError || error instanceof HttpError))
-        throw error
+      // 账号服务只提供公开文案和可选的重发间隔。鉴权抛出的 HttpError 已有
+      // 独立业务码，继续交给公共中间件，避免把来源、会话和停机错误混为一类。
+      if (!(error instanceof AuthError)) throw error
       ctx.status = error.status
       ctx.body = {
-        error: error.message,
-        resendAfter: error instanceof AuthError ? error.resendAfter : undefined
+        error: {
+          code: 'AUTH_ERROR',
+          message: error.message,
+          // 发码失败也可能已经进入冷却，保留服务端算出的剩余秒数，供官网恢复倒计时。
+          resendAfter: error.resendAfter
+        }
       }
     }
   })
   router.post('/api/auth/send-code', publicRequest, async (ctx) => {
     ctx.body = await auth.send(await json(ctx), ctx.ip)
+    // 新建发码请求保留 HTTP 201，公共中间件会按成功响应输出 code 为 0 的回执。
     ctx.status = 201
   })
   router.post('/api/auth/login', publicRequest, async (ctx) => {
@@ -94,6 +101,7 @@ export function registerAuthRoutes(router: Router, options: RouteDependencies) {
   router.post('/api/auth/logout', publicRequest, (ctx) => {
     auth.logout(token(ctx))
     writeSessionCookie(ctx, localAuth)
+    // 官网依赖 204 确认退出，清除会话的指令由 Set-Cookie 下发，无需额外 JSON 正文。
     ctx.status = 204
   })
 }

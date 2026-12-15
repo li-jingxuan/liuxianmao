@@ -56,10 +56,10 @@
 
 ## 批次与请求
 
-1. **选图。** 每行保存稳定 ID、`File`、缩略图和本页状态，显示页号由当前数组顺序计算。选择和替换时先查页数、字节数和能在浏览器识别的常见图片类型。完整解码、动画检测及 2500 万像素上限以服务端为准。使用浏览器提供的 `File` 原图，替换、删除、清空或离开工作台时释放对应对象 URL。 [上传校验](../../../../apps/server/src/image-to-lxmscore/upload.ts) · [接口限制](../../../../apps/server/src/image-to-lxmscore/constants.ts)
-2. **提交。** 冻结本次 `pageNumber → 行 ID` 快照，按显示顺序将文件重复追加到 `FormData` 的 `images` 字段。`fetch` 向同源 `POST /api/score-recognition` 发送 `Accept: text/event-stream`，由浏览器生成 multipart 边界。请求体上限 52 MiB，单服务实例最多两批。当前批忙碌时锁定提交、排序和替换。上传校验期间显示「正在上传并检查图片」，首个页事件到达后切换到识别状态。服务在上传校验完成后计 300 秒，覆盖识别、合谱和保存。 [路由](../../../../apps/server/src/image-to-lxmscore/routes.ts) · [逐页识别与合谱](../../../../apps/server/src/image-to-lxmscore/recognize.ts)
-3. **读流。** 先检查 HTTP 状态和 `Content-Type`。流开始前的非 2xx 优先读取 JSON `error`，代理返回 HTML 或空体时按 HTTP 状态给出简短提示。成功响应使用流式 UTF-8 解码和 SSE 事件边界，处理跨块字符、CRLF、多行 `data:` 和注释行。校验已知事件的数据结构、提交快照内的页号及终态 `pageCount`。只有有效的 `completed` 才启用成果操作。`failed` 始终使整批失败，缺终态的 EOF 或畸形事件进入连接或响应异常。常规 JSON 成功响应供命令行联调用。 [事件结构](../../../../apps/server/src/image-to-lxmscore/types.ts) · [SSE 路由](../../../../apps/server/src/image-to-lxmscore/routes.ts)
-4. **取消与重试。** 处理中点击「取消转换」通过 `AbortController` 终止当前请求，保留原图和顺序。切到历史或折叠面板时继续读流，卸载工作台时终止请求。批次逐次核对 `AbortSignal`，忽略已取消或已经结束的请求推送的迟到事件。用户可主动重提。服务检测到断连后释放名额并尝试取消上游。 [取消与释放逻辑](../../../../apps/server/src/image-to-lxmscore/routes.ts)
+1. **选图。** 每行保存稳定 ID、`File`、缩略图和本页状态，显示页号由当前数组顺序计算。选择和替换时先查页数、字节数和能在浏览器识别的常见图片类型。服务端核对文件签名、Sharp 元数据、动画标记及 2500 万像素上限。像素数据未逐一读取，部分损坏的图片仍可能交给模型。使用浏览器提供的 `File` 原图，替换、删除、清空或离开工作台时释放对应对象 URL。 [上传校验与接口限制](../../../../apps/server/src/image-to-lxmscore/upload.ts)
+2. **提交。** 冻结本次 `pageNumber → 行 ID` 快照，按显示顺序将文件重复追加到 `FormData` 的 `images` 字段。`fetch` 向同源 `POST /api/score-recognition` 发送 `Accept: text/event-stream`，由浏览器生成 multipart 边界。请求体上限 52 MiB。当前批忙碌时锁定提交、排序和替换。上传校验期间显示「正在上传并检查图片」，首个页事件到达后切换到识别状态。各批独立预占额度，从预占起计 300 秒，覆盖识别、合谱和保存。 [路由](../../../../apps/server/src/image-to-lxmscore/routes.ts) · [逐页识别与合谱](../../../../apps/server/src/image-to-lxmscore/recognize.ts)
+3. **读流。** 先检查 HTTP 状态和 `Content-Type`。流开始前的非 2xx 优先读取 JSON 中的 `data.errorCode`、`msg` 和可选的 `data.pages`，代理返回 HTML 或空体时按 HTTP 状态给出简短提示。成功响应使用流式 UTF-8 解码和 SSE 事件边界，处理跨块字符、CRLF、多行 `data:` 和注释行。校验已知事件的数据结构、提交快照内的页号及终态 `pageCount`。只有有效的 `completed` 才启用成果操作。`failed` 始终使整批失败，缺终态的 EOF 或畸形事件进入连接或响应异常。常规 JSON 成功响应供命令行联调用。 [事件结构](../../../../apps/server/src/image-to-lxmscore/types.ts) · [SSE 路由](../../../../apps/server/src/image-to-lxmscore/routes.ts)
+4. **取消与重试。** 处理中点击「取消转换」通过 `AbortController` 终止当前请求，保留原图和顺序。切到历史或折叠面板时继续读流，卸载工作台时终止请求。批次逐次核对 `AbortSignal`，忽略已取消或已经结束的请求推送的迟到事件。用户可主动重提。发布前断连会取消上游调用并释放本批预占，发布后断连仍保留成品和已结算的额度。 [取消与释放逻辑](../../../../apps/server/src/image-to-lxmscore/routes.ts)
 
 每次提交时将各行重置为「等待中」。整批失败后停止进行中的提示，已知坏页保留原因，尚未处理的页显示「未识别」。对标记为坏页的文件，替换通过本地检查或移除后即可解除该页的重提限制。技术故障直接提供重试按钮，由下一次提交刷新所有页的进度。
 
@@ -71,17 +71,17 @@
 
 ### 错误与恢复动作
 
-| 来源                                                                                           | 恢复动作                                                                                                                                                                                                              |
-| ---------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| HTTP `400` / `413` / `415`                                                                     | 页数超限或缺图提示补齐 1–5 张。`IMAGE_TOO_LARGE`、`UNSUPPORTED_IMAGE_TYPE`、`ANIMATED_IMAGE`、`INVALID_IMAGE` 等可定位到已提交页的错误标在对应行。HTTP `413` 代理空体提示上传超过服务限制。请求格式异常提供重新提交。 |
-| `UNRECOGNIZABLE_PAGES` 或带可修复页信息的 `INVALID_SCORE`                                      | 将 `error.pages` 合入已收到的页事件，保留有效异常标签和文字原因。`NOT_TAB`、`UNREADABLE_TAB` 及可定位的 `INVALID_SCORE` 提供换图或移除。没有页号的合谱错误提示检查是否为同曲连续谱页，并允许重新选图或重试。          |
-| `SERVER_BUSY`、`SERVER_STOPPING`、`MODEL_UNAVAILABLE`、`RECOGNITION_TIMEOUT`、`INTERNAL_ERROR` | 保留图片，按原因显示「服务繁忙」「识谱服务暂不可用」「整批识谱超时」或通用失败提示。`MODEL_UNAVAILABLE` 即使带页号也提示重试整批。若此前已有确定的坏页，可继续处理这些页。                                            |
-| 网络中断、代理 `502` / `504`、SSE 缺终态或事件格式错误                                         | 提示当前批次未收到完整结果，保留已选图片供用户重试。                                                                                                                                                                  |
-| 取件 `410` 或预期取件路径返回 `404`                                                            | 当前产物不可取用。保留页序并提示重新提交。取件遇到网络故障或服务错误时可在有效期内重试 GET。                                                                                                                          |
+| 来源                                                                            | 恢复动作                                                                                                                                                                                                              |
+| ------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| HTTP `400` / `413` / `415`                                                      | 页数超限或缺图提示补齐 1–5 张。`IMAGE_TOO_LARGE`、`UNSUPPORTED_IMAGE_TYPE`、`ANIMATED_IMAGE`、`INVALID_IMAGE` 等可定位到已提交页的错误标在对应行。HTTP `413` 代理空体提示上传超过服务限制。请求格式异常提供重新提交。 |
+| `UNRECOGNIZABLE_PAGES` 或带可修复页信息的 `INVALID_SCORE`                       | 将 `error.pages` 合入已收到的页事件，保留有效异常标签和文字原因。`NOT_TAB`、`UNREADABLE_TAB` 及可定位的 `INVALID_SCORE` 提供换图或移除。没有页号的合谱错误提示检查是否为同曲连续谱页，并允许重新选图或重试。          |
+| `SERVER_STOPPING`、`MODEL_UNAVAILABLE`、`RECOGNITION_TIMEOUT`、`INTERNAL_ERROR` | 保留图片，按原因提示服务不可用、识谱超时或通用失败。`MODEL_UNAVAILABLE` 即使带页号也提示重试整批。若此前已有确定的坏页，可继续处理这些页。                                                                            |
+| 网络中断、代理 `502` / `504`、SSE 缺终态或事件格式错误                          | 提示当前批次未收到完整结果，保留已选图片供用户重试。                                                                                                                                                                  |
+| 取件 `410` 或预期取件路径返回 `404`                                             | 当前产物不可取用。保留页序并提示重新提交。取件遇到网络故障或服务错误时可在有效期内重试 GET。                                                                                                                          |
 
 ## 下载、预览与换谱
 
-- **统一取件。** 完成状态保存 `fileName`、`downloadUrl`、`expiresAt`、`pageCount`。按本地时钟定时过期，取件前后都复核时间。官网仅接受预期同源路径，禁用缓存和重定向。行下载用 Blob 保存 `.lxm`，共享包使用 `fflate` 将原始字节写入唯一的 ZIP 条目。取件期间锁定其他成果操作。过期或新任务使旧回调失效。链接和原图仅在当前工作台内存保存，含取件凭证的地址避免出现在日志与埋点中。 [取件与有效期](../../../../apps/server/src/image-to-lxmscore/artifacts.ts) · [共享包依赖](../../../../packages/lxm-editor-react/package.json)
+- **统一取件。** 完成状态保存 `fileName`、`downloadUrl`、`expiresAt`、`pageCount`。按本地时钟定时过期，取件前后都复核时间。官网仅接受预期同源路径，禁用缓存和重定向。行下载用 Blob 保存 `.lxm`，共享包使用 `fflate` 将原始字节写入唯一的 ZIP 条目。取件期间锁定其他成果操作。过期或新任务使旧回调失效。链接和原图仅在当前工作台内存保存，含取件凭证的地址避免出现在日志与埋点中。 [取件与有效期](../../../../apps/server/src/image-to-lxmscore/artifacts/index.ts) · [共享包依赖](../../../../packages/lxm-editor-react/package.json)
 - **统一导入预览。** 扩展现有 `ScoreImportModal` 与 `ScoreFilePanels`，为共享工作台增加从异步文件读取函数打开预览的入口。点击「添加到编辑器」时记录 `captureEditorVersion`，读取字节并复用 Core `decodeScoreFile`。展示真实标题、音轨、小节数、调号、拍号、速度、格式版本及当前谱名，默认聚焦「取消」。读取失败或文件校验失败提示用户，当前谱继续可编辑。取件时有效并已成功解码的候选谱可在当前预览中继续确认，服务器链接到期停止后续取件。 [既有预览](../../../../packages/lxm-editor-react/src/EditorShell/output/ScoreImportModal.tsx) · [文件面板](../../../../packages/lxm-editor-react/src/EditorShell/output/ScoreFilePanels.tsx) · [Core 文件校验](../../../../packages/lxm-editor/src/score-file.ts)
 - **统一换谱保护。** 「确认打开」复用 `requestReplacement` 的预览版本核对和旧谱保护。预览或确认期间当前谱版本发生变化时，请求重新打开预览。先处理未应用草稿，再处理待导出改动。取消换谱时保留当前会话及其编辑历史。成功打开后重建编辑区，焦点到新谱标题。 [换谱保护](../../../../packages/lxm-editor-react/src/EditorShell/output/use-score-file-flow.ts) · [会话版本检查](../../../../packages/lxm-editor-react/src/EditorShell/session/editor-session-version.ts)
 
@@ -92,7 +92,7 @@
 ## 联调与部署
 
 1. 开发页使用 `http://localhost:3000` 时默认跨端口直连 `http://localhost:3100`。同源模拟测试使用 `http://127.0.0.1:3000/editor`，无需模型配置。同源模式下 [Next](../../../../apps/website/next.config.ts) 将查额、上传和取件路径代理到 `127.0.0.1:3100`，上限为 52 MiB 和 360 秒。上传和取件始终使用同一个 API 地址。
-2. 生产环境沿用官网编辑器发布开关 `LXM_WEBSITE_WEB_EDITOR=1`。仓库中的 [Nginx 识谱代理](../../../../deploy/aliyun-v2/nginx.conf) 已将识谱上传路径的 `proxy_read_timeout` 从 150 秒调至 360 秒，让无心跳的 SSE 有时间返回 [300 秒应用超时](../../../../apps/server/src/image-to-lxmscore/constants.ts)。尚未部署或修改线上服务。发布时按 [部署步骤](../../../../deploy/aliyun-v2/README.md) 核对代理及真实 Krill 新线路。
+2. 生产环境沿用官网编辑器发布开关 `LXM_WEBSITE_WEB_EDITOR=1`。仓库中的 [Nginx 识谱代理](../../../../deploy/aliyun-v2/nginx.conf) 已将识谱上传路径的 `proxy_read_timeout` 从 150 秒调至 360 秒，让无心跳的 SSE 有时间返回 [300 秒应用超时](../../../../apps/server/src/image-to-lxmscore/quota.ts)。尚未部署或修改线上服务。发布时按 [部署步骤](../../../../deploy/aliyun-v2/README.md) 核对代理及真实 Krill 新线路。
 
 ## 验收清单
 

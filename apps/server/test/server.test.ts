@@ -7,6 +7,7 @@ import {
   mkdtemp,
   readFile,
   rm,
+  stat,
   writeFile
 } from 'node:fs/promises'
 import { createServer } from 'node:http'
@@ -20,7 +21,8 @@ import { test, type TestContext } from 'node:test'
 import { openDatabase } from '../dist/db/connection.js'
 import { runMigrations } from '../dist/db/migrate.js'
 import { createAuth } from '../dist/auth/service.js'
-import { readConfig } from '../dist/config.js'
+import { loadDevFingerprintKey, readConfig } from '../dist/config.js'
+import { createRecognitionQuota } from '../dist/image-to-lxmscore/quota.js'
 import { createApp } from '../dist/server.js'
 
 // 子进程运行构建后的发布入口，路径以测试文件为基准，避免受测试命令的工作目录影响。
@@ -181,7 +183,11 @@ test('探针区分存活、数据库不可用和停止接流', { timeout: 10_000
   )
   assert.notEqual(readyId, healthId)
   assert.equal(databaseChecks, 1)
-  await assertJson(await request(origin, '/api/test'), 200, { message: 'ok' })
+  await assertJson(await request(origin, '/api/test'), 200, {
+    code: 0,
+    data: { message: 'ok' },
+    msg: ''
+  })
 
   // 数据库故障只撤销就绪。连接恢复后，同一应用应重新接流。
   databaseAvailable = false
@@ -196,22 +202,50 @@ test('探针区分存活、数据库不可用和停止接流', { timeout: 10_000
   await assertProbe(await request(origin, '/healthz'), 200, 'ok')
   await assertProbe(await request(origin, '/readyz'), 503, 'unavailable')
   const unavailable = await request(origin, '/api/test')
-  assertResponse(unavailable, 503)
-  // 此处只断言状态和响应头，主动取消尚未读取的响应体以释放请求资源。
-  await unavailable.body?.cancel()
+  await assertJson(unavailable, 503, {
+    code: 503,
+    data: { errorCode: 'SERVER_STOPPING' },
+    msg: '服务正在停止。'
+  })
 })
 
-/** 校验统一错误体的字段及结构，并允许不同错误使用各自的错误码和文案。 */
+// 通过联调接口的接流回调模拟未处理异常，验证统一响应只公开固定提示，
+// 同时保留数据库忙时可重试的 503，避免客户端误判为不可恢复的内部错误。
+test('BUG-109 未知错误与数据库忙均返回脱敏的 JSON', async (t) => {
+  let failure = new Error('不能回传的内部信息')
+  const app = createApp({
+    checkDatabase() {},
+    isAccepting() {
+      throw failure
+    }
+  })
+  const server = createServer(app.callback())
+  const origin = baseUrl(await listen(server))
+  t.after(() => closeServer(server))
+  await assertJson(await request(origin, '/api/test'), 500, {
+    code: 500,
+    data: { errorCode: 'INTERNAL_ERROR' },
+    msg: '服务内部错误。'
+  })
+  failure = Object.assign(new Error('不能回传的数据库信息'), {
+    code: 'SQLITE_BUSY'
+  })
+  await assertJson(await request(origin, '/api/test'), 503, {
+    code: 503,
+    data: { errorCode: 'SQLITE_BUSY' },
+    msg: '数据库繁忙，请稍后重试。'
+  })
+})
+
+/** 校验未匹配路由和方法错误的业务码，HTTP 状态与正文的数字 code 必须一致。 */
 async function assertError(response: Response, status: number) {
   assertJsonResponse(response, status)
   const body = await response.json()
-  const { error } = body
-  assert.equal(typeof error?.code, 'string')
-  assert.match(error.code, /\S/)
-  assert.equal(typeof error.message, 'string')
-  assert.match(error.message, /\S/)
+  assert.match(body.msg, /\S/)
   assert.deepEqual(body, {
-    error: { code: error.code, message: error.message }
+    code: status,
+    data: { errorCode: status === 404 ? 'NOT_FOUND' : 'METHOD_NOT_ALLOWED' },
+    msg: body.msg
   })
 }
 
@@ -226,6 +260,7 @@ test(
     t.after(() => closeServer(server))
 
     await assertError(await request(origin, '/missing'), 404)
+    await assertError(await request(origin, '/api/missing'), 404)
     for (const path of ['/healthz', '/readyz', '/api/test']) {
       const response = await request(origin, path, 'POST')
       const allowed = (response.headers.get('allow') ?? '')
@@ -242,8 +277,13 @@ test(
  * 使用当前 Node 可执行文件启动发布入口，将数据目录和端口指向本次测试的夹具。
  * 调用方在 finally 中执行清理，以便启动或断言失败时也能回收子进程。
  */
-function launchServer(dataDir: string, port: number, fingerprintKey = '') {
-  const child = spawn(process.execPath, [serverEntry], {
+function launchServer(
+  dataDir: string,
+  port: number,
+  fingerprintKey = '',
+  args: string[] = []
+) {
+  const child = spawn(process.execPath, [serverEntry, ...args], {
     cwd: serverDirectory,
     env: {
       ...process.env,
@@ -342,7 +382,9 @@ async function startAndStop(dataDir: string) {
     await waitForReadiness(server, origin)
     await assertProbe(await request(origin, '/healthz'), 200, 'ok')
     await assertJson(await request(origin, '/api/test'), 200, {
-      message: 'ok'
+      code: 0,
+      data: { message: 'ok' },
+      msg: ''
     })
     assert.ok(server.child.kill('SIGTERM'), server.output())
     assert.deepEqual(
@@ -365,7 +407,8 @@ async function startAndStop(dataDir: string) {
   }
 }
 
-test('启动入口按指纹密钥装配额度并清理过期预占，未配置时仍可查询账号', async (t) => {
+/** 各启动场景独享临时库，用模拟发码通道签发会话，避免依赖本地账号和真实短信。 */
+async function setupQuotaSession(t: TestContext) {
   const dataDir = await makeTempDirectory(t)
   const database = openDatabase(dataDir)
   t.after(() => database.sqlite.close())
@@ -387,6 +430,11 @@ test('启动入口按指纹密钥装配额度并清理过期预占，未配置�
     { method: 'code', requestId, code: '123456' },
     host
   )
+  return { dataDir, database, user, token }
+}
+
+test('启动入口按指纹密钥装配额度并清理过期预占，未配置时仍可查询账号', async (t) => {
+  const { dataDir, database, user, token } = await setupQuotaSession(t)
   database.sqlite
     .prepare(
       `INSERT INTO recognition_requests
@@ -407,25 +455,25 @@ test('启动入口按指纹密钥装配额度并清理过期预占，未配置�
     const server = launchServer(dataDir, port, configured ? key : '')
     try {
       await waitForReadiness(server, origin)
-      await assertJson(
-        await fetch(`${origin}/api/auth/me`, { headers }),
-        200,
-        user
-      )
+      await assertJson(await fetch(`${origin}/api/auth/me`, { headers }), 200, {
+        code: 0,
+        data: user,
+        msg: ''
+      })
       const quota = await fetch(`${origin}/api/score-recognition/quota`, {
         headers
       })
       assert.equal(quota.headers.get('cache-control'), 'no-store')
       if (configured) {
         assertJsonResponse(quota, 200)
-        assert.equal((await quota.json()).remaining, 30)
+        assert.equal((await quota.json()).data.remaining, 30)
         assert.equal(
           database.sqlite.prepare('SELECT id FROM recognition_requests').get(),
           undefined
         )
       } else {
         assertJsonResponse(quota, 503)
-        assert.equal((await quota.json()).error.code, 'QUOTA_UNAVAILABLE')
+        assert.equal((await quota.json()).data.errorCode, 'QUOTA_UNAVAILABLE')
       }
       server.child.kill('SIGTERM')
       assert.equal((await server.waitForExit()).code, 0)
@@ -435,6 +483,99 @@ test('启动入口按指纹密钥装配额度并清理过期预占，未配置�
   }
   const log = await readFile(join(dataDir, 'logs', 'server.log'), 'utf8')
   for (const value of [token, key, fingerprint]) assert.ok(!log.includes(value))
+})
+
+test('BUG-107 多个开发服务首次并发初始化时共享同一份指纹密钥', async (t) => {
+  const dataDir = await makeTempDirectory(t)
+  const keys = await Promise.all(
+    Array.from({ length: 8 }, () => loadDevFingerprintKey(dataDir))
+  )
+  assert.equal(new Set(keys).size, 1)
+  assert.equal(await loadDevFingerprintKey(dataDir), keys[0])
+})
+
+test('BUG-107 本地跨端口查额无须手配密钥，重启保留浏览器占用且优先使用显式配置', async (t) => {
+  const { dataDir, database, token } = await setupQuotaSession(t)
+  const keyPath = join(dataDir, 'dev-recognition-fingerprint.key')
+  const fingerprint = '1234abcd'.repeat(4)
+  const website = 'http://localhost:3200'
+  async function query(key = '', args = ['--dev']) {
+    const port = await findPort()
+    const origin = baseUrl(port)
+    const server = launchServer(dataDir, port, key, args)
+    try {
+      await waitForReadiness(server, origin)
+      const response = await fetch(`${origin}/api/score-recognition/quota`, {
+        headers: args.includes('--dev')
+          ? {
+              origin: website,
+              cookie: `lxm-dev=${token}`,
+              'X-Recognition-Fingerprint': fingerprint
+            }
+          : {
+              'x-forwarded-proto': 'https',
+              cookie: `__Secure-lxm=${token}`,
+              'X-Recognition-Fingerprint': fingerprint
+            }
+      })
+      if (args.includes('--dev'))
+        assert.equal(
+          response.headers.get('access-control-allow-origin'),
+          website
+        )
+      assert.equal(response.headers.get('cache-control'), 'no-store')
+      // 开发和正式启动方式共用 HTTP 协议。在提取余额或失败原因前核对数字状态，
+      // 避免只凭 remaining 字段误把不完整的响应判为可用额度。
+      const body = await response.json()
+      assert.equal(body.code, response.ok ? 0 : response.status)
+      server.child.kill('SIGTERM')
+      assert.equal((await server.waitForExit()).code, 0)
+      return {
+        status: response.status,
+        result: body.data.errorCode ?? body.data.remaining
+      }
+    } finally {
+      await server.cleanup()
+    }
+  }
+
+  assert.deepEqual(await query(), { status: 200, result: 30 })
+  const key = await readFile(keyPath, 'utf8')
+  assert.match(key, /^[a-f0-9]{64}$/)
+  if (process.platform !== 'win32')
+    assert.equal((await stat(keyPath)).mode & 0o777, 0o600)
+
+  // 使用另一个账号占用同一浏览器。这样即使账号维度仍正确，也能发现重启后指纹摘要改变。
+  database.sqlite
+    .exec(`INSERT INTO auth_users (id, email, created_at, updated_at, last_login_at)
+    VALUES ('other', 'other@example.test', 1, 1, 1)`)
+  // 两把密钥的预占张数不同，既验证显式配置优先，也排除错误换成第三把密钥的情况。
+  for (const [quotaKey, pageCount] of [
+    [key, 2],
+    ['configured-key', 3]
+  ] as const) {
+    createRecognitionQuota(database.sqlite, quotaKey).reserve({
+      id: `other-browser-reservation-${pageCount}`,
+      userId: 'other',
+      pageCount,
+      fingerprint,
+      recheckAuth() {}
+    })
+  }
+  assert.deepEqual(await query(), { status: 200, result: 28 })
+  assert.deepEqual(await query('configured-key'), { status: 200, result: 27 })
+  assert.deepEqual(await query('', []), {
+    status: 503,
+    result: 'QUOTA_UNAVAILABLE'
+  })
+  assert.equal(await readFile(keyPath, 'utf8'), key)
+  // 损坏时宁可暂时停用额度，也不能换密钥后让已有浏览器得到全新额度。
+  await writeFile(keyPath, 'broken')
+  assert.deepEqual(await query(), { status: 503, result: 'QUOTA_UNAVAILABLE' })
+  assert.equal(await readFile(keyPath, 'utf8'), 'broken')
+  const log = await readFile(join(dataDir, 'logs', 'server.log'), 'utf8')
+  assert.match(log, /score_recognition\.dev_key_unavailable/)
+  assert.ok(!log.includes(key))
 })
 
 /** 在同一磁盘目录运行两次真实入口，通过停机期间写入的记录验证数据库可复用。 */

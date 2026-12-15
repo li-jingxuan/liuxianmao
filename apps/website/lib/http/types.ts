@@ -6,10 +6,14 @@ export interface RequestOptions {
   signal?: AbortSignal
 }
 
-/** HTTP 状态和未校验的数据一起交给业务模块，避免把类型断言当作接口校验。 */
+/** 公共层核对 code 后保留原始 HTTP 响应和公开提示，业务模块仍需校验 data 内的字段。 */
 export interface JsonResponse {
+  /** 已读取正文的原始响应。调用方仍可检查 HTTP 状态和响应头，不能再次读取正文。 */
   response: Response
+  /** 已去掉一层响应包装，具体字段由账号或识谱模块校验。空响应和无效响应统一给 null。 */
   data: unknown
+  /** 新版服务的 msg 或旧版服务的公开错误提示。没有可信提示时留空，由业务提供兜底文案。 */
+  msg: string
 }
 
 /** 只消费 fetch 提供的字节流，调用方须先检查空响应和媒体类型。 */

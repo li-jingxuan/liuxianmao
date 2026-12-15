@@ -7,7 +7,7 @@ import type {
 } from '@liuxianmao/lxm-editor-react'
 import { isRecord } from '../http/client'
 import { readSse } from '../http/sse'
-import type { ResponseBody } from '../http/types'
+import type { JsonResponse, ResponseBody } from '../http/types'
 import { downloadPath } from './constants'
 import type { Artifact, FailureReason } from './types'
 
@@ -65,13 +65,30 @@ function isPosition(value: unknown): value is number {
   return typeof value === 'number' && Number.isSafeInteger(value) && value >= 1
 }
 
-/** 上传校验返回的 JSON 和流内 failed 事件共用 { error }，错误页保留原位换图所需的原因。 */
+/** 入流前用 data.errorCode 区分同一 HTTP 状态下的不同原因。流内 failed 仍有独立的
+ * 事件格式，两条路径共用页号和文案校验，避免错误页对应到其他图片。 */
 export function publicFailure(
-  body: unknown,
+  { data, msg }: JsonResponse,
   count: number
 ): RecognitionError | undefined {
-  if (!isRecord(body) || !hasReason(body.error)) return
-  const { code, message, pages } = body.error
+  if (!isRecord(data)) return
+  return parseFailure(
+    { code: data.errorCode, message: msg, pages: data.pages },
+    count
+  )
+}
+
+/**
+ * 整批原因缺失时返回 undefined，供 HTTP 调用方按状态码降级。已给出问题页却无法对应到
+ * 本次上传时，整份清单都不可信，直接报告协议错误，避免只显示部分原因或引导用户换错图。
+ * 页号从 1 开始，count 取提交瞬间的文件数，不能使用响应到达时可能已变化的界面列表。
+ */
+function parseFailure(
+  reason: unknown,
+  count: number
+): RecognitionError | undefined {
+  if (!hasReason(reason)) return
+  const { code, message, pages } = reason
   if (pages === undefined) return new RecognitionError(code, message)
   if (!Array.isArray(pages)) throw invalidResponse()
   const problems = pages.map((page: unknown) => {
@@ -175,8 +192,12 @@ export async function readRecognitionResult(
     // 允许服务将来添加文本心跳等扩展事件，只有协议内的三种事件需要解析 JSON。
     if (type !== 'page' && type !== 'completed' && type !== 'failed') continue
     const payload: unknown = JSON.parse(data)
-    if (type === 'failed')
-      throw publicFailure(payload, count) ?? invalidResponse()
+    if (type === 'failed') {
+      // 建立事件流后 HTTP 状态已固定，整批失败只能从终态事件的 error 对象中读取。
+      // 此处没有 HTTP 错误码可供降级，终态格式异常也要立即停止消费后续事件。
+      if (!isRecord(payload)) throw invalidResponse()
+      throw parseFailure(payload.error, count) ?? invalidResponse()
+    }
     if (type === 'completed') return parseResult(payload, count)
     onProgress(parseProgress(payload, count))
   }

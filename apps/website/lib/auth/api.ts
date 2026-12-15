@@ -13,24 +13,27 @@ export class AuthError extends Error {
   }
 }
 
-/** 账号错误携带重发间隔，网关异常则只给固定提示。只有退出成功允许空响应。 */
+/**
+ * 账号请求由 HTTP 层统一读取一次正文。这里按真实 HTTP 状态决定登录、退出和失败分支，
+ * 再把业务对象交给资料或验证码校验逻辑。只有退出成功允许没有正文。
+ */
 async function requestAccount(
   path: string,
   body?: object
 ): Promise<Record<string, unknown>> {
   const url = `${authPath}/${path}`
   const signal = AbortSignal.timeout(authTimeoutMs)
-  const { response, data } =
+  const { response, data, msg } =
     body === undefined
       ? await getJson(url, signal)
       : await postJson(url, body, signal)
   if (!response.ok) {
+    // 限频和投递失败都可能附带剩余冷却秒数。只接受有限数值，避免无效值使倒计时无法结束。
+    // 网关未提供可用 JSON 时显示固定文案，同时保留 401、429、502 等状态供表单分别处理。
     const details = isRecord(data) ? data : {}
     throw new AuthError(
       response.status,
-      typeof details.error === 'string'
-        ? details.error
-        : '服务暂不可用，请稍后重试。',
+      msg || '服务暂不可用，请稍后重试。',
       Number.isFinite(details.resendAfter) ? Number(details.resendAfter) : 0
     )
   }

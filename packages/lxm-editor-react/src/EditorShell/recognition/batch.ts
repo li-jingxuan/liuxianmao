@@ -63,7 +63,7 @@ export function readyQuota(state: RecognitionAccessState) {
 
 function fileProblem(file: File) {
   if (!file.size || file.size > maxBytes) return '图片不能为空或超过 10 MiB'
-  // 部分系统不填写 MIME。允许常用扩展名，实际格式、动画与像素预算由服务端解码确认。
+  // 部分系统不填写 MIME。允许常用扩展名，服务端再核对文件签名、元数据、动画标记和像素上限。
   if (
     file.type
       ? !/^image\/(png|jpeg|webp)$/.test(file.type)

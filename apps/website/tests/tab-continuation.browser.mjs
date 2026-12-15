@@ -1,4 +1,5 @@
-// LXM_PLAYWRIGHT_MODULE=/path/to/playwright/index.mjs LXM_BROWSER_CHANNEL=chrome node apps/website/tests/tab-continuation.browser.mjs
+// LXM_PLAYWRIGHT_MODULE=/path/to/playwright/index.mjs LXM_BROWSER_CHANNEL=chrome \
+//   node apps/website/tests/tab-continuation.browser.mjs
 import assert from 'node:assert/strict'
 import { downloadScoreJson } from './score-file-actions.browser.cjs'
 import { readFile } from 'node:fs/promises'

@@ -56,7 +56,10 @@ describe('官网图片识谱请求', () => {
       remaining: 0,
       resetAt: '2027-01-01T16:00:00.000Z'
     }
-    const fetch = mockFetch(Response.json({ ...quota, user: 'unused' }))
+    // data 中额外放入非公开字段，验证解包后仍按额度协议挑选字段，同时保留有效的零余额。
+    const fetch = mockFetch(
+      Response.json({ code: 0, data: { ...quota, user: 'unused' }, msg: '' })
+    )
     const { signal } = new AbortController()
     await expect(
       webRecognition.quota(fingerprint, signal)
@@ -80,10 +83,14 @@ describe('官网图片识谱请求', () => {
   ])('不接受异常额度 %j', async (data) => {
     mockFetch(
       Response.json({
-        limit: 30,
-        remaining: 0,
-        resetAt: '2027-01-01T16:00:00.000Z',
-        ...data
+        code: 0,
+        data: {
+          limit: 30,
+          remaining: 0,
+          resetAt: '2027-01-01T16:00:00.000Z',
+          ...data
+        },
+        msg: ''
       })
     )
     await expect(
@@ -199,6 +206,8 @@ describe('官网图片识谱请求', () => {
   })
 
   it('HTTP 入流前保留上传错误页号，仅取公开错误字段', async () => {
+    // 整批业务码位于 data.errorCode，页内仍是 code 和 message。面板应能定位到第 2 页，
+    // 且不应把服务端额外返回的内部信息复制到展示用错误对象。
     const error = {
       code: 'INVALID_IMAGE',
       message: '图片损坏',
@@ -208,7 +217,15 @@ describe('官网图片识谱请求', () => {
     }
     mockFetch(
       Response.json(
-        { error: { ...error, internal: '不可展示' } },
+        {
+          code: 415,
+          data: {
+            errorCode: error.code,
+            pages: error.pages,
+            internal: '不可展示'
+          },
+          msg: error.message
+        },
         { status: 415 }
       )
     )

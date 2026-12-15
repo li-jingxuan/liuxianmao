@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { randomBytes } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import { decodeScoreFile } from '@liuxianmao/lxm-editor'
-import { createArtifactStore } from '../../server/src/image-to-lxmscore/artifacts.ts'
+import { createArtifactStore } from '../../server/src/image-to-lxmscore/artifacts/index.ts'
 import { createRecognitionQuota } from '../../server/src/image-to-lxmscore/quota.ts'
 
 export const recognitionPath = '/api/score-recognition'
@@ -46,12 +46,13 @@ async function checkDenied(page, api, status, code) {
     const canvas = document.createElement('canvas')
     const png = await new Promise((resolve) => canvas.toBlob(resolve))
     body.append('images', png, 'page.png')
+    // 同时检查 HTTP 状态和字符串业务码，确保查额和上传在开流前采用相同的错误格式。
     const result = []
     for (const response of [
       await fetch(`${url}/quota`, { credentials: 'include' }),
       await fetch(url, { method: 'POST', credentials: 'include', body })
     ])
-      result.push([response.status, (await response.json()).error.code])
+      result.push([response.status, (await response.json()).data.errorCode])
     return result
   }, api)
   assert.deepEqual(results, [
@@ -143,7 +144,9 @@ export async function createRecognitionFixture(dir, { db, sqlite }, logger) {
       assert.equal(response.status(), 200)
       assert.equal(response.headers()['cache-control'], 'no-store')
       checkFingerprint(response)
-      const data = await response.json()
+      // 浏览器绕过官网的兼容解析器读取实际响应，再将 data 中的余额与面板显示逐一核对。
+      const { code, data } = await response.json()
+      assert.equal(code, 0)
       assert.equal(data.limit, 30)
       assert.equal(data.remaining, remaining)
       assert.match(data.resetAt, /T16:00:00\.000Z$/)
@@ -180,9 +183,10 @@ export async function createRecognitionFixture(dir, { db, sqlite }, logger) {
             /^multipart\/form-data; boundary=/
           )
           if (outcome === 'insufficient') {
+            // 预占拒绝发生在建立 SSE 之前，需核对 429 的具体业务原因，避免误把限频当作额度用尽。
             assert.equal(response.status(), 429)
             assert.equal(
-              (await response.json()).error.code,
+              (await response.json()).data.errorCode,
               'QUOTA_INSUFFICIENT'
             )
             return

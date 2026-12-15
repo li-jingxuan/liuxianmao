@@ -2,11 +2,12 @@
 import { createHmac } from 'node:crypto'
 import type Database from 'better-sqlite3'
 import { and, eq, gt } from 'drizzle-orm'
+import type { ServerDatabase } from '../db/connection.ts'
 import { recognitionRequests } from '../db/schema.ts'
 import { HttpError } from '../middleware.ts'
-import type { ServerDatabase } from './artifact-types.ts'
-import { recognitionTimeoutMs } from './constants.ts'
 
+// 预占时确定唯一的截止时间，路由取消与成品结算都以此为准，上传校验不计入时限。
+const recognitionTimeoutMs = 300_000
 const limit = 30
 const dayMs = 24 * 60 * 60 * 1000
 const beijingOffset = 8 * 60 * 60 * 1000
@@ -96,6 +97,11 @@ export function createRecognitionQuota(sqlite: Database.Database, key: string) {
   }
 }
 
+/** 定时器取消与写入时发现预占过期，向调用方报告同一种超时。 */
+export function recognitionTimeoutError(): HttpError {
+  return new HttpError(504, 'RECOGNITION_TIMEOUT', '识谱超时，请稍后重试。')
+}
+
 /** 必须使用登记成品的同一个事务。过期、已释放或重复结算都不能再发布链接。 */
 export function settleRecognition(
   tx: Pick<ServerDatabase, 'update'>,
@@ -112,6 +118,5 @@ export function settleRecognition(
       )
     )
     .run()
-  if (changes !== 1)
-    throw new HttpError(504, 'RECOGNITION_TIMEOUT', '识谱超时，请稍后重试。')
+  if (changes !== 1) throw recognitionTimeoutError()
 }

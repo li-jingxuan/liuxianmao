@@ -5,12 +5,12 @@ import {
   NoOutputGeneratedError
 } from 'ai'
 import { HttpError } from '../middleware.ts'
-import { buildScore, ScoreMeasureError } from './score.ts'
-import type { RecognizedTabPage } from './model-types.ts'
+import type { ArtifactStore } from './artifacts/types.ts'
+import { buildScore, ScoreMeasureError } from './score/build.ts'
+import type { RecognizedTabPage } from './model/types.ts'
 import type {
   PageError,
   PageProgress,
-  RecognitionDependencies,
   RecognitionModel,
   RecognitionResult,
   UploadedImage
@@ -50,7 +50,7 @@ export class RecognitionPageError extends HttpError {
 export async function recognizeImages(
   images: readonly UploadedImage[],
   model: RecognitionModel,
-  artifacts: RecognitionDependencies['artifacts'],
+  artifacts: ArtifactStore,
   requestId: string,
   signal: AbortSignal,
   report: (progress: PageProgress) => void
@@ -129,7 +129,7 @@ export async function recognizeImages(
 
   // 上传已限制每批最多五页。进度随模型返回即时发送，Promise.all 的结果仍按上传顺序排列。
   // 图片本身的问题作为结果收集，让用户能一次看到全部问题页，只有模型故障或取消才提前终止。
-  // 即使上游没有及时响应取消，也要立即归还预占和并发名额。迟到结果在逐页检查处终止。
+  // 即使上游没有及时响应取消，也要让路由立即释放预占。迟到结果在逐页检查处终止。
   signal.throwIfAborted()
   let cancel!: () => void
   const cancelled = new Promise<never>((_, reject) => {

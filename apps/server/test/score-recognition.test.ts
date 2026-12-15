@@ -5,20 +5,78 @@ import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, it, type TestContext } from 'node:test'
+import { crc32 } from 'node:zlib'
 import { createPlaybackPlan, decodeScoreFile } from '@liuxianmao/lxm-editor'
 import { APICallError, NoOutputGeneratedError } from 'ai'
 import sharp from 'sharp'
 import { createAuth } from '../dist/auth/service.js'
 import { openDatabase } from '../dist/db/connection.js'
 import { runMigrations } from '../dist/db/migrate.js'
-import { createArtifactStore } from '../dist/image-to-lxmscore/artifacts.js'
+import { createArtifactStore } from '../dist/image-to-lxmscore/artifacts/index.js'
 import { createRecognitionQuota } from '../dist/image-to-lxmscore/quota.js'
-import type { RecognitionModel } from '../src/image-to-lxmscore/types.ts'
+import type {
+  PageError,
+  RecognitionModel
+} from '../src/image-to-lxmscore/types.ts'
 import { createApp } from '../dist/server.js'
 
 const path = '/api/score-recognition'
 const fingerprintHeader = 'X-Recognition-Fingerprint'
 const fingerprint = '0123456789abcdef'.repeat(2)
+
+// 只有查额和普通识谱成功时拆出 data。成品虽也声明为 JSON，仍需直接解码文件字节，
+// 已经开始的 SSE 则按事件读取，避免误把两种独立的交付格式当成接口响应。
+async function readSuccess(response: Response) {
+  assert.equal(response.status, 200)
+  assert.match(
+    response.headers.get('content-type') ?? '',
+    /^application\/json\b/
+  )
+  const body = await response.json()
+  assert.deepEqual(body, { code: 0, data: body.data, msg: '' })
+  return body.data
+}
+
+// 请求 SSE 但尚未开始推送时，失败仍走 JSON。整批错误码放在 data.errorCode，
+// 每页保留原有 code 和 message，便于客户端区分整批提示和具体问题页。
+async function assertJsonError(
+  response: Response,
+  status: number,
+  errorCode: string,
+  msg: string,
+  pages?: PageError[]
+) {
+  assert.equal(response.status, status)
+  assert.match(
+    response.headers.get('content-type') ?? '',
+    /^application\/json\b/
+  )
+  const text = await response.text()
+  // 深比较整个响应，确保没有丢失出错页或额外泄漏模型诊断。无法定位到单页时，
+  // data 中应省略 pages，从而与明确提供空数组的情况区分开。
+  assert.deepEqual(JSON.parse(text), {
+    code: status,
+    data: pages ? { errorCode, pages } : { errorCode },
+    msg
+  })
+  // 保留原文，让脱敏用例也能检查序列化后的完整响应。
+  return text
+}
+
+// 合谱失败对整批给出固定提示，具体小节原因只随问题页返回。
+function assertInvalidMeasure(
+  response: Response,
+  pageNumber: number,
+  message: string
+) {
+  return assertJsonError(
+    response,
+    422,
+    'INVALID_SCORE',
+    '识别结果无法合成可导入的曲谱。',
+    [{ pageNumber, code: 'INVALID_SCORE', message }]
+  )
+}
 
 /** 只统计逐页事件，避免把整批失败终态中的问题清单也当成一次页进度。 */
 function pagesAtStage(stream: string, stage: string): number[] {
@@ -130,6 +188,7 @@ async function fixture(
   return {
     auth,
     server,
+    png,
     quota,
     headers,
     request,
@@ -143,6 +202,20 @@ async function fixture(
     files: () => readdir(join(root, 'img-to-lxm', 'files')),
     temporaryFiles: () => readdir(join(root, 'img-to-lxm', 'tmp')),
     download: (url: string) => request(url),
+    // 故意统一声明为 JPEG，验证服务器按文件内容确定格式，不能依赖文件名或 MIME。
+    uploadBytes: (bytes: Buffer, accept = 'application/json') => {
+      const body = new FormData()
+      body.append(
+        'images',
+        new Blob([new Uint8Array(bytes)], { type: 'image/jpeg' }),
+        'page.jpg'
+      )
+      return request(path, {
+        method: 'POST',
+        headers: { ...headers, Accept: accept },
+        body
+      })
+    },
     upload: (count: number, accept = 'application/json', broken = false) => {
       const body = new FormData()
       for (let page = 1; page <= count; page += 1) {
@@ -164,6 +237,44 @@ async function fixture(
 }
 
 describe('图片转六线谱', () => {
+  it('BUG-108 识谱前缀只作用于本组路由，主路由仍统一处理请求方法', async (t) => {
+    const h = await fixture(t, async () => assert.fail('不能调用模型'))
+    // 在同一应用检查其他入口，防止给主路由设置前缀时连带移动已注册的路由。
+    for (const url of ['/healthz', '/readyz', '/api/test', '/api/auth/me']) {
+      assert.equal(
+        (await h.request(url, { headers: h.headers })).status,
+        200,
+        url
+      )
+    }
+    for (const url of [
+      '/quota',
+      '/files/example.lxm',
+      `${path}${path}/quota`
+    ]) {
+      assert.equal((await h.request(url, { method: 'PUT' })).status, 404, url)
+    }
+
+    // 子路由的根路径必须继续兼容带或不带尾斜杠的上传地址。用错误方法检查
+    // 路由是否挂载及 Allow，避免把未匹配的 404 当成业务层的鉴权或文件错误。
+    for (const [url, allowed] of [
+      [path, ['POST']],
+      [`${path}/`, ['POST']],
+      [`${path}/quota`, ['GET', 'HEAD']],
+      [`${path}/files/example.lxm`, ['GET', 'HEAD']]
+    ] as const) {
+      for (const method of ['PUT', 'OPTIONS']) {
+        const response = await h.request(url, { method })
+        assert.equal(response.status, method === 'PUT' ? 405 : 200, url)
+        assert.deepEqual(
+          response.headers.get('allow')?.split(/, */).sort(),
+          allowed,
+          url
+        )
+      }
+    }
+  })
+
   it('查额和上传先检查来源、登录及指纹，查额只读且不缓存', async (t) => {
     const h = await fixture(t, async () => assert.fail('不能调用模型'))
     for (const url of [`${path}/quota`, path]) {
@@ -173,25 +284,29 @@ describe('图片转六线谱', () => {
           headers
         })
       const guest = await call({})
-      assert.equal(guest.status, 401)
-      assert.equal((await guest.json()).error.code, 'AUTH_REQUIRED')
-      assert.equal(
-        (await call({ ...h.headers, Origin: 'https://other.example' })).status,
-        403
+      await assertJsonError(guest, 401, 'AUTH_REQUIRED', '请先登录')
+      await assertJsonError(
+        await call({ ...h.headers, Origin: 'https://other.example' }),
+        403,
+        'INVALID_ORIGIN',
+        '请求来源无效'
       )
       for (const value of ['', 'bad', 'x'.repeat(32), 'a'.repeat(33)]) {
         const response = await call({
           ...h.headers,
           [fingerprintHeader]: value
         })
-        assert.equal(response.status, 400)
-        assert.equal((await response.json()).error.code, 'FINGERPRINT_REQUIRED')
+        await assertJsonError(
+          response,
+          400,
+          'FINGERPRINT_REQUIRED',
+          '请重新检查浏览器环境。'
+        )
       }
     }
     const response = await h.request(`${path}/quota`, { headers: h.headers })
-    assert.equal(response.status, 200)
     assert.equal(response.headers.get('cache-control'), 'no-store')
-    const { resetAt, ...balance } = await response.json()
+    const { resetAt, ...balance } = await readSuccess(response)
     assert.match(resetAt, /^\d{4}-\d\d-\d\dT16:00:00\.000Z$/)
     assert.deepEqual(balance, { limit: 30, remaining: 30 })
     assert.deepEqual(h.batches(), [])
@@ -210,9 +325,19 @@ describe('图片转六线谱', () => {
       )
       for (const url of [`${path}/quota`, path]) {
         const method = url === path ? 'POST' : 'GET'
-        assert.equal((await h.request(url, { method })).status, 401)
+        const guest = await h.request(url, { method })
+        await assertJsonError(guest, 401, 'AUTH_REQUIRED', '请先登录')
         const response = await h.request(url, { method, headers: h.headers })
-        assert.equal(response.status, missing === 'auth' ? 401 : 503)
+        if (missing === 'auth') {
+          await assertJsonError(response, 401, 'AUTH_REQUIRED', '请先登录')
+        } else {
+          await assertJsonError(
+            response,
+            503,
+            'QUOTA_UNAVAILABLE',
+            '图片识谱额度尚未配置。'
+          )
+        }
       }
       assert.deepEqual(h.batches(), [])
     }
@@ -227,9 +352,56 @@ describe('图片转六线谱', () => {
       return current
     })
     const response = await h.upload(1, 'text/event-stream')
-    assert.equal(response.status, 401)
-    assert.equal((await response.json()).error.code, 'AUTH_REQUIRED')
+    await assertJsonError(response, 401, 'AUTH_REQUIRED', '请先登录')
     assert.deepEqual(h.batches(), [])
+  })
+
+  it('前两批 SSE 仍在识别时，第三批 JSON 可以独立完成并结算', async (t) => {
+    const hold = Promise.withResolvers<void>()
+    let calls = 0
+    const h = await fixture(t, async () => {
+      const batch = ++calls
+      if (batch <= 2) await hold.promise
+      return modelPage(batch)
+    })
+    // 首次进度已写入流后 fetch 才返回。挂起前两次模型调用，避免用计时猜测是否并发。
+    const streams = await Promise.all([
+      h.upload(1, 'text/event-stream'),
+      h.upload(1, 'text/event-stream')
+    ])
+    try {
+      assert.equal(calls, 2)
+      assert.equal(h.remaining(), 28)
+      const result = await readSuccess(await h.upload(1))
+      assert.equal(calls, 3)
+      assert.equal(result.pageCount, 1)
+      const score = decodeScoreFile(
+        await (await h.download(result.downloadUrl)).bytes()
+      )
+      assert.ok(score.ok)
+      assert.equal(
+        score.document.score.tracks[0].measures[0].beats[0].notes[0].fret,
+        3
+      )
+      assert.deepEqual(
+        h
+          .batches()
+          .map((row) => row.status)
+          .sort(),
+        ['pending', 'pending', 'succeeded']
+      )
+      assert.equal(h.remaining(), 27)
+    } finally {
+      hold.resolve()
+    }
+    for (const stream of streams)
+      assert.match(await stream.text(), /event: completed/)
+    assert.deepEqual(
+      h.batches().map((row) => row.status),
+      ['succeeded', 'succeeded', 'succeeded']
+    )
+    assert.equal((await h.files()).length, 3)
+    assert.equal(h.remaining(), 27)
   })
 
   it('余 4 张时两批各 3 张只有一批进入模型，余量不足时不开始 SSE', async (t) => {
@@ -242,9 +414,8 @@ describe('图片转六线谱', () => {
       return modelPage(2)
     })
     for (const count of [5, 5, 5, 5, 5, 1]) {
-      const response = await h.upload(count)
-      assert.equal(response.status, 200)
-      await response.json()
+      const result = await readSuccess(await h.upload(count))
+      assert.equal(result.pageCount, count)
     }
     assert.equal(h.remaining(), 4)
     paused = true
@@ -257,13 +428,17 @@ describe('图片转六线谱', () => {
       const [first, rejected] = responses.sort((a, b) => a.status - b.status)
       accepted = first
       assert.equal(accepted.status, 200)
-      assert.equal(rejected.status, 429)
-      assert.equal((await rejected.json()).error.code, 'QUOTA_INSUFFICIENT')
+      await assertJsonError(
+        rejected,
+        429,
+        'QUOTA_INSUFFICIENT',
+        '本批需要 3 张，当前还可转换 1 张。'
+      )
       assert.equal(calls, 29)
       const pending = h.batches().find((row) => row.status === 'pending')
       assert.equal(pending.id, accepted.headers.get('X-Request-Id'))
       const response = await h.request(`${path}/quota`, { headers: h.headers })
-      assert.equal((await response.json()).remaining, 1)
+      assert.equal((await readSuccess(response)).remaining, 1)
     } finally {
       hold.resolve()
     }
@@ -278,19 +453,20 @@ describe('图片转六线谱', () => {
       return modelPage(2)
     })
     for (const count of [5, 5, 5, 5, 5, 3]) {
-      assert.equal((await h.upload(count)).status, 200)
+      const result = await readSuccess(await h.upload(count))
+      assert.equal(result.pageCount, count)
     }
     const rejected = await h.upload(3)
-    assert.equal(rejected.status, 429)
-    assert.deepEqual((await rejected.json()).error, {
-      code: 'QUOTA_INSUFFICIENT',
-      message: '本批需要 3 张，当前还可转换 2 张。'
-    })
+    await assertJsonError(
+      rejected,
+      429,
+      'QUOTA_INSUFFICIENT',
+      '本批需要 3 张，当前还可转换 2 张。'
+    )
     assert.equal(calls, 28)
-    const result = await (await h.upload(2)).json()
+    const result = await readSuccess(await h.upload(2))
     const response = await h.request(`${path}/quota`, { headers: h.headers })
-    assert.equal(response.status, 200)
-    assert.equal((await response.json()).remaining, 0)
+    assert.equal((await readSuccess(response)).remaining, 0)
     assert.equal((await h.download(result.downloadUrl)).status, 200)
     assert.equal((await h.download(result.downloadUrl)).status, 200)
     assert.equal(calls, 30)
@@ -304,10 +480,16 @@ describe('图片转六线谱', () => {
         ? { kind: 'unreadable', reason: '模糊' }
         : modelPage(1)
     )
-    assert.equal((await h.upload(5)).status, 422)
+    await assertJsonError(
+      await h.upload(5),
+      422,
+      'UNRECOGNIZABLE_PAGES',
+      '请替换以下谱页后重新提交。',
+      [{ pageNumber: 3, code: 'UNREADABLE_TAB', message: '模糊' }]
+    )
     assert.deepEqual(h.batches(), [])
     bad = false
-    assert.equal((await h.upload(5)).status, 200)
+    assert.equal((await readSuccess(await h.upload(5))).pageCount, 5)
     assert.equal(h.remaining(), 25)
   })
 
@@ -408,10 +590,11 @@ describe('图片转六线谱', () => {
            END`
       )
       const response = await h.upload(2)
-      assert.equal(response.status, expired ? 504 : 500)
-      assert.equal(
-        (await response.json()).error.code,
-        expired ? 'RECOGNITION_TIMEOUT' : 'INTERNAL_ERROR'
+      await assertJsonError(
+        response,
+        expired ? 504 : 500,
+        expired ? 'RECOGNITION_TIMEOUT' : 'INTERNAL_ERROR',
+        expired ? '识谱超时，请稍后重试。' : '服务内部错误。'
       )
       assert.deepEqual(h.batches(), [])
       assert.deepEqual(
@@ -425,14 +608,20 @@ describe('图片转六线谱', () => {
 
   it('JSON 交付可导入的文件，重复下载字节一致，过期后回收', async (t) => {
     const harness = await fixture(t, async () => modelPage(3))
-    const response = await harness.upload(1)
-    assert.equal(response.status, 200)
-    const result = await response.json()
+    const result = await readSuccess(await harness.upload(1))
     assert.equal(result.pageCount, 1)
     assert.equal(result.reviews, undefined)
     assert.match(result.fileName, /^测试六线谱_\d{6}\.lxm$/)
+    assert.match(
+      result.downloadUrl,
+      /^\/api\/score-recognition\/files\/[a-f0-9]{32}\.lxm$/
+    )
     const download = await harness.download(result.downloadUrl)
     assert.equal(download.status, 200)
+    assert.match(
+      download.headers.get('content-disposition') ?? '',
+      /^attachment/
+    )
     const bytes = await download.bytes()
     assert.equal(decodeScoreFile(bytes).ok, true)
     assert.deepEqual(
@@ -446,13 +635,17 @@ describe('图片转六线谱', () => {
     harness.database.sqlite.exec(
       'UPDATE img_to_lxm_artifacts SET created_at = 0, expires_at = 1'
     )
+    // 同一链接失效后返回普通 JSON 错误，清理前后应分别提示过期和不存在。
     const expired = await harness.download(result.downloadUrl)
-    assert.equal(expired.status, 410)
-    await expired.body?.cancel()
+    await assertJsonError(expired, 410, 'ARTIFACT_EXPIRED', '下载文件已过期。')
     await harness.artifacts.cleanupExpired()
     const removed = await harness.download(result.downloadUrl)
-    assert.equal(removed.status, 404)
-    await removed.body?.cancel()
+    await assertJsonError(
+      removed,
+      404,
+      'ARTIFACT_NOT_FOUND',
+      '下载文件不存在。'
+    )
     assert.deepEqual(await harness.files(), [])
     assert.equal(harness.remaining(), 29)
   })
@@ -467,8 +660,10 @@ describe('图片转六线谱', () => {
       return modelPage(pageNumber)
     })
     const limit = await harness.upload(6)
-    assert.equal(limit.status, 400)
-    assert.equal((await limit.json()).error.pages[0].pageNumber, 6)
+    const msg = '一次最多上传 5 张谱图。'
+    await assertJsonError(limit, 400, 'TOO_MANY_IMAGES', msg, [
+      { pageNumber: 6, code: 'TOO_MANY_IMAGES', message: msg }
+    ])
     assert.deepEqual(called, [])
 
     const pending = harness.upload(5, 'text/event-stream')
@@ -549,9 +744,7 @@ describe('图片转六线谱', () => {
             ]
           }
     )
-    const response = await harness.upload(2)
-    assert.equal(response.status, 200)
-    const result = await response.json()
+    const result = await readSuccess(await harness.upload(2))
     const download = await harness.download(result.downloadUrl)
     const score = decodeScoreFile(await download.bytes())
     assert.ok(score.ok)
@@ -712,9 +905,7 @@ describe('图片转六线谱', () => {
         }
       ]
     }))
-    const response = await harness.upload(1)
-    assert.equal(response.status, 200)
-    const { reviews, downloadUrl } = await response.json()
+    const { reviews, downloadUrl } = await readSuccess(await harness.upload(1))
     assert.equal(reviews.length, 1)
     assert.equal(reviews[0].beatNumber, 2)
     assert.match(reviews[0].message, /延音/)
@@ -777,9 +968,7 @@ describe('图片转六线谱', () => {
         }
       ]
     }))
-    const response = await harness.upload(1)
-    assert.equal(response.status, 200)
-    const { reviews, downloadUrl } = await response.json()
+    const { reviews, downloadUrl } = await readSuccess(await harness.upload(1))
     const score = decodeScoreFile(
       await (await harness.download(downloadUrl)).bytes()
     )
@@ -839,9 +1028,11 @@ describe('图片转六线谱', () => {
         }
       ]
     }))
-    const response = await harness.upload(1)
-    assert.equal(response.status, 422)
-    assert.equal((await response.json()).error.code, 'INVALID_SCORE')
+    await assertInvalidMeasure(
+      await harness.upload(1),
+      1,
+      '第 1 小节的节拍与拍号或弱起、短尾标记不符。'
+    )
     assert.deepEqual(await harness.files(), [])
   })
 
@@ -860,12 +1051,11 @@ describe('图片转六线谱', () => {
         kind: 'tab',
         measures: [{ ...modelPage(3).measures[0], techniques: [technique] }]
       }))
-      const response = await harness.upload(1)
-      assert.equal(response.status, 422)
-      assert.match(
-        (await response.json()).error.pages[0].message,
-        /第 1 小节.*弦.*无效/
-      )
+      const message =
+        technique.type === 'hammerOn'
+          ? '第 1 小节的击弦弦号无效。'
+          : '第 1 小节的琶音弦区间无效。'
+      await assertInvalidMeasure(await harness.upload(1), 1, message)
       assert.deepEqual(await harness.files(), [])
     }
   })
@@ -885,16 +1075,11 @@ describe('图片转六线谱', () => {
             ]
           }
     })
-    const response = await harness.upload(2)
-    assert.equal(response.status, 422)
-    const result = await response.json()
-    assert.deepEqual(result.error.pages, [
-      {
-        pageNumber: 2,
-        code: 'INVALID_SCORE',
-        message: '第 1 小节的演奏技巧指向不存在的节拍。'
-      }
-    ])
+    await assertInvalidMeasure(
+      await harness.upload(2),
+      2,
+      '第 1 小节的演奏技巧指向不存在的节拍。'
+    )
     assert.deepEqual(await harness.files(), [])
   })
 
@@ -923,9 +1108,7 @@ describe('图片转六线谱', () => {
         }
       ]
     }))
-    const response = await harness.upload(1)
-    assert.equal(response.status, 200)
-    const { downloadUrl } = await response.json()
+    const { downloadUrl } = await readSuccess(await harness.upload(1))
     const score = decodeScoreFile(
       await (await harness.download(downloadUrl)).bytes()
     )
@@ -942,6 +1125,90 @@ describe('图片转六线谱', () => {
     )
   })
 
+  it('像素数据截断但元数据可读时，将原始字节和真实格式交给模型', async (t) => {
+    const received: Parameters<RecognitionModel>[0][] = []
+    const h = await fixture(t, async (image) => {
+      received.push(image)
+      return modelPage(1)
+    })
+    // 仅保留首个 IDAT 的一个字节。先确认样本可读取元数据且确实无法展开像素。
+    const truncated = h.png.subarray(0, h.png.indexOf('IDAT') + 5)
+    assert.equal((await sharp(truncated).metadata()).format, 'png')
+    await assert.rejects(sharp(truncated).png().toBuffer())
+    const result = await readSuccess(await h.uploadBytes(truncated))
+    assert.deepEqual(received, [
+      { pageNumber: 1, mediaType: 'image/png', data: truncated }
+    ])
+    assert.equal(result.pageCount, 1)
+    assert.equal((await h.download(result.downloadUrl)).status, 200)
+    assert.equal(h.remaining(), 29)
+  })
+
+  it('按元数据限制 2500 万像素，超限、动图和无效文件在入流和预占前拒绝', async (t) => {
+    let calls = 0
+    const h = await fixture(t, async () => {
+      calls++
+      return modelPage(1)
+    })
+    const reserve = t.mock.method(h.quota, 'reserve')
+    // 仅改写 PNG 的 IHDR 宽高和校验值，避免为了验证上限而创建数千万个像素。
+    function sizedPng(width: number) {
+      const bytes = Buffer.from(h.png)
+      bytes.writeUInt32BE(width, 16)
+      bytes.writeUInt32BE(5000, 20)
+      bytes.writeUInt32BE(crc32(bytes.subarray(12, 29)), 29)
+      return bytes
+    }
+    const animated = await sharp(Buffer.from([255, 0, 0, 0, 0, 255]), {
+      raw: { width: 1, height: 2, channels: 3, pageHeight: 1 }
+    })
+      .webp()
+      .toBuffer()
+    // 只保留首帧并更新 RIFF 长度，验证 pages 为 1 时仍检查 VP8X 动画标志。
+    const singleFrame = Buffer.from(
+      animated.subarray(0, animated.lastIndexOf('ANMF'))
+    )
+    singleFrame.writeUInt32LE(singleFrame.length - 8, 4)
+    assert.equal((await sharp(singleFrame).metadata()).pages, 1)
+    // 在 PNG 的 IHDR 后插入声明一帧的 acTL 块，覆盖 Sharp 只报告静态元数据的情况。
+    const apng = Buffer.concat([
+      h.png.subarray(0, 33),
+      Buffer.from('000000086163544c0000000100000000b42de9a0', 'hex'),
+      h.png.subarray(33)
+    ])
+    const invalid = '第 1 页无法读取图片信息，或超过 2500 万像素。'
+    for (const [bytes, status, code, message] of [
+      [sizedPng(5001), 415, 'INVALID_IMAGE', invalid],
+      [h.png.subarray(0, 8), 415, 'INVALID_IMAGE', invalid],
+      [animated, 415, 'ANIMATED_IMAGE', '第 1 页必须是静态图片。'],
+      [singleFrame, 415, 'ANIMATED_IMAGE', '第 1 页必须是静态图片。'],
+      [apng, 415, 'ANIMATED_IMAGE', '第 1 页必须是静态图片。'],
+      [
+        Buffer.alloc(10 * 1024 * 1024 + 1),
+        413,
+        'IMAGE_TOO_LARGE',
+        '第 1 页不能超过 10 MiB。'
+      ]
+    ] as const) {
+      await assertJsonError(
+        await h.uploadBytes(bytes, 'text/event-stream'),
+        status,
+        code,
+        message,
+        [{ pageNumber: 1, code, message }]
+      )
+    }
+    assert.equal(reserve.mock.callCount(), 0)
+    assert.equal(calls, 0)
+    assert.deepEqual(h.batches(), [])
+    assert.deepEqual(await h.files(), [])
+    assert.equal(h.remaining(), 30)
+    await readSuccess(await h.uploadBytes(sizedPng(5000)))
+    assert.equal(reserve.mock.callCount(), 1)
+    assert.equal(calls, 1)
+    assert.equal(h.remaining(), 29)
+  })
+
   it('上传错误在 SSE 开始前返回，识别问题按页反馈且不发布文件', async (t) => {
     const called: number[] = []
     const harness = await fixture(t, async ({ pageNumber }) => {
@@ -951,8 +1218,10 @@ describe('图片转六线谱', () => {
         : modelPage(pageNumber)
     })
     const badImage = await harness.upload(2, 'text/event-stream', true)
-    assert.equal(badImage.status, 415)
-    assert.equal((await badImage.json()).error.pages[0].pageNumber, 2)
+    const msg = '第 2 页仅支持 PNG、JPEG 或 WebP。'
+    await assertJsonError(badImage, 415, 'UNSUPPORTED_IMAGE_TYPE', msg, [
+      { pageNumber: 2, code: 'UNSUPPORTED_IMAGE_TYPE', message: msg }
+    ])
     assert.deepEqual(harness.batches(), [])
     assert.deepEqual(called, [])
 
@@ -1057,10 +1326,14 @@ describe('图片转六线谱', () => {
     })
 
     const denied = await harness.upload(1)
-    assert.equal(denied.status, 502)
-    const deniedBody = await denied.text()
-    assert.equal(JSON.parse(deniedBody).error.code, 'MODEL_UNAVAILABLE')
-    assert.match(deniedBody, /识谱服务无法访问模型/)
+    const msg = '识谱服务无法访问模型，请联系服务管理员。'
+    const deniedBody = await assertJsonError(
+      denied,
+      502,
+      'MODEL_UNAVAILABLE',
+      msg,
+      [{ pageNumber: 1, code: 'MODEL_UNAVAILABLE', message: msg }]
+    )
     assert.ok(!deniedBody.includes(privateContent))
     assert.ok(
       harness.logs.some(

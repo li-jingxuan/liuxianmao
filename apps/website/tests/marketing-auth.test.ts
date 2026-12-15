@@ -57,6 +57,8 @@ describe('官网同源认证契约', () => {
     const fetch = vi.fn<typeof globalThis.fetch>()
     vi.stubGlobal('fetch', fetch)
     const renamed = { ...user, username: '指尖小调' }
+    // 按下方请求顺序模拟接口。发码返回 HTTP 201，其余有正文的成功请求返回 200，
+    // 两者都需要从 code 为 0 的响应中取出 data，退出则单独模拟空响应。
     for (const result of [
       user,
       sent,
@@ -67,7 +69,10 @@ describe('官网同源认证契约', () => {
       { hasPassword: true }
     ]) {
       fetch.mockResolvedValueOnce(
-        Response.json(result, { status: result === sent ? 201 : 200 })
+        Response.json(
+          { code: 0, data: result, msg: '' },
+          { status: result === sent ? 201 : 200 }
+        )
       )
     }
     fetch.mockResolvedValueOnce(new Response(null, { status: 204 }))
@@ -124,15 +129,23 @@ describe('官网同源认证契约', () => {
   })
 
   it('仅 /me 401 代表游客，保留登录失败、限频与服务异常的区别', async () => {
+    // /me 和改名收到相同的 401，只有 /me 可以将其转换为游客，改名仍需通知表单失败。
     const unauthorized = () =>
-      Response.json({ error: '请先登录' }, { status: 401 })
+      Response.json(
+        { code: 401, data: { errorCode: 'AUTH_REQUIRED' }, msg: '请先登录' },
+        { status: 401 }
+      )
     const fetch = vi
       .fn<typeof globalThis.fetch>()
       .mockResolvedValueOnce(unauthorized())
       .mockResolvedValueOnce(unauthorized())
       .mockResolvedValueOnce(
         Response.json(
-          { error: '操作过于频繁', resendAfter: 42 },
+          {
+            code: 429,
+            data: { errorCode: 'AUTH_ERROR', resendAfter: 42 },
+            msg: '操作过于频繁'
+          },
           { status: 429 }
         )
       )
@@ -146,6 +159,7 @@ describe('官网同源认证契约', () => {
     await expect(auth.rename('新名')).rejects.toMatchObject({ status: 401 })
     await expect(auth.send(phone)).rejects.toMatchObject({
       status: 429,
+      message: '操作过于频繁',
       resendAfter: 42
     })
     await expect(auth.me()).rejects.toMatchObject({

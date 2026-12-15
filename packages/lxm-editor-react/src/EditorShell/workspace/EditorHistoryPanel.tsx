@@ -81,14 +81,14 @@ export const EditorHistoryRail = ({
       <Tooltip
         placement='right'
         trigger={['hover', 'focus']}
-        title={disabled ? '试听期间无法打开识谱' : '上传图片识别六线谱'}
+        title={disabled ? '试听时无法打开AI 识谱' : 'AI 识谱'}
       >
         <span className={styles.railTrigger}>
           <button
             ref={recognitionRef}
             type='button'
             className={styles.railButton}
-            aria-label='AI 图片识谱'
+            aria-label='AI 识谱'
             disabled={disabled}
             aria-expanded={recognition.open}
             aria-controls={recognition.panelId}

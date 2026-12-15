@@ -3,22 +3,25 @@ import type { IncomingMessage } from 'node:http'
 import busboy from 'busboy'
 import sharp from 'sharp'
 import { HttpError } from '../middleware.ts'
-import {
-  maxImageBytes,
-  maxImageCount,
-  maxImagePixels,
-  maxRequestBytes
-} from './constants.ts'
 import type { PageError, UploadedImage } from './types.ts'
-import type { PendingImage } from './upload-types.ts'
 
-/** PNG 固定的 8 字节文件头，用于筛选后续允许交给 Sharp 解码的格式。 */
+/** 表单中已收完的原始文件，待校验文件签名和元数据后才有可信的媒体类型。 */
+type PendingImage = Pick<UploadedImage, 'pageNumber' | 'data'>
+
+// 请求体还包括表单边界和字段头，单独限制实际收到的总字节数。
+const bytesPerMiB = 1024 * 1024
+const maxImageCount = 5
+const maxImageBytes = 10 * bytesPerMiB
+const maxRequestBytes = 52 * bytesPerMiB
+const maxImagePixels = 25_000_000
+
+/** PNG 固定的 8 字节文件头，用于筛选允许交给 Sharp 读取的格式。 */
 const pngSignature = Buffer.from([
   0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a
 ])
 
 /** 可定位到某一上传页的请求错误，供 JSON 和 SSE 入流前的错误响应共用。 */
-export class UploadPageError extends HttpError {
+class UploadPageError extends HttpError {
   /** 与逐页识谱错误共用的响应结构，页码从 1 开始。 */
   readonly pages: readonly PageError[]
 
@@ -35,7 +38,20 @@ export class UploadPageError extends HttpError {
 
 /** 声明的请求体长度或实际收到的总字节数超限时，使用同一错误响应。 */
 function requestTooLarge(): HttpError {
-  return new HttpError(413, 'UPLOAD_TOO_LARGE', '上传请求不能超过 52 MiB。')
+  return new HttpError(
+    413,
+    'UPLOAD_TOO_LARGE',
+    `上传请求不能超过 ${maxRequestBytes / bytesPerMiB} MiB。`
+  )
+}
+
+/** 拒绝文本字段或使用其他字段名上传的文件。 */
+function unexpectedField(): HttpError {
+  return new HttpError(
+    400,
+    'UNEXPECTED_UPLOAD_FIELD',
+    '上传表单只接受 images 文件字段。'
+  )
 }
 
 /** 表单边界无效、解析失败或请求体尚未收完就断开时，统一报告表单错误。 */
@@ -53,7 +69,7 @@ function discardRequest(request: IncomingMessage): void {
   request.resume()
 }
 
-/** 读取并按 multipart 中的顺序给谱页编号。仅在成功结束表单解析后交给图片解码。 */
+/** 读取并按 multipart 中的顺序给谱页编号。整个表单解析成功后才检查图片。 */
 async function readMultipart(
   request: IncomingMessage,
   signal: AbortSignal
@@ -150,13 +166,7 @@ async function readMultipart(
     parser.on('file', (fieldName, stream) => {
       stream.on('error', onRequestError)
       if (settled || fieldName !== 'images') {
-        fail(
-          new HttpError(
-            400,
-            'UNEXPECTED_UPLOAD_FIELD',
-            '上传表单只接受 images 文件字段。'
-          )
-        )
+        fail(unexpectedField())
         stream.resume()
         return
       }
@@ -176,7 +186,7 @@ async function readMultipart(
             413,
             currentPage,
             'IMAGE_TOO_LARGE',
-            `第 ${currentPage} 页不能超过 10 MiB。`
+            `第 ${currentPage} 页不能超过 ${maxImageBytes / bytesPerMiB} MiB。`
           )
         )
       })
@@ -189,15 +199,7 @@ async function readMultipart(
         chunks.length = 0
       })
     })
-    parser.on('field', () => {
-      fail(
-        new HttpError(
-          400,
-          'UNEXPECTED_UPLOAD_FIELD',
-          '上传表单只接受 images 文件字段。'
-        )
-      )
-    })
+    parser.on('field', () => fail(unexpectedField()))
     parser.on('filesLimit', () => {
       // 解析器到达文件数上限后跳过多出的文件，用第一张被跳过的图片页码报告错误。
       fail(
@@ -205,7 +207,7 @@ async function readMultipart(
           400,
           maxImageCount + 1,
           'TOO_MANY_IMAGES',
-          '一次最多上传 5 张谱图。'
+          `一次最多上传 ${maxImageCount} 张谱图。`
         )
       )
     })
@@ -233,7 +235,7 @@ async function readMultipart(
 
 /** 解码器有时只读出动态 PNG 的第一帧，因此再检查文件里是否带有动画标记。 */
 function isAnimatedPng(data: Buffer): boolean {
-  for (let offset = 8; offset + 12 <= data.length; ) {
+  for (let offset = pngSignature.length; offset + 12 <= data.length; ) {
     // 每个块除内容外还有长度、类型和校验值，共占 12 字节。
     const length = data.readUInt32BE(offset)
     const chunkType = data.toString('ascii', offset + 4, offset + 8)
@@ -255,7 +257,7 @@ function imageFormat(data: Buffer): 'png' | 'jpeg' | 'webp' | undefined {
     return 'webp'
 }
 
-/** 让 Sharp 读取整张图，确认格式、像素数及静态图片要求，通过后交给模型使用原图。 */
+/** 仅检查签名、元数据和动画标记。像素数据损坏的图片仍可能通过，模型接收上传的原始字节。 */
 async function validateImage(
   { pageNumber, data }: PendingImage,
   signal: AbortSignal
@@ -271,14 +273,13 @@ async function validateImage(
     )
   }
   try {
-    const image = sharp(data, {
+    const { format, pages } = await sharp(data, {
       failOn: 'warning',
-      // 上传大小限制的是压缩后的字节数。单独限制解码像素数，控制小文件展开后的开销。
+      // Sharp 在读取元数据时就按头部宽高检查像素上限，无需把压缩图片展开为像素缓冲区。
       limitInputPixels: maxImagePixels
-    })
-    const { format, pages } = await image.metadata()
+    }).metadata()
     signal.throwIfAborted()
-    if (format !== expectedFormat) throw new Error('图片签名与解码格式不一致。')
+    if (format !== expectedFormat) throw new Error('图片签名与实际格式不一致。')
     // 扩展 WebP 的 VP8X 标志还可以识别只有一帧的动画文件。
     const animatedWebp =
       format === 'webp' &&
@@ -296,31 +297,27 @@ async function validateImage(
         `第 ${pageNumber} 页必须是静态图片。`
       )
     }
-    // metadata 只解析头部。完整解码可发现截断、坏块和其他无法读取像素的情况。
-    await image.raw().toBuffer()
-    signal.throwIfAborted()
     return { pageNumber, data, mediaType: `image/${format}` }
   } catch (error) {
-    // 解码调用期间可能发生取消，优先保留取消原因，避免将它报告成图片损坏。
+    // 读取元数据期间可能发生取消，优先保留取消原因，避免将它报告成图片损坏。
     signal.throwIfAborted()
     if (error instanceof UploadPageError) throw error
     throw new UploadPageError(
       415,
       pageNumber,
       'INVALID_IMAGE',
-      `第 ${pageNumber} 页无法按 PNG、JPEG 或 WebP 解码，或超过 2500 万像素。`
+      `第 ${pageNumber} 页无法读取图片信息，或超过 ${maxImagePixels / 10_000} 万像素。`
     )
   }
 }
 
-/** 接收最多五张谱图，按上传顺序逐页解码确认，全部通过后才交给识谱流程。 */
+/** 按上传顺序逐页校验，任一页失败就拒绝整批，不预占额度或调用模型。 */
 export async function readImages(
   request: IncomingMessage,
   signal: AbortSignal
 ): Promise<UploadedImage[]> {
   const pending = await readMultipart(request, signal)
   const images: UploadedImage[] = []
-  // 逐页完成完整解码，避免多张图同时展开。任何一页失败都会结束整批上传。
   for (const image of pending) {
     images.push(await validateImage(image, signal))
   }

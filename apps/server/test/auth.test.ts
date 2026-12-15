@@ -29,6 +29,42 @@ const login = (requestId: string, code = '012345') => ({
   code
 })
 
+// 同为 401，鉴权中间件要求重新登录时要保留 HttpError 的业务码，
+// 账号或密码错误等没有业务码的 AuthError 则使用 AUTH_ERROR。
+const authRequired = {
+  code: 401,
+  data: { errorCode: 'AUTH_REQUIRED' },
+  msg: '请先登录'
+}
+
+// 在 HTTP 边界核对完整外层结构，避免只读取 data 时漏掉旧字段或错误的成功码。
+// 退出登录没有 JSON 响应体，仍须允许浏览器单独处理清除会话的 Cookie。
+async function readAuthResponse(response: Response) {
+  if (response.status === 204) {
+    assert.equal(response.body, null)
+    return null
+  }
+  assert.match(
+    response.headers.get('content-type') ?? '',
+    /^application\/json\b/
+  )
+  const body = await response.json()
+  // 登录资料、验证码回执和密码状态的字段各不相同，这里只检查统一外层。
+  // 各业务用例继续校验 data 的具体内容，包括限频时返回的 resendAfter。
+  if (response.ok) {
+    assert.deepEqual(body, { code: 0, data: body.data, msg: '' })
+  } else {
+    assert.deepEqual(body, {
+      code: response.status,
+      data: body.data,
+      msg: body.msg
+    })
+    assert.match(body.msg, /\S/)
+    assert.match(body.data.errorCode, /\S/)
+  }
+  return body
+}
+
 // 使用实际迁移和独立 SQLite 文件，只替换时间与外部通道，不需要云端账户或真实收件人。
 function setup(t: TestContext, daily = 100) {
   const dir = mkdtempSync(join(tmpdir(), 'lxm-auth-'))
@@ -113,7 +149,7 @@ async function setupHttp(t: TestContext, localAuth = false) {
     return {
       status: res.status,
       cookie: res.headers.get('set-cookie') ?? '',
-      data: res.status === 204 ? null : await res.json()
+      ...(await readAuthResponse(res))
     }
   }
   return { ...fixture, call, logs, url }
@@ -146,6 +182,7 @@ test('开发官网跨端口发码、登录、查询和退出均允许携带 Cook
     }
   })
   assert.equal(preflight.status, 204)
+  assert.equal(preflight.body, null)
   checkCors(preflight)
   assert.match(
     preflight.headers.get('access-control-allow-methods') ?? '',
@@ -160,9 +197,16 @@ test('开发官网跨端口发码、登录、查询和退出均允许携带 Cook
   assert.equal(sent.status, 201)
   checkCors(sent)
   assert.equal(state.sends, 1)
-  const loggedIn = await send('login', login((await sent.json()).requestId))
+  const { data } = await readAuthResponse(sent)
+  assert.deepEqual(data, {
+    requestId: data.requestId,
+    expiresAt: state.time + 300_000,
+    resendAfter: 60
+  })
+  const loggedIn = await send('login', login(data.requestId))
   assert.equal(loggedIn.status, 200)
   checkCors(loggedIn)
+  const profile = await readAuthResponse(loggedIn)
   const [setCookie, legacy] = loggedIn.headers.getSetCookie()
   assert.match(setCookie, /^lxm-dev=/)
   assert.match(setCookie, /path=\/api;/i)
@@ -173,11 +217,14 @@ test('开发官网跨端口发码、登录、查询和退出均允许携带 Cook
   const me = await fetch(url + 'me', { headers: { origin, cookie } })
   assert.equal(me.status, 200)
   checkCors(me)
+  assert.deepEqual(await readAuthResponse(me), profile)
   const out = await send('logout', {}, cookie)
   assert.equal(out.status, 204)
+  assert.equal(out.body, null)
   checkCors(out)
   const guest = await fetch(url + 'me', { headers: { origin } })
   assert.equal(guest.status, 401)
+  assert.deepEqual(await guest.json(), authRequired)
   checkCors(guest)
 })
 
@@ -194,7 +241,8 @@ test('登录和旧会话查询同时迁移两条 Cookie 路径，退出或失效
     headers,
     body: JSON.stringify(login(sent.data.requestId))
   })
-  const profile = await signedIn.json()
+  assert.equal(signedIn.status, 200)
+  const profile = await readAuthResponse(signedIn)
   const cookies = signedIn.headers.getSetCookie()
   assert.equal(cookies.length, 2)
   const [active, removed] = cookies
@@ -211,7 +259,8 @@ test('登录和旧会话查询同时迁移两条 Cookie 路径，退出或失效
   // 旧浏览器只会在 /api/auth 下提交会话，Cookie 请求头本身不携带 Path。
   const withSession = { ...headers, cookie: active.split(';')[0] }
   const me = await fetch(url + 'me', { headers: withSession })
-  assert.deepEqual(await me.json(), profile)
+  assert.equal(me.status, 200)
+  assert.deepEqual(await readAuthResponse(me), profile)
   assert.deepEqual(me.headers.getSetCookie(), cookies)
   assert.deepEqual(rows('sessions'), [session])
   for (let i = 0; i < 2; i++) {
@@ -227,7 +276,7 @@ test('登录和旧会话查询同时迁移两条 Cookie 路径，退出或失效
   }
   const invalid = await fetch(url + 'me', { headers: withSession })
   assert.equal(invalid.status, 401)
-  assert.deepEqual(await invalid.json(), { error: '请先登录' })
+  assert.deepEqual(await invalid.json(), authRequired)
   assert.deepEqual(invalid.headers.getSetCookie(), [])
 })
 
@@ -276,7 +325,7 @@ test('鉴权只认会话，后续同步复查拒绝已撤销的身份，缺少�
       headers: { cookie: `lxm-dev=${token}`, 'X-User-Id': 'other' }
     })
     assert.equal(response.status, 401)
-    assert.equal((await response.json()).error.code, 'AUTH_REQUIRED')
+    assert.deepEqual(await response.json(), authRequired)
     assert.equal(accepted, configured ? 1 : 0)
   }
 })
@@ -299,7 +348,11 @@ test('官网 HTTPS 和本地开发分别使用各自的跨域来源，探针保�
       headers: { ...headers, origin: 'https://example.com' }
     })
     assert.equal(denied.status, 403)
-    assert.deepEqual(await denied.json(), { error: '请求来源无效' })
+    assert.deepEqual(await denied.json(), {
+      code: 403,
+      data: { errorCode: 'INVALID_ORIGIN' },
+      msg: '请求来源无效'
+    })
     for (const method of ['GET', 'POST']) {
       const path = '/api/score-recognition' + (method === 'GET' ? '/quota' : '')
       const preflight = await fetch(new URL(path, url), {
@@ -347,7 +400,9 @@ test('官网 HTTPS 鉴权、密码首次设置、独立会话和日志脱敏', a
   assert.deepEqual(missing, {
     status: 401,
     cookie: '',
-    data: { error: '账号或密码错误' }
+    code: 401,
+    data: { errorCode: 'AUTH_ERROR' },
+    msg: '账号或密码错误'
   })
   const sent = await call('send-code', phone)
   assert.equal(sent.status, 201)
@@ -445,7 +500,9 @@ test('用户名仅用于展示，按码点计数，两种登录及会话返回�
   assert.deepEqual(await save(` \t${name}\u3000`), {
     status: 200,
     cookie: '',
-    data: named
+    code: 0,
+    data: named,
+    msg: ''
   })
   assert.deepEqual((await call('me', undefined, cookie)).data, named)
   assert.deepEqual((await call('me', undefined, otherCookie)).data, other.data)
@@ -518,7 +575,9 @@ test('修改密码校验与会话隔离，当前会话不续期，其他账号�
   assert.deepEqual(await modify({ ...change, currentPassword: 'incorrect' }), {
     status: 400,
     cookie: '',
-    data: { error: '当前密码不正确' }
+    code: 400,
+    data: { errorCode: 'AUTH_ERROR' },
+    msg: '当前密码不正确'
   })
   for (const newPassword of [
     undefined,
@@ -535,7 +594,9 @@ test('修改密码校验与会话隔离，当前会话不续期，其他账号�
   assert.deepEqual(await modify(change), {
     status: 200,
     cookie: '',
-    data: { hasPassword: true }
+    code: 0,
+    data: { hasPassword: true },
+    msg: ''
   })
   assert.deepEqual(rows('sessions'), [sessions[0], sessions[2]])
   assert.deepEqual(auth.me(other.token), other.user)
@@ -672,7 +733,9 @@ test('展示名和改密独立限频，切换会话仍按账号计数，冷却�
   const limited = {
     status: 429,
     cookie: '',
-    data: { error: '操作过于频繁', resendAfter: 600 }
+    code: 429,
+    data: { errorCode: 'AUTH_ERROR', resendAfter: 600 },
+    msg: '操作过于频繁'
   }
   for (let i = 0; i < 15; i++) auth.setUsername(first.token, '测试', ip)
   assert.deepEqual(

@@ -1,4 +1,5 @@
-// REQ_NEXT_ORIGIN=http://127.0.0.1:<port> LXM_PLAYWRIGHT_MODULE=file:///.../playwright/index.mjs node apps/website/tests/req100.next.browser.mjs
+// REQ_NEXT_ORIGIN=http://127.0.0.1:<port> LXM_PLAYWRIGHT_MODULE=file:///.../playwright/index.mjs \
+//   node apps/website/tests/req100.next.browser.mjs
 // 实际 PDF 栅格化使用 Poppler 的 pdftoppm，macOS 可使用系统 Swift / CoreGraphics。
 // REQ100_PRINT_TRACE=1 输出打印媒体、字体事件和逐页几何。失败时自动输出。
 import assert from 'node:assert/strict'

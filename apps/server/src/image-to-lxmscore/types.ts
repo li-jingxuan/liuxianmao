@@ -1,5 +1,5 @@
-import type { createArtifactStore } from './artifacts.ts'
-import type { RecognizedPage } from './model-types.ts'
+import type { ArtifactStore, PublishedArtifact } from './artifacts/types.ts'
+import type { RecognizedPage } from './model/types.ts'
 import type { createRecognitionQuota } from './quota.ts'
 
 /** 已通过上传校验的谱页，识别时直接使用内存中的图片数据。 */
@@ -38,16 +38,12 @@ export interface RecognitionReview {
 }
 
 /** 整批只发布一个成品，复核提示随成功响应返回，不写入曲谱或取件记录。 */
-export interface RecognitionResult {
-  fileName: string
-  downloadUrl: string
-  /** 下载截止时间，使用 ISO 时间字符串。 */
-  expiresAt: string
+export interface RecognitionResult extends PublishedArtifact {
   pageCount: number
   reviews?: RecognitionReview[]
 }
 
-/** 普通 HTTP 响应和事件流共用的公开错误格式，能定位到具体页时附上 pages。 */
+/** 路由与 SSE failed 共用的公开错误，能定位到具体页时附上 pages。普通 JSON 由中间件统一封装。 */
 export interface RecognitionErrorBody {
   error: { code: string; message: string; pages?: readonly PageError[] }
 }
@@ -56,7 +52,7 @@ export interface RecognitionErrorBody {
 export interface RecognitionDependencies {
   model?: RecognitionModel
   quota?: ReturnType<typeof createRecognitionQuota>
-  artifacts: Awaited<ReturnType<typeof createArtifactStore>>
+  artifacts: ArtifactStore
   /** 服务开始停机时触发，上传和识别都可以据此取消。 */
   shutdownSignal?: AbortSignal
 }

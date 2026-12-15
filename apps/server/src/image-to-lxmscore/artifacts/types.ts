@@ -1,8 +1,4 @@
 import type { ReadStream } from 'node:fs'
-import type { openDatabase } from '../db/connection.ts'
-
-/** 复用服务入口打开的数据库连接类型，产物存储与服务共用连接。 */
-export type ServerDatabase = ReturnType<typeof openDatabase>['db']
 
 /** 等待发布的完整谱文件。 */
 export interface ArtifactInput {

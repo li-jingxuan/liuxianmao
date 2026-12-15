@@ -1,4 +1,5 @@
-// LXM_PLAYWRIGHT_MODULE=/path/to/playwright/index.mjs LXM_BROWSER_CHANNEL=chrome node apps/website/tests/chord-library.browser.mjs
+// LXM_PLAYWRIGHT_MODULE=/path/to/playwright/index.mjs LXM_BROWSER_CHANNEL=chrome \
+//   node apps/website/tests/chord-library.browser.mjs
 import assert from 'node:assert/strict'
 import { selectScoreAction } from './score-file-actions.browser.cjs'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'

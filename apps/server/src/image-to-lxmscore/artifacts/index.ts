@@ -2,24 +2,29 @@
 import { randomBytes } from 'node:crypto'
 import { mkdir, open as openFile, rename, rm, unlink } from 'node:fs/promises'
 import { join } from 'node:path'
+import { SCORE_FILE_EXTENSION } from '@liuxianmao/lxm-editor'
 import { and, eq, gt, lte, or } from 'drizzle-orm'
-import { imgToLxmArtifacts } from '../db/schema.ts'
-import { HttpError, writeLog } from '../middleware.ts'
-import type { LogWriter } from '../logger-types.ts'
-import { settleRecognition } from './quota.ts'
+import type { ServerDatabase } from '../../db/connection.ts'
+import { imgToLxmArtifacts } from '../../db/schema.ts'
+import { HttpError, writeLog } from '../../middleware.ts'
+import type { LogWriter } from '../../logger-types.ts'
+import { settleRecognition } from '../quota.ts'
 import type {
   ArtifactInput,
   ArtifactStore,
   DownloadableArtifact,
-  PublishedArtifact,
-  ServerDatabase
-} from './artifact-types.ts'
-import {
-  artifactIdBytes,
-  artifactTtlMs,
-  cleanupBatchSize,
-  downloadPath
-} from './constants.ts'
+  PublishedArtifact
+} from './types.ts'
+import { downloadPath } from '../constants.ts'
+
+// 下载地址和磁盘文件使用同一随机编号。有效期从发布起算，取件无需等待清理任务即可拒绝过期请求。
+const artifactIdBytes = 16
+const artifactTtlMs = 30 * 60 * 1_000
+const cleanupBatchSize = 100
+
+function artifactFileName(id: string): string {
+  return `${id}${SCORE_FILE_EXTENSION}`
+}
 
 /** 清理下载时显示的文件名，把路径分隔符和文件系统不允许的字符替换成下划线。 */
 function safeFileName(fileName: string): string {
@@ -27,10 +32,11 @@ function safeFileName(fileName: string): string {
     .normalize('NFC')
     .replace(/[\p{C}<>:"/\\|?*]/gu, '_')
     .trim()
-    .replace(/\.lxm$/i, '')
-    .replace(/^[. ]+|[. ]+$/g, '')
+  const base = cleaned.toLowerCase().endsWith(SCORE_FILE_EXTENSION)
+    ? cleaned.slice(0, -SCORE_FILE_EXTENSION.length)
+    : cleaned
   // 按 Unicode 码点截断，保证四字节字符也能连同扩展名放入常见文件系统的 255 字节限制。
-  const stem = Array.from(cleaned)
+  const stem = Array.from(base.replace(/^[. ]+|[. ]+$/g, ''))
     .slice(0, 60)
     .join('')
     .replace(/[. ]+$/, '')
@@ -39,7 +45,7 @@ function safeFileName(fileName: string): string {
     /^(?:CON|PRN|AUX|NUL|COM[1-9¹²³]|LPT[1-9¹²³])(?:\.|$)/i.test(stem)
       ? `_${stem}`
       : stem
-  return `${portableStem || '识谱结果'}.lxm`
+  return `${portableStem || '识谱结果'}${SCORE_FILE_EXTENSION}`
 }
 
 /** 只把 ENOENT 视为路径不存在，权限问题等其他文件系统错误仍交给调用方处理。 */
@@ -91,8 +97,9 @@ export async function createArtifactStore(
     // 随机 ID 用于查找和存储。用户看到的曲名只保存在记录中，用来显示附件名。
     const id = randomBytes(artifactIdBytes).toString('hex')
     const name = safeFileName(fileName)
-    const temporaryPath = join(temporaryDirectory, `${id}.lxm`)
-    const finalPath = join(filesDirectory, `${id}.lxm`)
+    const storedName = artifactFileName(id)
+    const temporaryPath = join(temporaryDirectory, storedName)
+    const finalPath = join(filesDirectory, storedName)
     // 跟踪本次写入的文件目前位于哪个目录，失败时据此选择要撤销的路径。
     let ownedPath: string | undefined
 
@@ -137,7 +144,7 @@ export async function createArtifactStore(
       ownedPath = undefined
       return {
         fileName: name,
-        downloadUrl: `${downloadPath}/${id}.lxm`,
+        downloadUrl: `${downloadPath}/${storedName}`,
         expiresAt: new Date(expiresAt).toISOString()
       }
     } catch (error) {
@@ -170,7 +177,7 @@ export async function createArtifactStore(
     // 先打开文件再返回流，使缺文件能在响应头发出前返回 404。流接管句柄并自动关闭。
     let file
     try {
-      file = await openFile(join(filesDirectory, `${id}.lxm`), 'r')
+      file = await openFile(join(filesDirectory, artifactFileName(id)), 'r')
     } catch (error) {
       if (isMissingFile(error)) throw notFound()
       throw error
@@ -221,7 +228,7 @@ export async function createArtifactStore(
         // 仅从已验证的 ID 构造路径。异常元数据没有对应的合法产物路径，可直接回收记录。
         if (isArtifactId(id)) {
           try {
-            await unlink(join(filesDirectory, `${id}.lxm`))
+            await unlink(join(filesDirectory, artifactFileName(id)))
           } catch (error) {
             if (!isMissingFile(error)) {
               logger.write('error', 'score_recognition.artifact_cleanup_failed')

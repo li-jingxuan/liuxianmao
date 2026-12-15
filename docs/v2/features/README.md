@@ -8,6 +8,11 @@
 - [REQ-v2.0-009 Agent 能力图片转为 LXM 实现](REQ-v2.0-009-Agent%20能力图片转为%20LXM%20实现/README.md)
 - [REQ-v2.0-011 AI 图片识谱登录与每日额度](REQ-v2.0-011-AI图片识谱登录与每日额度/README.md)
 - [BUG-105 编辑器显示登录信息](BUG-105-编辑器显示登录信息/README.md)
+- [BUG-107 本地识谱查额返回 503](BUG-107-本地识谱查额返回503/README.md)
+- [BUG-108 统一识谱路由前缀](BUG-108-统一识谱路由前缀/README.md)
+- [BUG-109 统一服务端 API 响应](BUG-109-统一服务端API响应/README.md)
+- [BUG-112 / BUG-113 AI 图片识谱侧栏与成功页设计稿](BUG-112-113-AI图片识谱/README.md)
+- [BUG-114 AI 图片识谱完整性与试听准确性（技术方案待评审）](BUG-114-AI图片识谱完整性/README.md)
 
 新增专题时，在此列出实际 REQ／BUG 编号、名称和专题 `README.md` 链接。沿用飞书编号命名目录，需求带版本号时可加版本前缀。专题入口可参照 [v1 需求与交互交付模板](../../v1/feature-template.md)。
 

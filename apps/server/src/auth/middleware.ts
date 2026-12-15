@@ -57,8 +57,11 @@ export function checkAuthRequest(
     throw new HttpError(403, 'INVALID_ORIGIN', '请求来源无效')
 }
 
-/** 仅挂到需要登录的路由，在读取上传流或 JSON 前验证会话。账号路由在外层把
- * HttpError 转回原有文案格式，识谱路由沿用框架的结构化错误。 */
+/**
+ * 仅挂到需要登录的路由，在读取上传流或 JSON 前验证会话。账号和识谱共用同一套 HttpError。
+ * 会话缺失或过期返回 401 和 AUTH_REQUIRED。暂时无法验证身份时返回 503 和 AUTH_UNAVAILABLE，
+ * 让官网保留会话恢复机会。两者都由公共中间件把字符串原因放入 data.errorCode。
+ */
 export function requireAuth(
   options: RouteDependencies
 ): Middleware<AuthenticatedState> {

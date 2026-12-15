@@ -1,13 +1,13 @@
 import Router from '@koa/router'
 import { registerAuthRoutes } from '../auth/routes.ts'
-import { registerRecognitionRoutes } from '../image-to-lxmscore/routes.ts'
+import { createRecognitionRouter } from '../image-to-lxmscore/routes.ts'
 import {
   HttpError,
   logRequestError as defaultLogRequestError
 } from '../middleware.ts'
 import type { RouteDependencies } from './types.ts'
 
-/** 存活、就绪和业务路由共用同一个路由器，统一处理请求方法和错误响应。 */
+/** 主路由汇集探针和业务接口，统一处理请求方法和错误响应。 */
 export function createRouter(options: RouteDependencies): Router {
   const {
     checkDatabase,
@@ -47,6 +47,7 @@ export function createRouter(options: RouteDependencies): Router {
   })
 
   registerAuthRoutes(router, options)
-  registerRecognitionRoutes(router, options)
+  // 挂载已带前缀的识谱路由，继续由主路由的 allowedMethods 处理 OPTIONS 和 405。
+  router.use(createRecognitionRouter(options).routes())
   return router
 }

@@ -227,7 +227,7 @@ try {
   await launcher.and(page.locator(':focus')).waitFor()
   // 面板收起后，键盘回焦和鼠标悬停都能看到图标的用途，移出时提示消失。
   const tip = (text) => page.getByRole('tooltip').filter({ hasText: text })
-  const imageTip = tip('上传图片识别六线谱')
+  const imageTip = tip('AI 转谱')
   await imageTip.waitFor()
   await launcher.blur()
   const historyButton = page.getByRole('button', {

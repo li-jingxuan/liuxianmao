@@ -7,14 +7,18 @@ import Koa from 'koa'
 import { createAuth } from './auth/service.ts'
 import { aliyunChannels } from './auth/channels.ts'
 import { proxyAddress } from './auth/routes.ts'
-import { loadLocalEnvironment, readConfig } from './config.ts'
-import { shutdownTimeoutMs } from './constants.ts'
+import {
+  loadDevFingerprintKey,
+  loadLocalEnvironment,
+  readConfig
+} from './config.ts'
+import { cleanupIntervalMs, shutdownTimeoutMs } from './constants.ts'
 import { apiCors } from './cors.ts'
 import { openDatabase } from './db/connection.ts'
 import { runMigrations } from './db/migrate.ts'
-import { createArtifactStore } from './image-to-lxmscore/artifacts.ts'
-import { cleanupIntervalMs } from './image-to-lxmscore/constants.ts'
-import { createRecognitionModel } from './image-to-lxmscore/model.ts'
+import type { ArtifactStore } from './image-to-lxmscore/artifacts/types.ts'
+import { createArtifactStore } from './image-to-lxmscore/artifacts/index.ts'
+import { createRecognitionModel } from './image-to-lxmscore/model/index.ts'
 import { createRecognitionQuota } from './image-to-lxmscore/quota.ts'
 import { createDevRequestLogger, createLogger } from './logger.ts'
 import { createLoggingMiddleware, writeLog } from './middleware.ts'
@@ -65,6 +69,7 @@ export function createApp(options: AppOptions): Koa {
 async function startServer(): Promise<void> {
   const args = process.argv.slice(2)
   const container = args.includes('--container')
+  const development = args.includes('--dev')
   if (!container) loadLocalEnvironment()
   const { host, port, dataDirectory, modelId, recognitionFingerprintKey } =
     readConfig(process.env, args)
@@ -75,7 +80,7 @@ async function startServer(): Promise<void> {
   const logger = createLogger(dataDirectory)
   let database: ReturnType<typeof openDatabase> | undefined
   let server: ReturnType<typeof createServer>
-  let artifacts: Awaited<ReturnType<typeof createArtifactStore>>
+  let artifacts: ArtifactStore
   let auth: ReturnType<typeof createAuth>
   let quota: ReturnType<typeof createRecognitionQuota> | undefined
   const stopping = new AbortController()
@@ -84,7 +89,7 @@ async function startServer(): Promise<void> {
 
   try {
     // 生产只安装运行依赖。等本地开发启动时再加载终端中间件。
-    const devRequestLogger = args.includes('--dev')
+    const devRequestLogger = development
       ? await createDevRequestLogger()
       : undefined
     database = openDatabase(dataDirectory)
@@ -111,12 +116,24 @@ async function startServer(): Promise<void> {
       Number(process.env.AUTH_SMS_DAILY_LIMIT || 100)
     )
     artifacts = await createArtifactStore(dataDirectory, db, logger)
+    // 仅回环开发模式可补齐本地密钥。常规启动及容器即使复用开发目录，也必须显式配置。
+    let quotaKey = recognitionFingerprintKey
+    if (development && !quotaKey) {
+      try {
+        quotaKey = await loadDevFingerprintKey(dataDirectory)
+      } catch {
+        // 数据目录不可写或文件损坏时保留账号和取件能力，查额及上传继续返回 503。
+        // 不输出密钥、路径或底层异常，便于在开发日志中定位缺失配置。
+        logger.write('error', 'score_recognition.dev_key_unavailable', {
+          reason: '请检查本地指纹密钥文件或配置 RECOGNITION_FINGERPRINT_KEY。'
+        })
+      }
+    }
     // 额度和成品使用同一个连接，发布时才能在同一事务中完成登记和结算。
-    if (recognitionFingerprintKey)
-      quota = createRecognitionQuota(database.sqlite, recognitionFingerprintKey)
+    if (quotaKey) quota = createRecognitionQuota(database.sqlite, quotaKey)
     const app = createApp({
       auth,
-      localAuth: args.includes('--dev'),
+      localAuth: development,
       trustedProxy: container ? proxyAddress() : '127.0.0.1',
       checkDatabase: () => {
         db.get(sql`SELECT 1`)

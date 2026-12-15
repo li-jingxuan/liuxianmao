@@ -1,5 +1,5 @@
 import type { z } from 'zod'
-import type { recognitionOutputSchema } from './model-schema.ts'
+import type { recognitionOutputSchema } from './schema.ts'
 
 // 从模型输出校验规则中取出谱页、小节和节拍的类型，避免转换层各自维护一套字段。
 type TabContent = NonNullable<z.infer<typeof recognitionOutputSchema>['tab']>

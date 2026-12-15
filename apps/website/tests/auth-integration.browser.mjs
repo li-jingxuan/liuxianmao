@@ -358,7 +358,8 @@ async function refresh(page, name) {
   const response = await request(page, 'me', name ? 200 : 401, () =>
     page.reload()
   )
-  if (name) assert.equal((await response.json()).username, name)
+  // 直接核对浏览器收到的原始 JSON，避免客户端兼容旧格式时掩盖服务端遗漏的 data 外层。
+  if (name) assert.equal((await response.json()).data.username, name)
   await (name ? account(page, name) : entry(page)).waitFor()
 }
 
@@ -405,11 +406,12 @@ async function codeLogin(page, target, masked, trigger = entry(page)) {
   const sent = await request(page, 'send-code', 201, () =>
     form.getByRole('button', { name: '获取验证码' }).click()
   )
-  if (target === phone) assert.equal((await sent.json()).requestId, smsId)
+  // 将 201 响应中的业务请求编号与短信替身收到的编号对照，防止误用响应头中的访问日志编号。
+  if (target === phone) assert.equal((await sent.json()).data.requestId, smsId)
   assert.match(inbox.get(target), /^\d{6}$/)
   await form.getByLabel('验证码', { exact: true }).fill(inbox.get(target))
   const login = await request(page, 'login', 200, () => submit(page).click())
-  const user = await login.json()
+  const { data: user } = await login.json()
   assert.equal(user.hasPassword, false)
   assert.equal(user.username, null)
   await account(page, masked).waitFor()
