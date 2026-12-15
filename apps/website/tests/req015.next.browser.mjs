@@ -8,9 +8,9 @@ const viewport = { width: 1440, height: 900 };
 const github = "https://github.com/li-jingxuan/liuxianmao";
 const guideRoot = `${github}/blob/e047593f4e0821b2de6b150880911d864d13d38b`;
 const developerGuides = [
-  ["查看 React 接入指南", "/docs/api/react"],
-  ["查看 Core 使用指南", "/docs/api/core"],
-  ["查看 Skill 安装与调用 （在新标签页打开）", `${guideRoot}/skills/README.md`],
+  ["React 接入指南", "/docs/api/react"],
+  ["Core 使用指南", "/docs/api/core"],
+  ["Skill 使用指南 （在新标签页打开）", `${guideRoot}/skills/README.md`],
 ];
 const deepLinks = [
   "/guitar-advanced",
@@ -83,15 +83,45 @@ try {
 
   assert.equal((await page.goto(origin)).status(), 200);
   const homeNav = page.getByRole("navigation", { name: "主导航" });
-  assert.equal(await homeNav.getByRole("link", { name: "产品首页" }).getAttribute("aria-current"), "page");
+  assert.equal(await homeNav.getByRole("link", { name: "首页", exact: true }).getAttribute("aria-current"), "page");
   assert.equal(await page.getByRole("link", { name: "吉他进阶", exact: true }).count(), 0);
   assert.equal(await page.getByRole("heading", { level: 1 }).innerText(), "六线猫\n给灵感上弦");
-  assert.equal(await page.getByText("六线猫吉他六线谱编辑器", { exact: true }).count(), 1);
-  assert.equal(await page.getByText("编辑工作台", { exact: true }).count(), 1);
+  assert.equal(await page.getByText("免费开源的吉他曲谱编辑器", { exact: true }).count(), 1);
+  assert.equal(await page.getByText("六线猫编辑器", { exact: true }).count(), 1);
   // 评审原图可以直接访问，生产默认首页和下载页仍需展示仓库自有样谱。
   if (production) await page.getByRole("img", { name: /^六线猫编辑器中的《风吹过山谷》/ }).waitFor();
-  const availability = production ? "桌面" : "可以在线使用的";
-  await page.getByText(`六线猫是一款${availability}吉他曲谱编辑器，同一份曲谱可写六线谱（TAB）、简谱、歌词和和弦指法，还能试听。`, { exact: true }).waitFor();
+  const heroRegion = page.locator("[data-cue-active]");
+  await heroRegion
+    .getByText("专注于吉他曲谱创作，简洁直观，快速上手。")
+    .waitFor();
+  const startRegion = page.getByRole("region", { name: "把想弹的，写成谱。" });
+  // 两处主入口都要遵循发布配置，搜索结果与页面上的在线能力保持一致。
+  const description = await page
+    .locator('meta[name="description"]')
+    .getAttribute("content");
+  assert.equal((await page.title()).includes("在线"), !production);
+  assert.equal(description.includes("在线"), !production);
+  assert.equal(
+    JSON.parse(
+      await page.locator('script[type="application/ld+json"]').textContent(),
+    ).description,
+    description,
+  );
+  for (const region of [heroRegion, startRegion]) {
+    assert.equal(
+      await region
+        .getByRole("link", { name: "下载桌面版" })
+        .getAttribute("href"),
+      `${new URL(origin).pathname.replace(/\/$/, "")}/download`,
+    );
+    if (!production)
+      assert.equal(
+        await region
+          .getByRole("link", { name: "在线体验" })
+          .getAttribute("href"),
+        `${new URL(origin).pathname.replace(/\/$/, "")}/editor`,
+      );
+  }
   await imagesDecode(page);
   const home = await page.evaluate(() => {
     const hero = document.querySelector("[data-cue-active]");
@@ -122,10 +152,10 @@ try {
   await site.evaluate((element) => { element.scrollTop = 0; });
   await page.waitForFunction(() => document.querySelector("[data-example]").getAnimations()[0]?.playState === "running");
 
-  const homeGitHub = page.getByRole("link", { name: "查看 GitHub 源码" });
+  const homeGitHub = page.getByRole("link", { name: "在 GitHub 上查看" });
   assert.equal(await homeGitHub.getAttribute("href"), github);
   assert.equal(await homeGitHub.getAttribute("target"), "_blank");
-  const developers = page.getByRole("region", { name: "在自己的应用里接入六线猫" });
+  const developers = page.getByRole("region", { name: "将六线猫集成到你的应用中" });
   assert.equal(await developers.getAttribute("id"), "developers");
   const articles = await developers.getByRole("article").all();
   assert.equal(articles.length, 3);
@@ -162,12 +192,12 @@ try {
   }
   const footer = page.getByRole("contentinfo");
   const icp = footer.getByRole("link", { name: "湘ICP备2026058082号-1", exact: true });
-  assert.equal(await footer.innerText(), "六线猫吉他谱编辑器\n·\n湘ICP备2026058082号-1");
+  assert.equal(await footer.innerText(), "六线猫 · 吉他曲谱编辑器\n·\n湘ICP备2026058082号-1");
   assert.deepEqual(await footer.locator("span").last().evaluate((node) => [node.textContent, node.getAttribute("aria-hidden")]), ["·", "true"]);
   assert.equal(await icp.getAttribute("href"), "https://beian.miit.gov.cn/");
   assert.equal(await icp.getAttribute("target"), "_blank");
   const [footerBox, brandBox, icpBox] = await Promise.all([
-    footer.boundingBox(), footer.getByText("六线猫吉他谱编辑器", { exact: true }).boundingBox(), icp.boundingBox(),
+    footer.boundingBox(), footer.getByText("六线猫 · 吉他曲谱编辑器", { exact: true }).boundingBox(), icp.boundingBox(),
   ]);
   assert.equal(brandBox.y, icpBox.y);
   assert.ok(Math.abs((brandBox.x + icpBox.x + icpBox.width) / 2 - (footerBox.x + footerBox.width / 2)) < 1);
@@ -178,11 +208,20 @@ try {
   await icpPage.waitForURL("https://beian.miit.gov.cn/");
   await icpPage.close();
   if (production) {
-    await checkDialog(page, page.getByRole("button", { name: "查看在线示例" }), "查看在线示例");
-    await checkDialog(page, page.getByRole("button", { name: "新建六线谱" }), "新建六线谱");
+    for (const region of [heroRegion, startRegion]) {
+      await checkDialog(
+        page,
+        region.getByRole("button", { name: "在线体验" }),
+        "在线体验",
+      );
+    }
+    await checkDialog(
+      page,
+      page.getByRole("button", { name: "新建曲谱" }),
+      "新建曲谱",
+    );
   } else {
-    assert.equal(new URL(await page.getByRole("link", { name: "查看在线示例" }).getAttribute("href"), origin).href, `${origin}/editor`);
-    const newEntry = page.getByRole("button", { name: "新建六线谱" });
+    const newEntry = page.getByRole("button", { name: "新建曲谱" });
     await newEntry.click();
     const newScore = page.getByRole("dialog", { name: "新建曲谱" });
     await newScore.waitFor();
@@ -199,11 +238,11 @@ try {
     await page.waitForURL(`${origin}/`);
   }
 
-  await page.getByRole("link", { name: "下载桌面编辑器" }).focus();
+  await startRegion.getByRole("link", { name: "下载桌面版" }).focus();
   await page.keyboard.press("Enter");
   await page.waitForURL(`${origin}/download`);
   assert.equal(await page.getByRole("contentinfo").count(), 0);
-  assert.equal(await page.getByRole("navigation", { name: "主导航" }).getByRole("link", { name: "编辑器下载" }).getAttribute("aria-current"), "page");
+  assert.equal(await page.getByRole("navigation", { name: "主导航" }).getByRole("link", { name: "下载桌面版" }).getAttribute("aria-current"), "page");
   assert.equal(await page.getByRole("link", { name: "查看源码" }).getAttribute("href"), github);
   await checkInstallerLinks(page);
   if (production) await checkDialog(page, page.getByRole("button", { name: "在线体验" }), "打开 Web 编辑器");
@@ -248,7 +287,10 @@ try {
   const reduced = await browser.newPage({ viewport, reducedMotion: "reduce" });
   await reduced.goto(origin);
   assert.equal(await reduced.locator("[data-cue-active]").evaluate((element) => element.getAnimations({ subtree: true }).length), 0);
-  await reduced.getByRole("link", { name: "下载桌面编辑器" }).click();
+  await reduced
+    .locator("[data-cue-active]")
+    .getByRole("link", { name: "下载桌面版" })
+    .click();
   await reduced.clock.install();
   const reducedGallery = reduced.getByRole("region", { name: "编辑器画面" });
   await reducedGallery.getByRole("button", { name: "下一张" }).waitFor();
@@ -262,7 +304,10 @@ try {
   const noScript = await browser.newPage({ viewport, javaScriptEnabled: false });
   await noScript.goto(origin);
   assert.equal(await noScript.locator("[data-example]").evaluate((element) => element.getAnimations().length), 0);
-  await noScript.getByRole("link", { name: "下载桌面编辑器" }).click();
+  await noScript
+    .locator("[data-cue-active]")
+    .getByRole("link", { name: "下载桌面版" })
+    .click();
   await noScript.getByRole("heading", { name: "六线谱编辑", exact: true }).waitFor();
   assert.equal(await noScript.getByRole("button", { name: "下一张" }).count(), 0);
   await checkInstallerLinks(noScript);

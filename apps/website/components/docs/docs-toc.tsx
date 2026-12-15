@@ -13,6 +13,19 @@ function readFragment() {
   }
 }
 
+function tocLabel(title: string) {
+  // 狭长的目录优先在方法名与参数列表之间换行。wbr 不改变标题文本、复制结果或链接锚点。
+  const args = title.indexOf("(");
+  if (args < 1) return title;
+  return (
+    <>
+      {title.slice(0, args)}
+      <wbr />
+      {title.slice(args)}
+    </>
+  );
+}
+
 export function DocsToc({ headings }: { headings: readonly DocsHeading[] }) {
   const [activeId, setActiveId] = useState<string>();
   const syncFragment = useRef<(() => void) | null>(null);
@@ -104,7 +117,7 @@ export function DocsToc({ headings }: { headings: readonly DocsHeading[] }) {
               aria-current={activeId === id ? "location" : undefined}
               onClick={(event) => handleClick(event, id)}
             >
-              {title}
+              {tocLabel(title)}
             </a>
           </li>
         ))}

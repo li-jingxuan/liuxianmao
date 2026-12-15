@@ -44,6 +44,11 @@
   --paper: #fff;
   --tint: #edf2ff;
   --mono: ui-monospace, SFMono-Regular, Consolas, monospace;
+  // 概览、使用手册和 API 共享阅读字号。仅在文档容器内生效，保留主站导航和品牌字号。
+  --docs-title-size: 26px;
+  --docs-section-size: 20px;
+  --docs-subtitle-size: 16px;
+  font-size: 14px;
   display: flex;
   min-height: 100dvh;
   height: auto;

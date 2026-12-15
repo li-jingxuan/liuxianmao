@@ -7,7 +7,8 @@ const browser = await chromium.launch({ channel: process.env.LXM_BROWSER_CHANNEL
 const home = (process.env.REQ_NEXT_ORIGIN ?? "http://127.0.0.1:3031").replace(/\/$/, "");
 const editor = `${home}/editor`;
 const viewport = { width: 1440, height: 900 };
-const editorLink = (page) => page.getByRole("link", { name: "查看在线示例" });
+const editorLink = (page) =>
+  page.locator("[data-cue-active]").getByRole("link", { name: "在线体验" });
 const songTitle = (page) => page.getByRole("textbox", { name: "歌曲名称" });
 
 async function openSongSettings(page) {
@@ -25,12 +26,29 @@ try {
   const reader = await browser.newPage({ viewport, javaScriptEnabled: false });
   assert.equal((await reader.goto(home, { waitUntil: "domcontentloaded" })).status(), 200);
   const text = await reader.getByRole("main").innerText();
-  for (const fact of ["六线猫是一款可以在线使用的吉他曲谱编辑器", "六线谱（TAB）", "简谱", "歌词", "和弦指法", ".lxm", "文件 → 导入曲谱", "A4 谱页导出为 PNG", "浏览器打印窗口并另存为 PDF", "React 19 和 React DOM 19", "播放计划", "尚未发布到公共 npm 注册表"]) {
+  for (const fact of [
+    "免费开源的吉他曲谱编辑器",
+    "六线谱（TAB）",
+    "简谱",
+    "歌词",
+    "和弦指法",
+    ".lxm",
+    "快速上手",
+    "边写边听",
+    "A4 导出效果",
+    "导出 PNG 图片",
+    "通过打印另存为 PDF",
+    "React 19",
+    "播放计划",
+    "尚未发布至 npm",
+  ]) {
     assert.ok(text.includes(fact), `首页可见正文缺少 ${fact}`);
   }
   assert.equal(await reader.locator("#demo").count(), 0);
   assert.equal(await reader.getByText("曲谱示例与开发者接入", { exact: true }).count(), 0);
-  await reader.getByRole("heading", { name: "在自己的应用里接入六线猫" }).waitFor();
+  await reader
+    .getByRole("heading", { name: "将六线猫集成到你的应用中" })
+    .waitFor();
   for (const name of ["@liuxianmao/lxm-editor-react", "@liuxianmao/lxm-editor", "$lxm-editor"]) {
     await reader.locator("#developers").getByText(name, { exact: true }).waitFor();
   }
@@ -68,6 +86,8 @@ try {
 
   const reopened = await browser.newPage({ viewport });
   await reopened.goto(editor, { waitUntil: "domcontentloaded" });
+  // 直达编辑页时，服务端先输出静态菜单。确认歌曲面板已能响应，避免水合前点击文件菜单。
+  await openSongSettings(reopened);
   await openScoreImport(reopened, { name, mimeType: "application/json", buffer });
   const importer = reopened.getByRole("dialog", { name: "导入曲谱" });
   await importer.getByText(title, { exact: true }).waitFor();

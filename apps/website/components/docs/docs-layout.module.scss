@@ -12,7 +12,7 @@
 }
 
 .overview {
-  padding-block: 44px 60px;
+  padding-block: 32px 44px;
 }
 
 .hero {
@@ -20,21 +20,20 @@
   grid-template-columns: minmax(0, 1.06fr) minmax(0, 1fr);
   align-items: center;
   gap: 78px;
-  padding: 32px 46px 30px;
+  padding: 24px 40px;
   border: 1px solid #dae3f7;
   border-radius: 14px;
   background: #f0f4ff;
 
   h1 {
-    font-size: 54px;
+    font-size: var(--docs-title-size);
     font-weight: 750;
-    letter-spacing: -0.055em;
+    letter-spacing: -0.025em;
   }
   p {
     max-width: 470px;
-    margin: 14px 0 26px;
+    margin: 10px 0 20px;
     color: var(--muted);
-    font-size: 17px;
   }
 }
 
@@ -64,12 +63,12 @@
 .catalog {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  margin-top: 38px;
+  margin-top: 28px;
   border-block: 1px solid var(--line);
   background: var(--paper);
 
   section {
-    padding: 25px 36px 20px;
+    padding: 20px 32px 16px;
   }
   section + section {
     border-left: 1px solid var(--line);
@@ -79,7 +78,7 @@
     display: flex;
     align-items: center;
     gap: 12px;
-    font-size: 24px;
+    font-size: var(--docs-section-size);
     letter-spacing: -0.025em;
 
     svg {
@@ -104,7 +103,6 @@
     column-gap: 18px;
     padding: 6px 0;
     color: var(--blue);
-    font-size: 16px;
     font-weight: 650;
   }
 
@@ -132,7 +130,7 @@
 }
 
 .missing h1 {
-  font-size: 30px;
+  font-size: var(--docs-title-size);
   font-weight: 600;
   letter-spacing: -0.045em;
   margin: 15px 0;
@@ -145,12 +143,12 @@
 
   h2 {
     margin-bottom: 9px;
-    font-size: 14px;
+    font-size: var(--docs-subtitle-size);
   }
   a {
     display: block;
-    padding: 5px 0;
-    font-size: 14px;
+    padding: 4px 0;
+    line-height: 1.6;
     color: var(--muted);
   }
   a:is(:hover, [aria-current]) {

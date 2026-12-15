@@ -17,7 +17,7 @@ export function NewScoreEntry({
   const [status, setStatus] = useState<"idle" | "loading" | "error">("idle");
   const label = (
     <>
-      新建六线谱
+      新建曲谱
       <ArrowRight size={16} aria-hidden="true" />
     </>
   );
@@ -25,7 +25,7 @@ export function NewScoreEntry({
     return (
       <ReleaseEntry
         className={className}
-        title="新建六线谱"
+        title="新建曲谱"
         notice={webReleaseNotice}
         closeLabel="返回首页"
       >
@@ -52,7 +52,7 @@ export function NewScoreEntry({
         aria-busy={status === "loading"}
         onClick={loadActions}
       >
-        {status === "error" ? "重试新建六线谱" : label}
+        {status === "error" ? "重试新建曲谱" : label}
       </button>
       <span className="sr-only" role="status">
         {status === "loading" && "正在加载新建曲谱表单"}

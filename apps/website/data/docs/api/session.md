@@ -1,6 +1,6 @@
 ## 接入示例 {#example}
 
-按 [React 快速接入](/docs/api/react)安装依赖和样式。用下面的组件替换 `App`，输入为 [理想.lxm](/docs/ideal.lxm) 的 UTF-8 文本。也可以不传初始值，从工作区导入。
+按 [React 快速接入](/docs/api/react) 安装依赖，用下面的组件替换 `App`。如果已读取 [理想.lxm](/docs/ideal.lxm)，将 UTF-8 解码后的文本作为 `initial` 属性传入。也可以省略 `initial`，挂载后从工作区导入曲谱。
 
 ```tsx App.tsx
 "use client";
@@ -24,16 +24,20 @@ export default function App({ initial }: { initial?: string }) {
 
 ### createEditorSession(input?, options?) {#create-session}
 
-省略 `input` 时创建空会话。传入 JSON 文本或文档对象时，要求 Schema 8、单轨且至少一个小节。初始加载失败时会话保持为空，`onError` 接收错误。
+省略 `input` 时创建空会话。传入 JSON 文本或文档对象时，要求 Schema 8、单轨且至少包含一个小节。旧谱可通过[内置导入面板](/docs/api/files#import)迁移。初始加载失败时会话保持为空，`options.onError` 接收包含 `message` 的错误事件。
 
 ### LxmEditor {#editor}
 
-传入稳定的 `session`，给容器明确的高度。整页模式可传 `fullPage` 并导入 `@liuxianmao/lxm-editor-react/page.css`。Next.js 中请在客户端组件内创建会话。
+给容器明确的高度，并在组件重新渲染时保持 `session` 引用稳定。使用 Next.js 时，在客户端组件内创建会话。若编辑器占满整个窗口，传入 `fullPage`，保留 `styles.css` 并额外导入 `@liuxianmao/lxm-editor-react/page.css`。
 
 ### session.replaceDocument(input) {#replace}
 
-初始值只在创建时读取。挂载后用此方法换谱，成功后清空选区、剪贴板和历史。失败时保留原文档和历史，错误来自返回值的 `errors`。
+示例只在初始化时读取 `initial`。异步获取曲谱或切换文件时，调用 `session.replaceDocument(input)`，输入要求与创建会话时相同。换谱前先保存需要保留的修改。
+
+成功时 `ok` 为 `true`，会话清空原选区、剪贴板和历史，并发出 `reason` 为 `replace` 的[变更事件](/docs/api/events#change)。校验失败时 `ok` 为 `false`，原文档和历史保持不变，可从 `errors` 读取原因。
 
 ### session.execute(command) {#execute}
 
-同步执行 Core 命令，空会话返回 `null`。用 `session.undo()` 和 `session.redo()` 切换快照。自定义工具栏内请调用工具栏提供的 `execute`。
+同步执行一条 [Core 编辑命令](/docs/api/commands#apply)。空会话返回 `null`，有文档时先检查结果的 `ok`，成功后再看 `changed`。会话自动记录实际修改，调用 `session.undo()` 和 `session.redo()` 即可撤销和重做。
+
+工作区内的自定义按钮请使用[工具栏提供的 `execute`](/docs/api/toolbar#tool-command)，以便在提交前检查草稿并等待用户确认。

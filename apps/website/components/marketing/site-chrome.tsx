@@ -34,19 +34,19 @@ export function SiteNav({
               href="/"
               aria-current={active === "home" ? "page" : undefined}
             >
-              产品首页
+              首页
             </Link>
             <Link
               href="/download"
               aria-current={active === "download" ? "page" : undefined}
             >
-              编辑器下载
+              下载桌面版
             </Link>
             <Link
               href="/docs"
               aria-current={active === "docs" ? "location" : undefined}
             >
-              文档库
+              使用文档
             </Link>
             {showHomeGuitarAdvancedLink &&
               active === "home" &&
@@ -64,7 +64,7 @@ export function SiteFooter({ icpNumber }: { icpNumber?: string }) {
   return (
     <footer className={styles.footer}>
       <div className={`${styles.wrap} ${styles.footerInner}`}>
-        <span>六线猫吉他谱编辑器</span>
+        <span>六线猫 · 吉他曲谱编辑器</span>
         {/* 备案号为空时仅显示品牌文字。中点用于视觉分隔，读屏仍可直接读取备案链接。 */}
         {icpNumber && (
           <>

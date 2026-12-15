@@ -91,7 +91,7 @@ mkdirSync(out, { recursive: true });
   try {
     await goto("/");
     await shot("home");
-    await role("link", "文档库").first().click();
+    await role("link", "使用文档").click();
     await role("heading", "使用帮助").waitFor();
     await role("heading", "API 文档").waitFor();
     await checkPage("/docs");

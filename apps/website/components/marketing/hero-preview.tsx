@@ -42,7 +42,7 @@ export function HeroPreview({ children, workbench, workbenchSrcSet, title, ideal
         <figure className={styles.window}>
           <figcaption>
             <span className={styles.windowLights} aria-hidden="true"><i /><i /><i /></span>
-            编辑工作台
+            六线猫编辑器
           </figcaption>
           <div className={styles.scoreFrame}>
             {/* 按桌面布局的最大展示宽度选择版本。浏览器从首屏 HTML 直接以高优先级请求选中的图片。 */}

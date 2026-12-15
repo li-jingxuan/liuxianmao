@@ -23,20 +23,43 @@ import {
 import { readWebsiteRelease, webReleaseNotice } from "../lib/website-release";
 
 function homeDescription(webEditorOpen: boolean) {
-  // 简介与首页入口使用同一发布开关。关闭期间只移除「在线」两字，元描述和结构化数据仍沿用同一份文案。
-  return `六线猫是一款吉他谱制作软件，支持${webEditorOpen ? "在线编辑" : "编辑"}吉他六线谱（TAB），添加简谱、歌词与和弦指法。可以试听曲谱、保存 .lxm 原谱或导出 A4 谱页，也提供 Windows 和 macOS 桌面版下载。`;
+  // 搜索摘要和结构化数据共用文案，桌面版单独发布时不承诺可在浏览器写谱。
+  return `六线猫是一款免费开源的吉他曲谱编辑器。你可以${webEditorOpen ? "在线" : ""}制作六线谱（TAB），添加简谱、歌词与和弦指法，随时试听并导出 A4 谱页。提供 Windows 和 macOS 桌面版下载。`;
 }
 
 export function generateMetadata(): Metadata {
+  const { webEditor } = readWebsiteRelease();
   return {
-    title: "六线猫｜吉他六线谱编辑器",
-    description: homeDescription(readWebsiteRelease().webEditor),
+    title: `六线猫｜免费开源的吉他曲谱编辑器${webEditor ? "，在线制作吉他谱" : ""}`,
+    description: homeDescription(webEditor),
     alternates: { canonical: siteUrls.home },
   };
 }
 
 // 首页和下载页从运行环境读取同一份发布配置，standalone 镜像无需重建即可接入确认的资源。
 export const dynamic = "force-dynamic";
+
+// 首屏与流程末尾共用两个主入口。在线体验关闭时两处都沿用发布提示，
+// 由 ReleaseEntry 分别生成弹窗 ID，确保键盘关闭后焦点回到对应按钮。
+function StartActions({ webEditor }: { webEditor: boolean }) {
+  return (
+    <>
+      <Link className={`${site.cta} ${styles.downloadEntry}`} href="/download">
+        <MarketingIcon name="download" />
+        下载桌面版
+      </Link>
+      <ReleaseEntry
+        className={`${site.cta} ${styles.webEntry}`}
+        href={webEditor ? "/editor" : undefined}
+        title="在线体验"
+        notice={webReleaseNotice}
+        closeLabel="返回首页"
+      >
+        在线体验
+      </ReleaseEntry>
+    </>
+  );
+}
 
 export default function HomePage() {
   const release = readWebsiteRelease();
@@ -46,19 +69,19 @@ export default function HomePage() {
       ...media.tablature,
       title: "六线谱",
       alt: "六根弦上的品位数字和节奏符号",
-      description: "在弦格上写下品位与节奏。",
+      description: "点选弦线，输入品位，写下指尖的旋律与节奏。",
     },
     {
       ...media.chords,
       title: "和弦指法",
       alt: "吉他和弦指法图",
-      description: "把和弦图放在对应的拍点上。",
+      description: "从和弦库中选择指法，也可以绘制自己的和弦图。",
     },
     {
       ...media.lyrics,
       title: "简谱与歌词",
       alt: "逐拍对齐的简谱与歌词",
-      description: "让旋律和唱词随拍点对齐。",
+      description: "为旋律配上歌词，按拍对齐，方便跟唱。",
     },
   ];
   // 接入指南交由站内文档库维护。Skill 安装说明仍对应 GitHub 上已公开的候选版快照。
@@ -66,30 +89,30 @@ export default function HomePage() {
   const integrationPackages = [
     {
       technology: "React Components",
-      title: "嵌入现成的编辑器",
+      title: "嵌入曲谱编辑器",
       name: "@liuxianmao/lxm-editor-react",
       description: (
         <>
-          在使用 React 19 和 React DOM 19 的应用中嵌入写谱工作区。
+          在 React 19 应用中集成六线猫编辑器。
           <br />
-          自带工具栏、属性侧栏、试听和 <code>.lxm</code> 导入导出。
+          内置工具栏和属性面板，支持试听与曲谱文件导入导出。
         </>
       ),
-      guide: "查看 React 接入指南",
+      guide: "React 接入指南",
       href: "/docs/api/react",
     },
     {
       technology: "JavaScript Core",
-      title: "处理曲谱或自建界面",
+      title: "构建自己的曲谱应用",
       name: "@liuxianmao/lxm-editor",
       description: (
         <>
           在 Node.js 中读写和校验 <code>.lxm</code> 曲谱。
           <br />
-          也可用编辑命令、谱面布局和播放计划搭建自己的界面。
+          提供曲谱编辑、谱面布局和播放计划等核心能力。
         </>
       ),
-      guide: "查看 Core 使用指南",
+      guide: "Core 使用指南",
       href: "/docs/api/core",
     },
   ];
@@ -116,32 +139,22 @@ export default function HomePage() {
           ideal={release.idealPreview}
         >
           <div className={styles.heroCopy}>
-            <p className={styles.productName}>六线猫吉他六线谱编辑器</p>
+            <p className={styles.productName}>免费开源的吉他曲谱编辑器</p>
             <h1 style={{ fontSize: "55px" }} id="hero-title">
               六线猫
               <br />
               给灵感上弦
             </h1>
-            {/* 首屏正文和入口共用发布开关，Web 编辑器关闭时只描述桌面端可用能力。 */}
             <p className={styles.intro}>
-              六线猫是一款{release.webEditor ? "可以在线使用的" : "桌面"}
-              吉他曲谱编辑器，同一份曲谱可写六线谱（TAB）、简谱、歌词和和弦指法，还能试听。
+              专注于吉他曲谱创作，简洁直观，快速上手。
+              <br />
+              在同一份谱里编写六线谱（TAB）和简谱，
+              <br />
+              填上歌词，标注和弦指法，边写边听。
             </p>
             <div className={styles.heroActions}>
-              <Link className={`${site.cta} ${styles.light}`} href="/download">
-                <MarketingIcon name="download" />
-                下载桌面编辑器
-              </Link>
-              <ReleaseEntry
-                className={`${site.cta} ${styles.webEntry}`}
-                href={release.webEditor ? "/editor" : undefined}
-                title="查看在线示例"
-                notice={webReleaseNotice}
-                closeLabel="返回首页"
-              >
-                查看在线示例
-              </ReleaseEntry>
-              {/* 在线示例和新建曲谱共用 Web 编辑器发布开关。 */}
+              <StartActions webEditor={release.webEditor} />
+              {/* 新建曲谱只在首屏提供，保留唯一的表单和编辑会话入口。 */}
               <NewScoreEntry
                 className={`${site.cta} ${styles.newEntry}`}
                 open={release.webEditor}
@@ -152,7 +165,7 @@ export default function HomePage() {
 
         <section className={styles.scoreSection} aria-labelledby="score-title">
           <h2 className={styles.sectionHeading} id="score-title">
-            一张谱里的细节
+            一张谱，写下完整的编配
           </h2>
           <div className={styles.details}>
             {details.map(({ src, width, height, alt, title, description }) => (
@@ -175,28 +188,31 @@ export default function HomePage() {
 
         <section className={styles.workflow} aria-labelledby="workflow">
           <div className={styles.workflowCopy}>
-            <h2 id="workflow">写谱、试听、导出</h2>
+            <h2 id="workflow">三步，写出你的第一份吉他谱</h2>
             <ol className={styles.steps} role="list">
               <li>
-                <h3>在电脑上起谱</h3>
+                <h3>新建曲谱</h3>
                 <p>
-                  新建曲谱，填上曲名，选好调号与拍号。也可以打开已有的 .lxm
-                  文件接着写。
+                  填写曲名，设置调号与拍号，就可以开始写谱。
+                  <br />
+                  也可以打开已有的曲谱继续创作。
                 </p>
               </li>
               <li>
-                <h3>写一段，听一遍</h3>
+                <h3>边写边听</h3>
                 <p>
-                  点选弦格输入品位，再设定音符时值。从选中的小节试听，听一听节奏是否合意。
+                  点选弦线输入品位，再调整音符时值。
+                  <br />
+                  从选中的小节开始试听，听听刚写下的旋律。
                 </p>
               </li>
               {/* 可编辑原谱与成品用途不同。PDF 由浏览器打印窗口生成，与编辑器的 PNG 导出是两个入口。 */}
               <li>
-                <h3>留下原谱，带走谱页</h3>
+                <h3>保存与分享</h3>
                 <p>
-                  导出 <code>.lxm</code> 保存可编辑原谱，通过「文件 →
-                  导入曲谱」继续修改。分享时可把 A4 谱页导出为 PNG。需要 PDF
-                  时，从「导出 → 打印」打开浏览器打印窗口并另存为 PDF。
+                  保存为 <code>.lxm</code> 曲谱文件，方便下次编辑。
+                  <br />
+                  导出 PNG 图片，或通过打印另存为 PDF，分享给琴友。
                 </p>
               </li>
             </ol>
@@ -220,17 +236,31 @@ export default function HomePage() {
               </div>
             </div>
             <figcaption>
-              <strong>{media.title}</strong>
-              <span>A4 导出实样 · 第 1 页</span>
+              <strong>{media.title}吉他谱</strong>
+              <span>A4 导出效果</span>
             </figcaption>
           </figure>
         </section>
 
+        <section className={styles.start} aria-labelledby="start-title">
+          <div>
+            <h2 id="start-title">把想弹的，写成谱。</h2>
+            <p>从一段旋律开始，写下属于你的吉他谱。</p>
+          </div>
+          <div className={styles.startActions}>
+            <StartActions webEditor={release.webEditor} />
+          </div>
+        </section>
+
         <section className={styles.openSource} aria-labelledby="source-heading">
           <MarketingIcon name="github" size={20} />
-          <h2 id="source-heading">开源六线谱编辑器</h2>
+          <h2 id="source-heading">免费使用，开放源码</h2>
+          <p>
+            编辑器内核与 React 组件采用 MIT
+            许可开源。欢迎反馈问题、提出建议或参与开发。
+          </p>
           <a href={release.github} target="_blank" rel="noopener noreferrer">
-            查看 GitHub 源码
+            在 GitHub 上查看
           </a>
         </section>
 
@@ -240,7 +270,7 @@ export default function HomePage() {
           id="developers"
           aria-labelledby="developers-title"
         >
-          <h2 id="developers-title">在自己的应用里接入六线猫</h2>
+          <h2 id="developers-title">将六线猫集成到你的应用中</h2>
           <div className={styles.integrationPackages}>
             <div className={styles.integrationPackageGrid}>
               {integrationPackages.map(
@@ -268,18 +298,17 @@ export default function HomePage() {
             </div>
             {/* 公共 npm 正式发布后同步更新状态说明与指南链接，避免将候选包步骤当作公开安装命令。 */}
             <p className={styles.integrationReleaseNote}>
-              两个包的 1.0 正式版尚未发布到公共 npm
-              注册表。候选包的安装方式见各包指南。
+              两个包的 1.0 正式版尚未发布至
+              npm，候选版本的安装方式请参阅对应指南。
             </p>
           </div>
 
           <article className={styles.integrationSkill}>
             <div>
               <p className={styles.integrationTechnology}>Agent Skill</p>
-              <h3>让编码助手协助接入</h3>
+              <h3>使用 AI 编码助手接入</h3>
               <p className={styles.integrationSkillDescription}>
-                将 <code>lxm-editor</code> 加入编码助手的 Skill 目录，让它参考
-                Core 和 React 的 API 与示例，协助你接入。
+                安装六线猫 Skill，让编码助手参考 API 文档与示例完成集成。
               </p>
             </div>
             <div className={styles.integrationSkillExample}>
@@ -296,7 +325,7 @@ export default function HomePage() {
                 target="_blank"
                 rel="noopener noreferrer"
               >
-                查看 Skill 安装与调用
+                Skill 使用指南
                 <ExternalLink size={14} strokeWidth={1.6} aria-hidden="true" />
                 <span className="sr-only">（在新标签页打开）</span>
               </a>
