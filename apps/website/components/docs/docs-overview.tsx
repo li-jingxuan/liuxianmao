@@ -4,7 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { docsGroups } from "../../lib/docs/catalog";
 import { docsName } from "../../lib/docs/seo";
-import { marketingAsset } from "../marketing/marketing-assets";
+import { sitePath } from "../../lib/site-path";
 import site from "../marketing/site.module.scss";
 import styles from "./docs-layout.module.scss";
 import { DocsSearch } from "./docs-search";
@@ -25,15 +25,17 @@ export function DocsOverview(): ReactElement {
           <DocsSearch variant="overview" />
         </div>
         <figure className={styles.sample}>
+          {/* 取自使用手册 guide/overview.webp 的前两行，和「初识六线猫」展示同一份《理想》。
+              这里只展示静态选段，不随首页样谱切换，也不改变原谱下载和试听的开放范围。 */}
           <Image
-            src={marketingAsset("gallery-tab.webp")}
-            width={914}
-            height={435}
-            alt="六线猫编辑器渲染的六线谱，品位数字排列在弦线上"
+            src={sitePath("/assets/docs/ideal-tablature.webp")}
+            width={1371}
+            height={653}
+            alt="《理想》前十小节六线谱，弦线上方标有和弦指法图"
             loading="eager"
             unoptimized
           />
-          <figcaption>《风吹过山谷》六线谱选段</figcaption>
+          <figcaption>《理想》六线谱选段</figcaption>
         </figure>
       </div>
       <div className={styles.catalog}>

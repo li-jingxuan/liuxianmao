@@ -355,6 +355,18 @@ const save = (name, data) =>
     const screenshot = async (name) =>
       page.screenshot({ path: join(out, name + "-no-js.png") });
     await page.locator('main a[href$="/api/core"]').waitFor();
+    // BUG-106 同时核对图注和浏览器实际加载的谱图，防止只改曲名或遗漏静态资源。
+    const sample = page.locator("main figure");
+    assert.equal(
+      await sample.locator("figcaption").innerText(),
+      "《理想》六线谱选段",
+    );
+    const tablature = sample.getByRole("img", { name: /《理想》/ });
+    assert.equal(
+      await tablature.getAttribute("src"),
+      "/assets/docs/ideal-tablature.webp",
+    );
+    await tablature.evaluate((img) => img.decode());
     await screenshot("docs");
     // 从概览进入三条接入路径。通过 HTML 链接和章节片段读到答案，不依赖站内搜索或客户端路由。
     for (const [entry, topic, id, answer] of [

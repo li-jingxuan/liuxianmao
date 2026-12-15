@@ -1,5 +1,9 @@
 # REQ-010 六线猫 v1.x 宣传片《这一拍，你会多弹一个音吗？》
 
+**新版提案 05**　[《理想》90 秒逐镜表](storyboard-05.md) · [12 张关键帧](storyboard-05.webp) · [Guitar Pro 7.5 参考片拆镜](guitar-pro-reference.md)
+
+05 版以满屏实机操作和连续琴声为主，拆拍补音压至 8 秒。以下视频、审片页和口播稿仍对应 04 版，作为对照保留。
+
 **动态分镜 04 · 90 秒 · 33 镜**　[本地审片页](prototype/index.html) · [抖音竖屏 MP4](prototype/douyin.mp4) · [B 站横屏 MP4](prototype/bilibili.mp4) · [录制与拼接单](recording.md) · [旁白字幕](prototype/narration.srt)
 
 将 `prototype` 目录保存在一起，双击 `index.html` 即可离线审片。右侧选择镜号，点「回看接缝」检查入点前后各 1.5 秒。第一镜默认回看 A 到 B。切换横竖屏保留进度。用空格播放或暂停，左右方向键切镜，英文逗号和句号逐帧看。
