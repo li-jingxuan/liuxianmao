@@ -6,6 +6,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends python3 make g+
     && npm install --global pnpm@9.15.9
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml .npmrc ./
 COPY apps/server/ apps/server/
+# 独立构建服务端也需要本次发布对应的和弦库，构建脚本只将清单和指定版本装入 dist。
+COPY apps/website/public/assets/chords/ apps/website/public/assets/chords/
 # Core 构建需要工作区的 TypeScript 和 ESLint 配置。先生成 Core 的 ESM 入口，再编译服务。
 # 按包的 files 清单收集产物和迁移，开发工具和 koa-logger 留在构建阶段。
 COPY packages/lxm-editor/ packages/lxm-editor/
@@ -21,7 +23,8 @@ WORKDIR /opt/server
 ENV NODE_ENV=production
 COPY --from=build /opt/server/ ./
 USER node
-# 在最终镜像中加载已编译的服务和 Core、用 sharp 处理一像素图片，并把随包发布的迁移跑在内存 SQLite 上。
+# 在最终镜像中离线校验随包发布的和弦清单、版本及完整指法，防止部署时丢件。
+# 同时加载已编译的服务和 Core、用 sharp 处理一像素图片，并把迁移跑在内存 SQLite 上。
 # 这些检查无需 API_KEY，也不会写入将来挂载的 DATA_DIR。
 RUN node --input-type=module -e '\
     import "./dist/server.js"; \
@@ -32,6 +35,8 @@ RUN node --input-type=module -e '\
     import { drizzle } from "drizzle-orm/better-sqlite3"; \
     import { readMigrationFiles } from "drizzle-orm/migrator"; \
     import { runMigrations } from "./dist/db/migrate.js"; \
+    import { verifyChordCatalog } from "./dist/image-to-lxmscore/score/chord-catalog.js"; \
+    verifyChordCatalog(); \
     await sharp(Buffer.from([0, 0, 0]), { raw: { width: 1, height: 1, channels: 3 } }).png().toBuffer(); \
     if (!readMigrationFiles({ migrationsFolder: "drizzle" }).length) throw new Error("缺少 SQLite 迁移"); \
     const sqlite = new Database(":memory:"); \

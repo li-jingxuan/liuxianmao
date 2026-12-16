@@ -142,9 +142,12 @@ async function startServer(): Promise<void> {
       logger,
       devRequestLogger,
       recognition: {
+        logger,
         artifacts,
         quota,
-        model: apiKey ? createRecognitionModel(apiKey, modelId) : undefined,
+        model: apiKey
+          ? createRecognitionModel(apiKey, modelId, logger)
+          : undefined,
         shutdownSignal: stopping.signal
       }
     })

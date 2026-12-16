@@ -10,13 +10,14 @@ import {
 } from 'react'
 import { useStore } from 'zustand'
 import { Button } from 'antd'
-import { ChevronLeft, GripVertical, Plus } from 'lucide-react'
-import type { RecognitionReview } from '../../score-recognition'
+import { ChevronLeft, GripVertical, ImagePlus, Plus } from 'lucide-react'
 import { useEditorSessionStore } from '../../stores/editor-store'
 import { ScoreFileDialog } from '../output/ScoreFileDialog'
 import type { useScoreFileFlow } from '../output/use-score-file-flow'
 import { captureEditorVersion } from '../session/editor-session-version'
-import { AccessAction, AccessGate, QuotaMeter } from './access'
+import { AccessAction, AccessGate, QuotaMeter, TabArt } from './access'
+import { RecognitionIcon } from './RecognitionIcon'
+import { RecognitionOutcome } from './RecognitionOutcome'
 import {
   maxPages,
   readyQuota,
@@ -76,25 +77,24 @@ function Reason({ number, text }: { number: number; text: string }) {
   )
 }
 
-/** 复核是整谱成功后的提示。少量原因直接展示，长列表默认收起，取件按钮始终留在列表外。 */
-function ReviewList({ reviews }: { reviews: readonly RecognitionReview[] }) {
+/** 后页可能先完成，进度只统计已识别的页数，失败页和重复的合谱事件都不能推进进度。 */
+function Progress({ pages }: { pages: RecognitionPage[] }) {
+  const done = pages.filter((page) => page.status === '已识别，待合谱').length
   return (
-    <details className={styles.reviews} open={reviews.length <= 2}>
-      <summary>已自动处理 {reviews.length} 项，请对照原图复核</summary>
-      <ul>
-        {reviews.map(
-          ({ pageNumber, measureNumber, beatNumber, message }, i) => (
-            <li key={i}>
-              <b>
-                第 {pageNumber} 页 · 整谱第 {measureNumber} 小节
-                {beatNumber !== undefined && ` 第 ${beatNumber} 拍`}
-              </b>
-              {message}
-            </li>
-          )
-        )}
-      </ul>
-    </details>
+    <section className={styles.band} role='status'>
+      <h2>
+        <RecognitionIcon />
+        {done === pages.length ? '正在合成整谱' : 'AI 正在识谱'}
+      </h2>
+      <p>
+        已识别 {done} / {pages.length} 页
+      </p>
+      <div aria-hidden='true'>
+        {pages.map((page, index) => (
+          <i key={page.id} data-done={index < done} />
+        ))}
+      </div>
+    </section>
   )
 }
 
@@ -324,9 +324,7 @@ export function RecognitionPanel({
         <div className={access ? styles.pageInfo : undefined}>
           <div className={styles.meta}>
             <b>第 {number} 页</b>
-            {(page.status || access) && (
-              <small>{page.status ?? '待提交'}</small>
-            )}
+            {!result && page.status && <small>{page.status}</small>}
           </div>
           <span className={styles.filename} title={page.file.name}>
             {page.file.name}
@@ -357,11 +355,11 @@ export function RecognitionPanel({
           <button
             type='button'
             className={styles.link}
-            aria-label={`下载，第 ${number} 页入口，保存 ${pages.length} 页合并曲谱`}
+            aria-label={`下载整谱，第 ${number} 页入口`}
             disabled={!!fetching}
             onClick={() => void batch.retrieve('file')}
           >
-            下载
+            下载整谱
           </button>
         )}
       </li>
@@ -369,7 +367,7 @@ export function RecognitionPanel({
   }
   function actionLabel() {
     if (running) return '取消转换'
-    if (result) return '＋ 新转换任务'
+    if (result) return '新转换任务'
     if (exhausted) return '今日次数已用完'
     if (phase === 'repair') return `重新提交完整 ${pages.length} 页`
     if (phase === 'expired') return '重新提交图片'
@@ -379,21 +377,30 @@ export function RecognitionPanel({
   }
 
   function usage() {
-    if (running) return `正在识谱，成功后扣 ${pages.length} 张。`
+    if (running) return `转换成功后扣 ${pages.length} 张`
     if (result)
       return exhausted
         ? '今日可用次数已用完，次日 0 点刷新。仍可下载或打开本次结果。'
-        : `转换成功，本次使用 ${pages.length} 张。`
+        : undefined
     if (exhausted) return '今日可用次数已用完，次日 0 点刷新'
     if (insufficient && quota)
       return `本批需要 ${pages.length} 张，当前还可转换 ${quota.remaining} 张。`
     if (pages.length && editing)
       return `本批 ${pages.length} 张，成功后扣 ${pages.length} 张`
+    if (!pages.length) return '整谱转换成功后按张扣减'
   }
+
+  const hint = access && usage()
+  const pageList = (
+    <ol ref={list} aria-label='按提交顺序排列的谱页'>
+      {pages.map(row)}
+    </ol>
+  )
 
   return (
     <aside
       data-recognition-panel
+      data-intro={showGate && (gate === 'guest' || gate === 'first')}
       id={id}
       className={styles.panel}
       hidden={!open}
@@ -411,6 +418,7 @@ export function RecognitionPanel({
     >
       <header>
         <h2 id={`${id}-title`} tabIndex={-1}>
+          <RecognitionIcon size={21} />
           AI 图片识谱
         </h2>
         <button type='button' aria-label='收起图片识谱' onClick={onClose}>
@@ -425,124 +433,131 @@ export function RecognitionPanel({
         />
       ) : (
         <>
-          <div className={styles.scroll}>
-            <p>
-              上传同一首曲子的连续六线谱，AI 将按页序合成一份 <code>.lxm</code>{' '}
-              曲谱。
-            </p>
-            <small>静态 PNG、JPEG、WebP · 每张 ≤ 10 MiB</small>
-            <div className={styles.listHead}>
-              <strong>谱页顺序</strong>
-              <span>
-                {pages.length} / {maxPages}
-              </span>
-            </div>
-            {editing && pages.length > 1 && (
-              <p className={styles.hint}>拖动谱页排序，或在排序柄上按 ↑ ↓。</p>
-            )}
-            <ol ref={list} aria-label='按提交顺序排列的谱页'>
-              {pages.map(row)}
-            </ol>
-            {editing && canSelect && (
-              <button
-                type='button'
-                ref={pick}
-                className={styles.pick}
-                disabled={pages.length >= maxPages}
-                onClick={() => selectable.current?.click()}
-              >
-                <Plus size={14} />
-                添加图片
-              </button>
-            )}
-            {canSelect && (
+          {/* 切换阶段时从顶部呈现进度或成品，切换历史时保留当前滚动和折叠状态。 */}
+          <div className={styles.scroll} key={phase}>
+            {result ? (
+              <div ref={reply}>
+                <RecognitionOutcome
+                  result={result}
+                  fetching={!!fetching}
+                  openScore={openScore}
+                  retrieve={batch.retrieve}
+                >
+                  {pageList}
+                </RecognitionOutcome>
+              </div>
+            ) : (
               <>
-                <input
-                  type='file'
-                  hidden
-                  multiple
-                  ref={selectable}
-                  accept={imageTypes}
-                  aria-label='选择谱页图片'
-                  onChange={(event) => {
-                    batch.select(Array.from(event.target.files ?? []))
-                    event.target.value = ''
-                  }}
-                />
-                <input
-                  type='file'
-                  hidden
-                  ref={replacement}
-                  accept={imageTypes}
-                  aria-label='选择替换图片'
-                  onChange={(event) => {
-                    batch.select(
-                      Array.from(event.target.files ?? []),
-                      target.current
-                    )
-                    event.target.value = ''
-                    requestAnimationFrame(() =>
-                      (
-                        list.current?.querySelector<HTMLButtonElement>(
-                          '[data-replace]'
-                        ) ?? send.current
-                      )?.focus()
-                    )
-                  }}
-                />
+                {running ? (
+                  <Progress pages={pages} />
+                ) : pages.length ? (
+                  <div className={styles.listHead}>
+                    <strong>谱页顺序</strong>
+                    <span>
+                      {pages.length} / {maxPages}
+                    </span>
+                  </div>
+                ) : (
+                  <div className={styles.upload}>
+                    <h2>上传六线谱</h2>
+                    <p>
+                      选择同一首歌的 1–5 张连续谱页，AI
+                      会按你排好的顺序合成一份曲谱。
+                    </p>
+                  </div>
+                )}
+                {editing && pages.length > 1 && (
+                  <p className={styles.hint}>
+                    拖动谱页排序，或在排序柄上按 ↑ ↓。
+                  </p>
+                )}
+                {pageList}
+                {editing && canSelect && (
+                  <>
+                    <button
+                      type='button'
+                      ref={pick}
+                      className={pages.length ? styles.pick : styles.empty}
+                      disabled={pages.length >= maxPages}
+                      onClick={() => selectable.current?.click()}
+                    >
+                      {pages.length ? (
+                        <>
+                          <Plus size={14} aria-hidden />
+                          添加图片
+                        </>
+                      ) : (
+                        <>
+                          <TabArt className={styles.thumb} />
+                          <span>
+                            <ImagePlus size={17} aria-hidden />
+                            选择图片
+                          </span>
+                        </>
+                      )}
+                    </button>
+                    <small>静态 PNG、JPEG、WebP · 每张 ≤ 10 MiB</small>
+                  </>
+                )}
+                {canSelect && (editing || phase === 'repair') && (
+                  <>
+                    <input
+                      type='file'
+                      hidden
+                      multiple
+                      ref={selectable}
+                      accept={imageTypes}
+                      aria-label='选择谱页图片'
+                      onChange={(event) => {
+                        batch.select(Array.from(event.target.files ?? []))
+                        event.target.value = ''
+                      }}
+                    />
+                    <input
+                      type='file'
+                      hidden
+                      ref={replacement}
+                      accept={imageTypes}
+                      aria-label='选择替换图片'
+                      onChange={(event) => {
+                        batch.select(
+                          Array.from(event.target.files ?? []),
+                          target.current
+                        )
+                        event.target.value = ''
+                        requestAnimationFrame(() =>
+                          (
+                            list.current?.querySelector<HTMLButtonElement>(
+                              '[data-replace]'
+                            ) ?? send.current
+                          )?.focus()
+                        )
+                      }}
+                    />
+                  </>
+                )}
+                <div ref={reply} aria-live='polite' role='log'>
+                  {phase === 'repair' && (
+                    <div className={styles.reply}>
+                      <strong>
+                        {issues.length
+                          ? `${issues.join('、')}需要处理`
+                          : '替换完成，等待重提'}
+                      </strong>
+                      <p>
+                        {issues.length
+                          ? '请替换异常页，或返回调整谱页。'
+                          : '请按当前顺序重新提交全部图片，核对新图并合成整谱。'}
+                      </p>
+                    </div>
+                  )}
+                </div>
               </>
             )}
-            <div ref={reply} aria-live='polite' role='log'>
-              {phase === 'repair' && (
-                <div className={styles.reply}>
-                  <strong>
-                    {issues.length
-                      ? `${issues.join('、')}需要处理`
-                      : '替换完成，等待重提'}
-                  </strong>
-                  <p>
-                    {issues.length
-                      ? '请替换异常页，或返回调整谱页。'
-                      : '请按当前顺序重新提交全部图片，核对新图并合成整谱。'}
-                  </p>
-                </div>
-              )}
-              {result && (
-                <div className={styles.result}>
-                  <strong>{pages.length} 页已合成一份曲谱</strong>
-                  <p>
-                    每行下载同一份整谱。ZIP 内含一份 <code>.lxm</code>
-                    ，链接有效期 30 分钟。
-                  </p>
-                  {!!result.reviews?.length && (
-                    <ReviewList reviews={result.reviews} />
-                  )}
-                  <div>
-                    <button
-                      type='button'
-                      className={styles.link}
-                      disabled={!!fetching}
-                      onClick={() => void batch.retrieve('zip')}
-                    >
-                      下载全部
-                    </button>
-                    <button
-                      type='button'
-                      className={styles.link}
-                      aria-haspopup='dialog'
-                      aria-disabled={!!fetching}
-                      onClick={(event) => openScore(event.currentTarget)}
-                    >
-                      添加到编辑器
-                    </button>
-                  </div>
-                </div>
-              )}
-            </div>
           </div>
           <div className={styles.compose}>
             <div role='status' className={styles.notice}>
-              {fetching ? '正在获取整谱…' : notice}
+              {fetching ? '正在获取整谱…' : !running && notice}
               {access && failed && (
                 <p>
                   本批未扣额度。
@@ -551,7 +566,7 @@ export function RecognitionPanel({
                     : '可用原图重试。'}
                 </p>
               )}
-              {access && (
+              {hint && (
                 <p
                   className={
                     result
@@ -561,7 +576,7 @@ export function RecognitionPanel({
                         : styles.neutral
                   }
                 >
-                  {usage()}
+                  {hint}
                 </p>
               )}
             </div>
@@ -600,6 +615,7 @@ export function RecognitionPanel({
             {access && (
               <QuotaMeter
                 quota={running ? undefined : quota}
+                used={result?.pageCount}
                 refresh={canRefresh ? access.refresh : undefined}
               />
             )}
@@ -628,6 +644,11 @@ export function RecognitionPanel({
                   } else void batch.submit()
                 }}
               >
+                {result ? (
+                  <Plus size={16} aria-hidden />
+                ) : (
+                  editing && !exhausted && <RecognitionIcon />
+                )}
                 {actionLabel()}
               </button>
             )}

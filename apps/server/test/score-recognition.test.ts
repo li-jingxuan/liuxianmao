@@ -162,6 +162,7 @@ async function fixture(
     isAccepting: () => true,
     logger,
     recognition: {
+      logger,
       model,
       artifacts,
       quota: missing === 'quota' ? undefined : quota,
@@ -237,6 +238,175 @@ async function fixture(
 }
 
 describe('图片转六线谱', () => {
+  const absent = { state: 'absent', count: 0 } as const
+  const visible = { state: 'present', count: 1 } as const
+  const line = {
+    first: 1,
+    last: 1,
+    diagrams: absent,
+    numbered: visible,
+    lyrics: visible,
+    techniques: absent
+  }
+  const event = {
+    kind: 'notes',
+    tokens: ['5'],
+    rhythm: { base: 'whole', dots: 0 },
+    lyrics: [{ verse: 1, text: '当' }]
+  } as const
+
+  it('BUG-114 整页简谱缺失时只复核一次，五页合谱按原页数结算，保留独立歌词和 AI 署名', async (t) => {
+    let calls = 0
+    const model: RecognitionModel = async ({ pageNumber }) => {
+      calls++
+      return {
+        ...modelPage(2),
+        arranger: `原编配者${pageNumber}`,
+        systems: [line],
+        measures: [
+          {
+            ...modelPage(2).measures[0],
+            numberedEvents: pageNumber === 2 ? [] : [structuredClone(event)]
+          }
+        ]
+      }
+    }
+    model.review = async (image, page, target) => {
+      calls++
+      assert.equal(image.pageNumber, 2)
+      assert.deepEqual(page.measures[0].numberedEvents, [])
+      assert.deepEqual(
+        target.ranges.map((r) => r.field),
+        ['numbered', 'lyrics']
+      )
+      return {
+        pageNumber: 2,
+        changes: [
+          {
+            field: 'numbered',
+            measure: 1,
+            events: [structuredClone(event)],
+            marks: []
+          }
+        ]
+      }
+    }
+    const h = await fixture(t, model)
+    const response = await readSuccess(await h.upload(5))
+    assert.equal(calls, 6)
+    assert.equal(h.remaining(), 25)
+    const summary = h.logs.find(
+      (log) => log.event === 'score_recognition.coverage'
+    )
+    assert.equal(summary?.correctionAccepted, true)
+    assert.equal(summary?.lyrics, 5)
+    assert.equal(summary?.numbered, 5)
+    assert.doesNotMatch(JSON.stringify(summary), /原编配者|测试六线谱|当/)
+    assert.equal(response.reviews, undefined)
+    const score = decodeScoreFile(
+      await (await h.download(response.downloadUrl)).bytes()
+    )
+    assert.ok(score.ok)
+    assert.equal(score.document.score.arranger, '六线猫 AI')
+    const bars = score.document.score.tracks[0].measures
+    assert.equal(bars.length, 5)
+    for (const bar of bars)
+      assert.equal(bar.lyrics[0].eventId, bar.numberedVoice.events[0].id)
+    assert.equal(new Set(bars.map((bar) => bar.lyrics[0].eventId)).size, 5)
+  })
+
+  it('BUG-114 歌词占位不能冒充简谱，JSON 和 SSE 明确报漏层且不扣额', async (t) => {
+    let attempts = 0
+    const model: RecognitionModel = async () => ({
+      ...modelPage(1),
+      systems: [line],
+      measures: [
+        {
+          ...modelPage(1).measures[0],
+          numberedEvents: [{ ...event, kind: 'gap', tokens: [] }]
+        }
+      ]
+    })
+    model.review = async () => {
+      attempts++
+      throw new Error('复核响应不可用')
+    }
+    const h = await fixture(t, model)
+    const code = 'INCOMPLETE_TRANSCRIPTION'
+    const message = '第 1 页未完整识别简谱，请用原图重试。'
+    await assertJsonError(await h.upload(1), 502, code, message, [
+      { pageNumber: 1, code, message }
+    ])
+    assert.equal(attempts, 1)
+    const stream = await (await h.upload(2, 'text/event-stream')).text()
+    assert.deepEqual(pagesAtStage(stream, 'failed'), [1, 2])
+    assert.deepEqual(pagesAtStage(stream, 'succeeded'), [])
+    const failure = JSON.parse(
+      stream.match(/^event: failed\ndata: (.+)$/m)![1]
+    ).error
+    assert.equal(failure.code, code)
+    assert.deepEqual(
+      failure.pages.map((item) => item.pageNumber),
+      [1, 2]
+    )
+    assert.equal(attempts, 1, '多页独立漏层不浪费单页复核')
+    assert.equal(h.remaining(), 30)
+    assert.deepEqual(await h.files(), [])
+  })
+
+  it('BUG-114 漏行不可打补丁，禁止发布空谱或用休止填平缺失内容', async (t) => {
+    const model: RecognitionModel = async () => ({
+      ...modelPage(0),
+      systems: [{ ...line, last: 2 }]
+    })
+    let attempts = 0
+    model.review = async () => {
+      attempts++
+      return { pageNumber: 1, changes: [] }
+    }
+    const h = await fixture(t, model)
+    const code = 'INCOMPLETE_TRANSCRIPTION'
+    const message = '第 1 页谱行或小节不完整，请用原图重试。'
+    await assertJsonError(await h.upload(1), 502, code, message, [
+      { pageNumber: 1, code, message }
+    ])
+    assert.equal(attempts, 0)
+    assert.equal(h.remaining(), 30)
+    assert.deepEqual(await h.files(), [])
+  })
+
+  it('BUG-114 局部复核包含未授权的改动，整组放弃并保留首轮和用户提示', async (t) => {
+    const model: RecognitionModel = async () => ({
+      ...modelPage(3),
+      systems: [
+        { ...line, lyrics: absent, numbered: absent, techniques: visible }
+      ]
+    })
+    let attempts = 0
+    model.review = async () => {
+      attempts++
+      return {
+        pageNumber: 1,
+        changes: [
+          {
+            field: 'techniques',
+            measure: 1,
+            techniques: [{ type: 'vibrato', beat: 1, string: 1 }]
+          },
+          { field: 'numbered', measure: 1, events: [], marks: [] }
+        ]
+      }
+    }
+    const h = await fixture(t, model)
+    const { reviews, downloadUrl } = await readSuccess(await h.upload(1))
+    assert.equal(attempts, 1)
+    assert.match(reviews[0].message, /演奏技巧/)
+    const doc = decodeScoreFile(await (await h.download(downloadUrl)).bytes())
+    assert.ok(doc.ok)
+    assert.equal(doc.document.score.tracks[0].techniques.length, 0)
+    assert.equal(h.remaining(), 29)
+  })
+
   it('BUG-108 识谱前缀只作用于本组路由，主路由仍统一处理请求方法', async (t) => {
     const h = await fixture(t, async () => assert.fail('不能调用模型'))
     // 在同一应用检查其他入口，防止给主路由设置前缀时连带移动已注册的路由。
@@ -810,8 +980,17 @@ describe('图片转六线谱', () => {
     const terminal = stream.match(/^event: completed\ndata: (.+)$/m)
     assert.ok(terminal)
     const { reviews, downloadUrl } = JSON.parse(terminal[1])
+    // 前七小节只印 C 名称，新增的推导图提示也要逐次定位，不能掩盖原有的四处琶音补音。
+    const inferred = reviews.filter((item) =>
+      item.message.includes('推导和弦指法')
+    )
     assert.deepEqual(
-      reviews.map(({ pageNumber, measureNumber, beatNumber }) => [
+      inferred.map((item) => item.measureNumber),
+      [1, 2, 3, 4, 5, 6, 7]
+    )
+    const repaired = reviews.filter((item) => !inferred.includes(item))
+    assert.deepEqual(
+      repaired.map(({ pageNumber, measureNumber, beatNumber }) => [
         pageNumber,
         measureNumber,
         beatNumber
@@ -823,7 +1002,7 @@ describe('图片转六线谱', () => {
         [2, 9, 2]
       ]
     )
-    assert.match(reviews[0].message, /琶音.*x/)
+    assert.match(repaired[0].message, /琶音.*x/)
     assert.equal(harness.remaining(), 28)
     const score = decodeScoreFile(
       await (await harness.download(downloadUrl)).bytes()

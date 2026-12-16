@@ -38,7 +38,7 @@ test('开发和容器解析端口、数据目录、模型与指纹摘要配置',
   assert.equal(defaults.host, host)
   assert.equal(defaults.port, 3100)
   assert.equal(defaults.dataDirectory, join(serverDirectory, '.data'))
-  assert.equal(defaults.modelId, 'gpt-6.2-astra')
+  assert.equal(defaults.modelId, 'gpt-6.3-astra')
   assert.equal(readConfig({ MODEL: ' ' }, []).modelId, defaults.modelId)
   assert.equal(defaults.recognitionFingerprintKey, undefined)
   assert.equal(

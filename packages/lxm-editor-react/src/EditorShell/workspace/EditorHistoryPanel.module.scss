@@ -250,6 +250,221 @@
   clip-path: inset(50%);
   white-space: nowrap;
 }
+
+// 是否提供识谱由宿主决定，收起识谱后仍要保留双入口和时间线。
+// 两个面板与左轨同级，中间可能有识谱面板，故用通用兄弟选择器限定新版样式。
+$blue: #234ee3;
+$sub: #546681;
+$line: #dce4f0;
+
+.timelineOnly {
+  display: none;
+}
+
+.rail[data-history-rail][data-recognition-rail] {
+  padding-top: 6px;
+  background: #f7f9fd;
+  border-right-color: $line;
+
+  .railButton {
+    position: relative;
+    width: 34px;
+    height: 44px;
+    padding: 0;
+    flex-direction: column;
+    gap: 3px;
+    white-space: nowrap;
+    color: $sub;
+    font-size: 11px;
+    font-weight: 550;
+    line-height: 13px;
+
+    &[aria-expanded='false']:hover:enabled {
+      background: #edf3ff;
+      color: $blue;
+    }
+    &[aria-expanded='true'] {
+      background: #e2ebff;
+      color: #1c4bdd;
+      font-weight: 650;
+      // 扣除右边框后左轨内宽 39px，短线贴齐左边缘，不占用按钮内部空间。
+      &::before {
+        content: '';
+        position: absolute;
+        left: -2.5px;
+        top: 11px;
+        width: 2px;
+        height: 22px;
+        border-radius: 0 2px 2px 0;
+        background: currentColor;
+      }
+    }
+  }
+  .aiLabel {
+    font:
+      750 12px/13px Arial,
+      sans-serif;
+  }
+}
+
+.rail[data-recognition-rail] ~ .panel {
+  border-right-color: $line;
+  color: #192944;
+  font-size: 13px;
+  line-height: 1.55;
+
+  .historyOnly {
+    display: none;
+  }
+  .timelineOnly {
+    display: block;
+  }
+  .header {
+    flex: none;
+    align-items: center;
+    height: 56px;
+    padding: 0 11px 0 16px;
+    border-bottom-color: $line;
+    h2 {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 16px;
+      font-weight: 700;
+      svg {
+        color: $blue;
+      }
+    }
+  }
+  .iconButton {
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    color: $sub;
+  }
+  .scroll {
+    padding: 14px 16px;
+    scrollbar-width: thin;
+    scrollbar-color: #bccbe2 transparent;
+    > p {
+      margin: 0 0 18px;
+      color: $sub;
+      font-size: 12px;
+    }
+  }
+
+  // 只给顶层编辑记录画节点。连线跟随实际行高，展开影响详情时延伸到下一条，起点处截止。
+  .list > li {
+    position: relative;
+    margin: 0;
+    padding: 0 0 17px 22px;
+    border: 0;
+    background: none;
+    &:not(:last-child)::before {
+      content: '';
+      position: absolute;
+      left: 5px;
+      top: 14px;
+      bottom: -8px;
+      border-left: 1px solid $line;
+    }
+    &::after {
+      content: '';
+      position: absolute;
+      left: 2px;
+      top: 10px;
+      width: 7px;
+      height: 7px;
+      background: #a8b8ce;
+      border-radius: 50%;
+    }
+    &[aria-current='step'] {
+      &::after {
+        background: $blue;
+        box-shadow: 0 0 0 4px #e5edff;
+      }
+      strong {
+        color: $blue;
+      }
+    }
+  }
+  .entryHeading {
+    gap: 5px;
+    min-height: 28px;
+    line-height: inherit;
+    strong {
+      font-size: inherit;
+      font-weight: 700;
+    }
+  }
+  .badge,
+  .undoneBadge {
+    padding: 1px 6px;
+    font-size: 12px;
+  }
+  .badge {
+    color: $blue;
+    background: #ebf1ff;
+  }
+  .undone,
+  .undoneBadge {
+    color: $sub;
+    background: none;
+  }
+  .target {
+    margin: 0;
+    font-size: 12px;
+    line-height: 1.65;
+    color: $sub;
+  }
+  // 时间线常显可回退的步骤，入口是否可用仍由历史状态和试听限制决定。
+  .rollback,
+  .detailsButton {
+    min-height: 28px;
+    padding: 0 3px;
+    margin: 0;
+    border: 0;
+    border-radius: 7px;
+    background: none;
+    color: $blue;
+    font-size: 12px;
+  }
+  .rollback {
+    opacity: 1;
+    pointer-events: auto;
+  }
+  .impact {
+    font-size: 12px;
+  }
+  .footer {
+    padding: 14px;
+    border-top-color: $line;
+    button {
+      min-height: 39px;
+      gap: 6px;
+      padding: 6px 10px;
+      color: #294461;
+      background: white;
+      border: 1px solid #cdd9eb;
+      border-radius: 7px;
+      font-size: 14px;
+      font-weight: 600;
+      &:disabled {
+        opacity: 0.48;
+      }
+      svg {
+        width: 17px;
+        height: 17px;
+        stroke-width: 1.85;
+      }
+    }
+  }
+  button:hover:enabled {
+    background: #edf3ff;
+    color: $blue;
+  }
+}
+
 @media print {
   .rail,
   .panel {

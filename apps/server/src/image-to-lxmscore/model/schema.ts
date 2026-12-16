@@ -1,10 +1,12 @@
 import {
-  LXM_ARPEGGIO_DIRECTIONS,
   LXM_BARLINE_TYPES,
   LXM_KEY_SIGNATURES,
   LXM_RHYTHM_BASES
 } from '@liuxianmao/lxm-editor'
 import { z } from 'zod'
+import { diagramSchema } from './diagram.ts'
+import { numberedEventSchema, numberedMarkSchema } from './numbered.ts'
+import { techniqueSchema } from './techniques.ts'
 
 // 同一时刻弹响的音放在同一组。休止也有时值，用空 notes 表示。
 const beat = z
@@ -21,29 +23,24 @@ const beat = z
         })
         .strict()
     ),
-    chord: z.string().nullable()
+    chord: z.string().nullable(),
+    diagramRef: z.number().nullable()
   })
   .strict()
 
-// 技巧只列在实际标注的小节里。beat 从 1 开始，击弦用目标音所在拍，琶音用起音所在拍。
-const technique = z.union([
-  z
-    .object({
-      type: z.literal('hammerOn'),
-      beat: z.number(),
-      string: z.number()
-    })
-    .strict(),
-  z
-    .object({
-      type: z.literal('arpeggio'),
-      beat: z.number(),
-      minString: z.number(),
-      maxString: z.number(),
-      direction: z.enum(LXM_ARPEGGIO_DIRECTIONS)
-    })
-    .strict()
-])
+// 先让模型独立点数，再做逐节转录。无法计数与确认没有这类内容是两个不同结论。
+const visibility = z.strictObject({
+  state: z.enum(['present', 'absent', 'uncertain']),
+  count: z.number().nullable()
+})
+const system = z.strictObject({
+  first: z.number(),
+  last: z.number(),
+  diagrams: visibility,
+  numbered: visibility,
+  lyrics: visibility,
+  techniques: visibility
+})
 
 // 拍号未标出时填 null，合谱时会沿用前面的拍号。barline 记录这一小节右侧的小节线。
 const measure = z
@@ -55,7 +52,9 @@ const measure = z
     barline: z.enum(LXM_BARLINE_TYPES).nullable(),
     partial: z.enum(['pickup', 'closing']).nullable(),
     beats: z.array(beat),
-    techniques: z.array(technique)
+    numberedEvents: z.array(numberedEventSchema),
+    numberedMarks: z.array(numberedMarkSchema),
+    techniques: z.array(techniqueSchema)
   })
   .strict()
 
@@ -78,9 +77,45 @@ export const recognitionOutputSchema = z
         keySignature: z.enum(LXM_KEY_SIGNATURES).nullable(),
         startsRepeat: z.boolean().nullable(),
         unsupportedReason: z.string().nullable(),
+        systems: z.array(system),
+        diagrams: z.array(diagramSchema),
         measures: z.array(measure)
       })
       .strict()
       .nullable()
   })
   .strict()
+
+// 复核只能补指定小节内的内容，不提供改拍号、TAB 时值、全曲信息或首轮清单的入口。
+// 指法随具体拍位提交，合并时重新编号，杜绝修改共享图影响目标范围外的和弦。
+export const correctionSchema = z.strictObject({
+  pageNumber: z.number(),
+  changes: z.array(
+    z.union([
+      z.strictObject({
+        field: z.literal('diagrams'),
+        measure: z.number(),
+        beat: z.number(),
+        chord: z.string(),
+        diagram: diagramSchema
+      }),
+      z.strictObject({
+        field: z.literal('numbered'),
+        measure: z.number(),
+        events: z.array(numberedEventSchema),
+        marks: z.array(numberedMarkSchema)
+      }),
+      z.strictObject({
+        field: z.literal('lyrics'),
+        measure: z.number(),
+        event: z.number(),
+        lyrics: numberedEventSchema.shape.lyrics
+      }),
+      z.strictObject({
+        field: z.literal('techniques'),
+        measure: z.number(),
+        techniques: z.array(techniqueSchema)
+      })
+    ])
+  )
+})

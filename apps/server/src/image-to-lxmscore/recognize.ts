@@ -5,8 +5,17 @@ import {
   NoOutputGeneratedError
 } from 'ai'
 import { HttpError } from '../middleware.ts'
+import type { LogWriter } from '../logger-types.ts'
 import type { ArtifactStore } from './artifacts/types.ts'
-import { buildScore, ScoreMeasureError } from './score/build.ts'
+import {
+  buildScore,
+  ScoreMeasureError,
+  ScoreOutputError
+} from './score/build.ts'
+import { invalidBoundaries, missingLayers } from './score/coverage.ts'
+import { ModelOutputError } from './model/index.ts'
+import { reviewScore } from './review.ts'
+import { recognitionTimeoutError } from './quota.ts'
 import type { RecognizedTabPage } from './model/types.ts'
 import type {
   PageError,
@@ -53,7 +62,9 @@ export async function recognizeImages(
   artifacts: ArtifactStore,
   requestId: string,
   signal: AbortSignal,
-  report: (progress: PageProgress) => void
+  report: (progress: PageProgress) => void,
+  deadline: number,
+  logger?: LogWriter
 ): Promise<RecognitionResult> {
   // 路由负责断连、超时和停机。另设本批的取消信号，让模型故障也能立即中断其余请求。
   const modelFailure = new AbortController()
@@ -77,6 +88,7 @@ export async function recognizeImages(
       // 上游有时返回 2xx，却没有给出 SDK 能读取的响应。这样的错误也归入输出失败。
       const invalidOutput =
         (status !== undefined && status >= 200 && status < 300) ||
+        error instanceof ModelOutputError ||
         NoObjectGeneratedError.isInstance(error) ||
         NoOutputGeneratedError.isInstance(error)
       const problem = {
@@ -166,10 +178,41 @@ export async function recognizeImages(
     )
   }
 
+  // 同步合谱占用事件循环时 timeout 的回调可能还未触发。所有阶段共享预占时刻，复核不得重新计时。
+  function checkDeadline() {
+    signal.throwIfAborted()
+    if (Date.now() >= deadline) throw recognitionTimeoutError()
+  }
+  function incomplete(failures: { pageNumber: number; message: string }[]) {
+    if (!failures.length) return
+    // 输入图片未被判定损坏，不能发送会强制换图的 INVALID_SCORE。页进度和最终错误共用同一份内容。
+    const code = 'INCOMPLETE_TRANSCRIPTION'
+    const errors = failures.map((problem) => ({ ...problem, code }))
+    for (const problem of errors) report({ ...problem, stage: 'failed' })
+    throw new RecognitionPageError(
+      502,
+      code,
+      errors.map((error) => error.message).join(''),
+      errors
+    )
+  }
+  checkDeadline()
+  incomplete(
+    invalidBoundaries(pages).map((pageNumber) => ({
+      pageNumber,
+      message: `第 ${pageNumber} 页谱行或小节不完整，请用原图重试。`
+    }))
+  )
   let score: ReturnType<typeof buildScore>
   try {
     score = buildScore(pages)
   } catch (error) {
+    if (error instanceof ScoreOutputError)
+      throw new HttpError(
+        500,
+        'INTERNAL_ERROR',
+        '曲谱未通过导入校验，请稍后重试。'
+      )
     // 编辑器预检失败后整批终止，避免把缺页或打不开的曲谱交给用户。
     const code = 'INVALID_SCORE'
     const message = '识别结果无法合成可导入的曲谱。'
@@ -186,6 +229,23 @@ export async function recognizeImages(
     throw new HttpError(422, code, message)
   }
 
+  checkDeadline()
+  const first = score
+  score = await reviewScore(first, pages, images, model, signal, deadline)
+  checkDeadline()
+  // 只取服务端枚举和有效数量，不展开复核对象。此处尚未提交额度，日志也不能预报发布成功。
+  logger?.write('info', 'score_recognition.coverage', {
+    pageCount: pages.length,
+    ...score.counts,
+    checks: [
+      ...new Set(
+        first.issues.map(({ level, range }) => `${level}.${range.field}`)
+      )
+    ],
+    correctionAccepted: first !== score,
+    reviewCount: score.reviews.length
+  })
+  incomplete(missingLayers(score.issues))
   // 取件地址与额度一起提交后才能标记成功。提交后的断线不能把已发布结果改判为失败。
   const artifact = await artifacts.publish(score, signal, requestId)
   for (const { pageNumber } of images)

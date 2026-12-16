@@ -23,9 +23,14 @@ const prototype = new URL(
 )
 const buffer = await readFile(new URL('tab.png', prototype))
 const image = (name) => ({ name, mimeType: 'image/png', buffer })
-const sample = await readFile(new URL('sample.lxm', prototype))
+// 可将本地模型验收的成品走一遍真实面板、下载和导出。默认继续使用仓库样例，不上传原图或成品。
+const sample = await readFile(
+  process.env.LXM_RECOGNITION_SAMPLE || new URL('sample.lxm', prototype)
+)
 const { score } = JSON.parse(sample)
-const fileName = 'sample.lxm'
+const fileName = process.env.LXM_RECOGNITION_SAMPLE
+  ? 'sample.lxm'
+  : `${score.title}.lxm`
 const api = '/api/score-recognition'
 const issues = [
   {
@@ -155,6 +160,7 @@ try {
             }))
           : undefined
       const body = stream(artifact, attempt === 2 ? issues : [], reviews)
+      if (attempt === 3 || attempt === 4) remaining -= 2
       if (attempt === 1) await first.promise
       return route.fulfill({
         contentType: 'text/event-stream; charset=utf-8',
@@ -179,7 +185,15 @@ try {
   const panel = page.locator('[data-recognition-panel]')
   const rows = panel.locator('ol > li')
   const button = (name) => panel.getByRole('button', { name, exact: true })
-  const rowDownload = (n) => button(`下载，第 ${n} 页入口，保存 2 页合并曲谱`)
+  const rowDownload = (n) => button(`下载整谱，第 ${n} 页入口`)
+  const capture = async (scene) => {
+    if (process.env.LXM_RECOGNITION_SHOTS) {
+      await page.mouse.move(800, 500)
+      await page.screenshot({
+        path: `${process.env.LXM_RECOGNITION_SHOTS}/${scene}.png`
+      })
+    }
+  }
   const add = button('添加到编辑器')
   const submit = button('提交 2 页识谱')
   const resubmit = button('重新提交完整 2 页')
@@ -195,6 +209,44 @@ try {
   // 即使已恢复账号，主动点击之前也不应采集指纹或挂载选图控件。
   await panel.waitFor()
   await button('开始 AI 识谱').waitFor()
+  // 在实际打包后的官网验证插画资源和窄轨上的标签，避免只检查组件结构。
+  for (const [width, height] of [
+    [1440, 768],
+    [1680, 1050],
+    [1440, 900]
+  ]) {
+    await page.setViewportSize({ width, height })
+    const art = panel.locator('[data-tab-art]')
+    assert.equal((await art.boundingBox()).height, height <= 820 ? 148 : 190)
+    assert.ok(
+      await art.evaluate(async (element) => {
+        const url = getComputedStyle(element, '::before').backgroundImage.match(
+          /^url\("(.*)"\)$/
+        )?.[1]
+        if (!url) return false
+        const image = new Image()
+        image.src = url
+        await image.decode()
+        return image.naturalWidth > 0
+      })
+    )
+    assert.ok(
+      await page
+        .locator('[data-history-rail] button')
+        .evaluateAll(
+          (nodes) =>
+            nodes.length === 2 &&
+            nodes.every(
+              (node) =>
+                node.offsetWidth === 34 &&
+                node.offsetHeight === 44 &&
+                node.scrollWidth === node.clientWidth &&
+                node.scrollHeight === node.clientHeight
+            )
+        )
+    )
+    await capture(`first-${height}`)
+  }
   assert.equal(await panel.locator('input[type=file]').count(), 0)
   assert.equal(quotaReads, 0)
   await button('开始 AI 识谱').click()
@@ -207,6 +259,7 @@ try {
     )
   })
   const input = panel.locator('input[multiple]')
+  await capture('upload')
   assert.equal(quotaReads, 1)
   await panel.getByRole('button', { name: /额度说明|次数说明/ }).hover()
   await page.getByRole('tooltip').filter({ hasText: '北京时间' }).waitFor()
@@ -223,11 +276,11 @@ try {
     const area = document.querySelector('[data-score-viewport]')
     return area && area.scrollWidth <= area.clientWidth
   })
-  await button('添加图片').press('Escape')
+  await button('选择图片').press('Escape')
   await launcher.and(page.locator(':focus')).waitFor()
   // 面板收起后，键盘回焦和鼠标悬停都能看到图标的用途，移出时提示消失。
   const tip = (text) => page.getByRole('tooltip').filter({ hasText: text })
-  const imageTip = tip('AI 转谱')
+  const imageTip = tip('AI 图片识谱')
   await imageTip.waitFor()
   await launcher.blur()
   const historyButton = page.getByRole('button', {
@@ -256,8 +309,12 @@ try {
 
   // 让首批停在请求中，切换历史后仍能取消并按原页序提交。
   await Promise.all([page.waitForRequest(editor.origin + api), submit.click()])
+  await panel.getByText('已识别 0 / 2 页').waitFor()
+  await capture('progress')
   await page.getByRole('button', { name: '操作历史', exact: true }).click()
   await page.locator('[data-history-panel]').waitFor()
+  await tip('操作历史').waitFor({ state: 'hidden' })
+  await capture('history')
   assert.ok(await panel.isHidden())
   await page.getByRole('button', { name: 'AI 图片识谱', exact: true }).click()
   await button('取消转换').click()
@@ -282,15 +339,24 @@ try {
       .waitFor()
   }
   await resubmit.click()
-  const summary = panel.getByText('已自动处理 3 项，请对照原图复核')
-  const position = panel.getByText('第 1 页 · 整谱第 8 小节 第 2 拍')
+  const summary = panel.locator('summary').filter({ hasText: '建议复核' })
+  const position = panel.getByText('第 1 页 · 整谱第 8 小节 · 第 1–3 拍')
   await summary.waitFor()
+  await panel.getByText('今日剩余 28 / 30 张', { exact: true }).waitFor()
+  await panel.getByText('本次用 2 张').waitFor()
+  assert.ok(!(await panel.innerText()).includes('.lxm'))
+  assert.match(await summary.textContent(), /3 项/)
+  assert.ok(await rowDownload(1).isHidden())
+  await capture('result')
+  assert.deepEqual(await download(button('下载整谱'), '.lxm'), sample)
   assert.ok(await position.isHidden())
   await summary.click()
   await position.waitFor()
+  await panel.getByText('原图（2 张）').click()
+  await capture('review')
   assert.deepEqual(await download(rowDownload(1), '.lxm'), sample)
   assert.ok(await position.isVisible())
-  const zip = unzipSync(await download(button('下载全部'), '.zip'))
+  const zip = unzipSync(await download(button('下载压缩包'), '.zip'))
   assert.deepEqual(Object.keys(zip), [fileName])
   assert.deepEqual(Buffer.from(zip[fileName]), sample)
 
@@ -300,7 +366,7 @@ try {
     fileName,
     score.title,
     score.tracks[0].name,
-    `${score.tempoBpm} BPM`
+    ...(score.tempoBpm ? [`${score.tempoBpm} BPM`] : [])
   ]) {
     await preview.getByText(text, { exact: true }).waitFor()
   }
@@ -320,6 +386,8 @@ try {
         !window.dispatchEvent(new Event('beforeunload', { cancelable: true }))
     )
   assert.ok(await unloadProtected())
+  // 确认换谱会重新挂载编辑区，原图恢复默认收起，仍能从同一批次的第二行下载。
+  await panel.getByText('原图（2 张）').click()
   assert.deepEqual(await download(rowDownload(2), '.lxm'), sample)
   await add.click()
   await preview.getByRole('button', { name: '确认打开' }).click()
@@ -336,9 +404,9 @@ try {
   ])
   assert.equal(gone.status(), 410)
   await button('重新提交图片').click()
-  assert.deepEqual(await download(rowDownload(1), '.lxm'), sample)
+  assert.deepEqual(await download(button('下载整谱'), '.lxm'), sample)
   assert.ok(await summary.isHidden())
-  await button('＋ 新转换任务').click()
+  await button('新转换任务').click()
   await rows.first().waitFor({ state: 'detached' })
   assert.ok(await pending.isVisible())
 
@@ -368,11 +436,20 @@ try {
   assert.equal(await rows.count(), 4)
   await button('放弃本批').click()
   await abandon.getByRole('button', { name: '确认放弃' }).click()
-  await button('添加图片').and(page.locator(':focus')).waitFor()
+  await button('选择图片').and(page.locator(':focus')).waitFor()
   assert.equal(await rows.count(), 0)
   assert.ok(await pending.isVisible())
 
   // 识谱面板清空后，主动导出应等到确认下载才允许离开。取消后再次下载仍需确认。
+  const editedArranger = '验收时修改的编谱'
+  if (process.env.LXM_RECOGNITION_SAMPLE) {
+    // 新生成时的默认署名只写一次。通过真实编辑表单修改，验证后续两次导出都不会重置它。
+    await page.getByRole('tab', { name: '歌曲', exact: true }).click()
+    const arranger = page.getByRole('textbox', { name: '编谱作者' })
+    assert.equal(await arranger.inputValue(), score.arranger)
+    await arranger.fill(editedArranger)
+    await page.getByRole('button', { name: '应用曲谱信息' }).click()
+  }
   const confirmation = page.getByRole('dialog', { name: '确认曲谱已下载' })
   for (const name of ['继续编辑', '已下载']) {
     await page.getByRole('button', { name: '导出', exact: true }).click()
@@ -380,7 +457,13 @@ try {
       page.getByRole('menuitem', { name: /\.lxm/ }),
       '.lxm'
     )
-    assert.equal(JSON.parse(bytes).score.title, score.title)
+    const exported = JSON.parse(bytes).score
+    assert.equal(exported.title, score.title)
+    if (process.env.LXM_RECOGNITION_SAMPLE) {
+      // 同时检查事件的时间位置及跨页 ID 关系，不能只按可见标题断言导入成功。
+      assert.equal(exported.arranger, editedArranger)
+      assert.deepEqual(exported.tracks, score.tracks)
+    }
     await confirmation.waitFor()
     assert.ok(await pending.isVisible())
     assert.ok(await unloadProtected())

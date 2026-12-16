@@ -163,32 +163,58 @@ nav {
   display: flex;
   align-items: center;
   flex-direction: column;
-  gap: 16px;
-  padding-top: 9px;
+  gap: 4px;
+  padding-top: 6px;
+  background: #f7f9fd;
 }
-#launcher {
-  background: #eaf0ff;
-  color: var(--blue);
-  width: 32px;
+nav button {
+  position: relative;
+  white-space: nowrap;
+  color: #546681;
+  width: 34px;
   height: 44px;
   flex-direction: column;
-  gap: 1px;
-  font: 800 12px/1.1 Arial;
+  gap: 3px;
+  font-size: 11px;
+  font-weight: 550;
+  line-height: 13px;
 }
-#launcher svg {
-  width: 19px;
-  height: 19px;
+nav button svg {
+  width: 18px;
+  height: 18px;
 }
-#launcher[aria-expanded='true'],
-#launcher:hover {
-  background: var(--brand);
+#launcher span {
+  font:
+    750 12px/13px Arial,
+    sans-serif;
+}
+nav button[aria-expanded='true'],
+nav button[aria-expanded='true']:hover {
+  background: #e2ebff;
+  color: #1c4bdd;
+  font-weight: 650;
+}
+nav button[aria-expanded='true']::before {
+  content: '';
+  position: absolute;
+  left: -2.5px;
+  width: 2px;
+  height: 22px;
+  border-radius: 0 2px 2px 0;
+  background: currentColor;
+}
+nav button[aria-expanded='false']:is(:hover, :focus-visible)::after {
+  content: attr(aria-label);
+  position: absolute;
+  left: calc(100% + 9px);
+  z-index: 1;
+  white-space: nowrap;
+  padding: 7px 10px;
+  border-radius: 6px;
+  background: var(--ink);
   color: white;
-  box-shadow: 0 3px 8px #284ee633;
-}
-.history {
-  color: #647695;
-  width: 19px;
-  height: 19px;
+  font-size: 12px;
+  font-weight: 500;
 }
 .canvas {
   flex: 1;
@@ -244,14 +270,14 @@ nav {
 #notice {
   margin-left: auto;
 }
-#panel {
+main > aside {
   display: flex;
   flex-direction: column;
   width: 272px;
   flex: none;
   border-right: 1px solid var(--line);
 }
-#panel > header {
+main > aside > header {
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -272,15 +298,81 @@ h1 svg {
   width: 21px;
   height: 21px;
 }
-#collapse {
+#collapse,
+#closeHistory {
   color: var(--sub);
 }
-#content {
+#content,
+.timeline {
   flex: 1;
   overflow: auto;
   overscroll-behavior: contain;
   scrollbar-width: thin;
   scrollbar-color: #bccbe2 transparent;
+}
+.timeline {
+  padding: 14px 16px;
+}
+.timeline p {
+  color: var(--sub);
+  font-size: 12px;
+  margin-bottom: 18px;
+}
+.timeline ol {
+  list-style: none;
+}
+.timeline li {
+  position: relative;
+  padding: 0 0 17px 22px;
+}
+.timeline li:not(:last-child)::before {
+  content: '';
+  position: absolute;
+  left: 5px;
+  top: 14px;
+  bottom: -8px;
+  border-left: 1px solid var(--line);
+}
+.timeline li::after {
+  content: '';
+  position: absolute;
+  left: 2px;
+  top: 10px;
+  width: 7px;
+  height: 7px;
+  background: #a8b8ce;
+  border-radius: 50%;
+}
+.timeline [aria-current='step']::after {
+  background: var(--blue);
+  box-shadow: 0 0 0 4px #e5edff;
+}
+.timeline [aria-current='step'] b {
+  color: var(--blue);
+}
+.timeline .line {
+  min-height: 28px;
+}
+.timeline .line span {
+  color: var(--blue);
+  background: #ebf1ff;
+  font-size: 12px;
+  padding: 1px 6px;
+  border-radius: 4px;
+}
+.timeline .undone b,
+.timeline .undone .line span {
+  color: var(--sub);
+  background: transparent;
+}
+#historyPanel footer {
+  display: flex;
+  gap: 8px;
+  padding: 14px;
+  border-top: 1px solid var(--line);
+}
+#redoStep svg {
+  transform: scaleX(-1);
 }
 .primary,
 .secondary {
@@ -317,8 +409,19 @@ small,
 }
 /* 首屏用同一片蓝色承接标题与示意图。进入任务后恢复白底标题，腾出高度。 */
 #panel.intro {
-  background-image: var(--brand);
-  background-size: 100% 246px;
+  --art-height: 190px;
+  /* 只让插图背后的色带淡出，文字、谱线和光标保持原有对比度。 */
+  background-image:
+    linear-gradient(
+      to bottom,
+      transparent 55%,
+      #ffffff18 64%,
+      #ffffff73 75%,
+      #ffffffd6 87%,
+      white 100%
+    ),
+    var(--brand);
+  background-size: 100% calc(56px + var(--art-height) + 38px);
   background-repeat: no-repeat;
 }
 #panel.intro > header {
@@ -338,10 +441,9 @@ small,
 .hero {
   display: block;
   width: 100%;
-  height: 190px;
+  height: var(--art-height);
 }
 .pitch {
-  background: white;
   padding: 26px 18px 18px;
 }
 .pitch h2 {
@@ -736,10 +838,7 @@ dialog button.primary {
 }
 @media (max-height: 820px) {
   #panel.intro {
-    background-size: 100% 204px;
-  }
-  .hero {
-    height: 148px;
+    --art-height: 148px;
   }
   .pitch {
     padding-block: 17px 12px;

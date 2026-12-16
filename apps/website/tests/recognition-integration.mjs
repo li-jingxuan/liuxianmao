@@ -68,7 +68,7 @@ async function download(page, api, frets) {
         r.request().method() === 'GET' && r.url().startsWith(`${api}/files/`)
     ),
     page.waitForEvent('download'),
-    button(page, `下载，第 1 页入口，保存 ${frets.length} 页合并曲谱`).click()
+    button(page, '下载整谱').click()
   ])
   assert.equal(response.status(), 200)
   assert.ok(!(await response.request().headerValue(fingerprintHeader)))
@@ -77,7 +77,24 @@ async function download(page, api, frets) {
   assert.deepEqual(bytes, await response.body())
   const result = decodeScoreFile(bytes)
   assert.ok(result.ok, '实际下载的整谱应能导入编辑器')
-  const measures = result.document.score.tracks[0].measures
+  // 下载后按编辑器的真实导入路径检查，防止服务端生成正确但取件环节拿到旧版或缺层文件。
+  const score = result.document.score
+  assert.equal(score.arranger, '六线猫 AI')
+  const { measures, techniques } = score.tracks[0]
+  assert.equal(techniques.length, frets.length)
+  for (const [index, bar] of measures.entries()) {
+    assert.equal(
+      bar.chordSymbols[0].chord.diagram.strings[0].fret,
+      frets[index]
+    )
+    assert.equal(
+      bar.numberedVoice.events[0].items[0].token,
+      String(frets[index])
+    )
+    assert.equal(bar.lyrics[0].eventId, bar.numberedVoice.events[0].id)
+    assert.equal(bar.lyrics[0].text, '音')
+    assert.equal(techniques[index].beatId, bar.beats[0].id)
+  }
   assert.deepEqual(
     measures.map((measure) => measure.beats[0].notes[0].fret),
     frets
@@ -98,14 +115,47 @@ export async function createRecognitionFixture(dir, { db, sqlite }, logger) {
       await release.promise
       return { kind: 'unreadable', reason: '图片模糊。' }
     }
+    // 将同一个图像标识写到三个独立位置，验证页内图号可复用且合谱后音符、歌词与技巧没有串页。
+    const rhythm = { base: 'whole', dots: 0 }
+    const visible = { state: 'present', count: 1 }
     return {
       kind: 'tab',
       title: '测试六线谱',
+      systems: [
+        {
+          first: 1,
+          last: 1,
+          diagrams: visible,
+          numbered: visible,
+          lyrics: visible,
+          techniques: visible
+        }
+      ],
+      diagrams: [
+        {
+          id: 1,
+          visibility: 'clear',
+          order: '6-1',
+          startFret: 1,
+          frets: ['x', 'x', 'x', 'x', 'x', fret],
+          fingers: Array(6).fill(null),
+          barres: []
+        }
+      ],
       measures: [
         {
           beats: [
-            { rhythm: { base: 'whole', dots: 0 }, notes: [{ string: 1, fret }] }
-          ]
+            { rhythm, notes: [{ string: 1, fret }], chord: 'C', diagramRef: 1 }
+          ],
+          numberedEvents: [
+            {
+              kind: 'notes',
+              rhythm,
+              tokens: [String(fret)],
+              lyrics: [{ verse: 1, text: '音' }]
+            }
+          ],
+          techniques: [{ type: 'pickStroke', beat: 1, stroke: 'down' }]
         }
       ]
     }
@@ -211,7 +261,9 @@ export async function createRecognitionFixture(dir, { db, sqlite }, logger) {
         outcome === 'insufficient' ? [] : ids
       )
       if (outcome === 'completed' || outcome === 'repair') {
-        await panel(tab).getByText(`${count} 页已合成一份曲谱`).waitFor()
+        await panel(tab)
+          .getByText(count === 1 ? '识谱完成' : `${count} 页已合成整谱`)
+          .waitFor()
         settled.push({ ...batch, status: 'succeeded' })
       } else {
         await panel(tab)
@@ -282,7 +334,7 @@ export async function createRecognitionFixture(dir, { db, sqlite }, logger) {
       await select(page, ids)
       remaining -= count
       await submit(page, id, ids, remaining)
-      await button(page, '＋ 新转换任务').click()
+      await button(page, '新转换任务').click()
     }
     await submit(tab, id, [3, 1, 2], 2, 'insufficient')
     await button(tab, '返回调整谱页').click()

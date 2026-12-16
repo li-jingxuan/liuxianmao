@@ -203,6 +203,29 @@ describe('识谱批次', () => {
     expect(read().phase).toBe('ready')
   })
 
+  it('BUG-114 漏转录即使带页号也能直接重试，不要求替换清楚的原图', async () => {
+    const { batch, host, read } = setup()
+    const issue = {
+      pageNumber: 2,
+      code: 'INCOMPLETE_TRANSCRIPTION',
+      message: '第 2 页未完整识别歌词，请用原图重试。'
+    }
+    host.recognize.mockImplementationOnce(async (_, progress) => {
+      progress({ stage: 'converting', pageNumber: 1 })
+      progress({ stage: 'failed', ...issue })
+      throw Object.assign(new Error(issue.message), {
+        code: issue.code,
+        pages: [issue]
+      })
+    })
+    await batch.submit()
+    expect(read()).toMatchObject({ phase: 'failed', notice: issue.message })
+    expect(read().pages.some((page) => page.reason)).toBe(false)
+    await batch.submit()
+    expect(host.recognize.mock.calls[1][0]).toEqual([first, second])
+    expect(read().phase).toBe('ready')
+  })
+
   it('整批超时保留已识别页，可直接重试', async () => {
     const { batch, host, read } = setup()
     host.recognize.mockImplementationOnce(async (_, progress) => {

@@ -1,0 +1,88 @@
+.art {
+  position: relative;
+  display: block;
+  aspect-ratio: 272 / 190;
+  overflow: hidden;
+
+  // 插图单独成层，选图按钮可以在同一元素上设置渐变底色和圆角。
+  &::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: url('./scan.svg') center / contain no-repeat;
+  }
+}
+
+// 只滚动首屏正文，指纹用途说明始终留在面板底部。
+.intro {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #bccbe2 transparent;
+}
+
+.hero {
+  width: 100%;
+  height: var(--art-height);
+}
+
+.intro .pitch {
+  padding: 26px 18px 18px;
+
+  h2 {
+    color: #192944;
+    font-size: 23px;
+    line-height: 1.4;
+    letter-spacing: -0.5px;
+    font-weight: 700;
+  }
+
+  p {
+    margin: 10px 0 22px;
+    line-height: 1.8;
+    color: #435875;
+    text-wrap: pretty;
+  }
+
+  button {
+    height: 43px;
+    font-size: 15px;
+    gap: 6px;
+  }
+
+  small {
+    display: block;
+    margin-top: 12px;
+    text-align: center;
+    color: #546681;
+    font-size: 12px;
+    line-height: 1.65;
+  }
+}
+
+.privacy {
+  flex: none;
+  padding: 19px 32px 32px;
+  background: white;
+  border-top: 1px solid #dce4f0;
+  text-align: center;
+  color: #546681;
+  font-size: 12px;
+  line-height: 1.7;
+}
+
+@media (max-height: 820px) {
+  .intro .pitch {
+    padding-block: 17px 12px;
+
+    p {
+      margin: 7px 0 14px;
+    }
+  }
+
+  .privacy {
+    padding: 11px 14px 14px;
+  }
+}

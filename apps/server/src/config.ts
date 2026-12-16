@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url'
 
 // src/ 和 dist/ 都在服务包根目录下。以文件位置为基准，从工作区或容器启动时都能找到同一个数据目录。
 const packageDirectory = fileURLToPath(new URL('../', import.meta.url))
-const defaultRecognitionModelId = 'gpt-6.2-astra'
+const defaultRecognitionModelId = 'gpt-6.3-astra'
 
 /** 从服务包目录读取 .env，已注入的环境变量优先。没有 .env 时仍可启动本地框架。 */
 export function loadLocalEnvironment(): void {

@@ -581,10 +581,6 @@ export const EditorShell: React.FC<{
   const recognitionTrigger = useRef<HTMLButtonElement>(null)
   const recognitionOpen =
     !!recognition && showRecognition && !editHistoryOpen && !scoreReadOnly
-  const closeRecognition = () => {
-    setShowRecognition(false)
-    recognitionTrigger.current?.focus({ preventScroll: true })
-  }
   // 试听只覆盖面板的可见性。保留编辑时的布局偏好以及侧栏 owner，退出后自动恢复原布局和未应用草稿。
   const sidebarCollapsed = scoreReadOnly || editSidebarCollapsed
   const historyOpen = !scoreReadOnly && editHistoryOpen
@@ -623,21 +619,31 @@ export const EditorShell: React.FC<{
       }),
     [session]
   )
-  const restorePanelTrigger = useCallback((kind: 'history' | 'sidebar') => {
-    requestAnimationFrame(() => {
-      const target =
-        kind === 'history'
-          ? historyTriggerRef.current
-          : sidebarToggleRef.current
-      if (
-        target?.isConnected &&
-        target.getClientRects().length &&
-        !target.closest('[hidden],[inert]')
-      )
-        target.focus({ preventScroll: true })
-      else scoreSvgRef.current?.focus({ preventScroll: true })
-    })
-  }, [])
+  // 收起后再聚焦，确保左轨已恢复未选中状态，键盘用户能看到完整的入口提示。
+  const restorePanelTrigger = useCallback(
+    (kind: 'history' | 'sidebar' | 'recognition') => {
+      requestAnimationFrame(() => {
+        const target =
+          kind === 'history'
+            ? historyTriggerRef.current
+            : kind === 'recognition'
+              ? recognitionTrigger.current
+              : sidebarToggleRef.current
+        if (
+          target?.isConnected &&
+          target.getClientRects().length &&
+          !target.closest('[hidden],[inert]')
+        )
+          target.focus({ preventScroll: true })
+        else scoreSvgRef.current?.focus({ preventScroll: true })
+      })
+    },
+    []
+  )
+  const closeRecognition = () => {
+    setShowRecognition(false)
+    restorePanelTrigger('recognition')
+  }
   const canHideSidebar = useCallback(
     () => !!musicTextController.current?.canCollapse(),
     []

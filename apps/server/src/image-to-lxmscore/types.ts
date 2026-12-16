@@ -1,6 +1,12 @@
 import type { ArtifactStore, PublishedArtifact } from './artifacts/types.ts'
-import type { RecognizedPage } from './model/types.ts'
+import type {
+  Correction,
+  Layer,
+  RecognizedPage,
+  RecognizedTabPage
+} from './model/types.ts'
 import type { createRecognitionQuota } from './quota.ts'
+import type { LogWriter } from '../logger-types.ts'
 
 /** 已通过上传校验的谱页，识别时直接使用内存中的图片数据。 */
 export interface UploadedImage {
@@ -11,11 +17,29 @@ export interface UploadedImage {
   mediaType: string
 }
 
-/** 单次模型调用只处理一页，接收整批共用的取消信号。 */
-export type RecognitionModel = (
-  image: UploadedImage,
-  signal: AbortSignal
-) => Promise<RecognizedPage>
+/** 只授权复核指定页内的字段和范围。小节号沿用原图页内序号，不能使用合谱后的全曲编号。 */
+export interface ReviewTarget {
+  pageNumber: number
+  ranges: {
+    first: number
+    last: number
+    beat?: number
+    gapsOnly?: boolean
+    field: Layer
+    reason: string
+  }[]
+}
+
+/** 保留原有逐页调用签名。未提供复核能力时仍执行相同的发布检查，禁止放行明显漏层的谱。 */
+export interface RecognitionModel {
+  (image: UploadedImage, signal: AbortSignal): Promise<RecognizedPage>
+  review?(
+    image: UploadedImage,
+    page: RecognizedTabPage,
+    target: ReviewTarget,
+    signal: AbortSignal
+  ): Promise<Correction>
+}
 
 /** 前端可用页号找到问题图片，用错误码区分原因并展示中文提示。 */
 export interface PageError {
@@ -50,6 +74,7 @@ export interface RecognitionErrorBody {
 
 /** 模型或额度配置缺失时拒绝新识谱，已有成品仍可凭链接取件。 */
 export interface RecognitionDependencies {
+  logger?: LogWriter
   model?: RecognitionModel
   quota?: ReturnType<typeof createRecognitionQuota>
   artifacts: ArtifactStore

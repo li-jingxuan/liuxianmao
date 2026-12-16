@@ -78,7 +78,7 @@ function renderPanel(batch: RecognitionBatch) {
         onPreview={vi.fn()}
       />
     </EditorStoreContext.Provider>
-  )
+  ).replace(/<svg\b[^>]*aria-hidden="true"[^>]*>.*?<\/svg>/g, '')
 }
 
 describe('识谱访问面板', () => {
@@ -94,11 +94,13 @@ describe('识谱访问面板', () => {
     const { batch, access } = setup(0, { phase })
     const html = renderPanel(batch)
     expect(html).toContain(label)
-    expect(html).toContain('viewBox="0 0 212 120"')
+    expect(html).toContain('data-tab-art="true"')
     expect(html).not.toContain('type="file"')
     expect(html).not.toMatch(/添加图片|今日剩余|已用完/)
     if (phase === 'guest' || phase === 'first') {
-      expect(html).toContain('每天可成功转换 30 张，失败不扣额度')
+      expect(html).toContain('图片转曲谱<br/>交给 AI 就好')
+      expect(html).toContain('生成的曲谱可以直接编辑或下载。')
+      expect(html).toContain('每天可转换 30 张，失败不扣额度')
       expect(html).toContain('使用浏览器环境指纹核算额度')
       expect(html).toContain('共用浏览器可能共享额度')
     }
@@ -114,7 +116,7 @@ describe('识谱访问面板', () => {
     expect(insufficient).toMatch(/<button[^>]*disabled=""[^>]*>提交 3 页识谱/)
     expect(insufficient).toContain('刷新额度')
     expect(insufficient).toMatch(
-      /aria-label="额度说明"[^>]*aria-describedby="([^"]+)"[^>]*><svg.*id="\1" role="tooltip" hidden=""/
+      /aria-label="额度说明"[^>]*aria-describedby="([^"]+)"[^>]*>.*id="\1" role="tooltip" hidden=""/
     )
     expect(insufficient).toContain('北京时间次日 0 点刷新')
     expect(insufficient).toContain('账号和浏览器每天各限 30 张')
@@ -133,6 +135,33 @@ describe('识谱访问面板', () => {
     expect(enough).not.toContain('刷新额度')
     expect(enough).not.toMatch(/<button[^>]*disabled=""[^>]*>提交 2 页识谱/)
     expect(enough).toContain('提交 2 页识谱')
+  })
+
+  it('选图后让出插画空间，后页先完成只计入一次，失败页不计入合谱进度', () => {
+    const { batch } = setup(0, ready(30))
+    const empty = renderPanel(batch)
+    expect(empty).toContain('选择图片')
+    expect(empty).toContain('按你排好的顺序合成一份曲谱')
+    expect(empty).not.toContain('.lxm')
+    batch.select([new File(['1'], '1.png'), new File(['2'], '2.png')])
+    expect(renderPanel(batch)).not.toContain('data-tab-art')
+    const [first, second] = batch.store.getState().pages
+    batch.store.setState({
+      phase: 'running',
+      pages: [
+        { ...first, status: '转换失败' },
+        { ...second, status: '已识别，待合谱' }
+      ]
+    })
+    expect(renderPanel(batch)).toContain('已识别 1 / 2 页')
+    expect(renderPanel(batch)).not.toContain('正在合成整谱')
+    batch.store.setState({
+      pages: [
+        { ...first, status: '已识别，待合谱' },
+        { ...second, status: '已识别，待合谱' }
+      ]
+    })
+    expect(renderPanel(batch)).toContain('正在合成整谱')
   })
 
   it('转换期间不展示旧余额，取消后保留整批并提示重复扣减风险', async () => {
@@ -192,23 +221,26 @@ describe('识谱成功面板', () => {
       { phase: 'error' }
     ] as const) {
       const html = renderResult([measure], state)
-      expect(html).toContain('已自动处理 1 项')
-      expect(html).toMatch(/<button[^>]*>下载<\/button>/)
-      expect(html).toContain('下载全部')
+      expect(html).toContain('建议复核 <span>1 项')
+      expect(html).toContain('下载整谱，第 1 页入口')
+      expect(html).toContain('下载压缩包')
       expect(html).toContain('添加到编辑器')
       expect(html).not.toMatch(
-        /<button[^>]*disabled="(?:true)?"[^>]*>(下载|下载全部|添加到编辑器)</
+        /<button[^>]*disabled="(?:true)?"[^>]*>(下载整谱|下载压缩包|添加到编辑器)</
       )
       if (state.phase === 'ready') {
         expect(html).toContain('仍可下载或打开本次结果')
-        expect(html).toMatch(/<button[^>]*disabled=""[^>]*>＋ 新转换任务/)
+        expect(html).toMatch(/<button[^>]*disabled=""[^>]*>新转换任务/)
       } else expect(html).not.toContain('type="file"')
     }
   })
 
   it('缺省和空清单均保留原成功提示，不显示复核入口', () => {
     const html = renderResult()
-    expect(html).toContain('2 页已合成一份曲谱')
+    expect(html).toContain('2 页已合成整谱')
+    expect(html).toContain('<h2>整谱</h2>')
+    expect(html).toContain('原图（2 张）')
+    expect(html).not.toMatch(/\.lxm|ZIP|type="file"|转换成功|谱页顺序|JPEG/)
     expect(html).not.toContain('复核')
     expect(renderResult([])).toBe(html)
   })
@@ -216,22 +248,38 @@ describe('识谱成功面板', () => {
   it('少量提示直接展示原图页和整谱位置，缺省节拍时只标到小节', () => {
     const html = renderResult([measure, beat])
     expect(html).toMatch(/<details[^>]* open=""/)
-    expect(html).toContain('已自动处理 2 项，请对照原图复核')
+    expect(html).toContain('建议复核 <span>2 项')
+    expect(html).toContain('请对照原图检查以下位置。')
     expect(html).toContain(`第 2 页 · 整谱第 18 小节</b>${measure.message}`)
     expect(html).toContain(
-      `第 2 页 · 整谱第 18 小节 第 3 拍</b>${beat.message}`
+      `第 2 页 · 整谱第 18 小节 · 第 3 拍</b>${beat.message}`
     )
   })
 
   it('多项默认折叠，下载和添加到编辑器始终可用', () => {
     const html = renderResult([measure, beat, { ...beat, beatNumber: 4 }])
-    expect(html).toContain('已自动处理 3 项，请对照原图复核')
+    expect(html).toContain('建议复核 <span>3 项')
     expect(html).not.toMatch(/<details[^>]* open/)
-    expect(html).toContain('第 4 拍')
-    const actions = html.split('</details>')[1]
-    expect(actions).toContain('下载全部')
+    expect(html).toContain('第 3–4 拍')
+    const actions = html.split('<details')[0]
+    expect(actions).toContain('下载压缩包')
+    expect(actions).toContain('下载整谱')
     expect(actions).toContain('添加到编辑器')
     expect(actions).not.toContain('disabled=""')
     expect(actions).not.toContain('aria-disabled="true"')
+  })
+
+  it('跨页、跨小节、原因不同或拍号不连续时保留原始提示', () => {
+    for (const other of [
+      { pageNumber: 3 },
+      { measureNumber: 19 },
+      { message: '仍需核对漏音' },
+      { beatNumber: 5 }
+    ]) {
+      const html = renderResult([beat, { ...beat, beatNumber: 4, ...other }])
+      expect(html).toContain('第 3 拍')
+      expect(html).not.toContain('第 3–')
+      expect(html).toContain(other.message ?? beat.message)
+    }
   })
 })

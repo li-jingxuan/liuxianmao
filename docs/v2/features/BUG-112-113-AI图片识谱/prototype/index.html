@@ -70,6 +70,12 @@
         <ellipse cx="6" cy="17.5" rx="3" ry="2.5" />
         <ellipse cx="18" cy="15.5" rx="3" ry="2.5" />
       </symbol>
+      <symbol id="clock" viewBox="0 0 24 24">
+        <path d="M3 4v6h6M3.5 10a8.7 8.7 0 1 1 .9 7M12 7v5l3.5 2" />
+      </symbol>
+      <symbol id="undo" viewBox="0 0 24 24">
+        <path d="M9 5 4 10l5 5M4 10h10a6 6 0 0 1 6 6v2" />
+      </symbol>
     </svg>
     <header class="toolbar" aria-label="编辑器工具栏示意">
       <b>理想</b><span id="account"></span>
@@ -79,15 +85,19 @@
         <button
           id="launcher"
           aria-label="AI 图片识谱"
-          title="AI 图片识谱"
           aria-controls="panel"
           aria-expanded="true"
         >
-          <svg aria-hidden="true"><use href="#spark" /></svg>AI
+          <svg aria-hidden="true"><use href="#spark" /></svg><span>AI</span>
         </button>
-        <svg class="history" aria-label="操作历史示意" viewBox="0 0 24 24">
-          <path d="M3 5v6h6M4 10a9 9 0 1 1 0 6M12 7v5l4 2" />
-        </svg>
+        <button
+          id="historyLauncher"
+          aria-label="操作历史"
+          aria-controls="historyPanel"
+          aria-expanded="false"
+        >
+          <svg aria-hidden="true"><use href="#clock" /></svg><span>历史</span>
+        </button>
       </nav>
       <aside id="panel" aria-labelledby="heading">
         <header>
@@ -100,6 +110,28 @@
         </header>
         <div id="content"></div>
         <footer id="actions"></footer>
+      </aside>
+      <aside id="historyPanel" aria-labelledby="historyHeading" hidden>
+        <header>
+          <h1 id="historyHeading" tabindex="-1">
+            <svg aria-hidden="true"><use href="#clock" /></svg>操作历史
+          </h1>
+          <button id="closeHistory" aria-label="收起操作历史">
+            <svg><use href="#back" /></svg>
+          </button>
+        </header>
+        <div class="timeline">
+          <p>本次会话 · 最新操作在上</p>
+          <ol id="steps" aria-label="编辑记录"></ol>
+        </div>
+        <footer>
+          <button class="secondary" id="undoStep">
+            <svg aria-hidden="true"><use href="#undo" /></svg>撤销
+          </button>
+          <button class="secondary" id="redoStep">
+            <svg aria-hidden="true"><use href="#undo" /></svg>重做
+          </button>
+        </footer>
       </aside>
       <section class="canvas" aria-label="示例曲谱">
         <img src="score.webp" alt="理想 · 六线猫示例谱面" /><span

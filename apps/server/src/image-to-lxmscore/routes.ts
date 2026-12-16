@@ -132,7 +132,9 @@ export function createRecognitionRouter(options: RouteDependencies): Router {
           recognition.artifacts,
           requestId,
           signal,
-          report
+          report,
+          deadline,
+          recognition.logger
         )
         pending = false
         return result

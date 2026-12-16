@@ -34,6 +34,46 @@ try {
     [1680, 1050]
   ]) {
     await page.setViewportSize({ width, height })
+    await scene('guest')
+    await page.click('#historyLauncher')
+    assert.ok((await show('#historyPanel')) && !(await show('#panel')))
+    assert.equal((await page.locator('#historyPanel').boundingBox()).width, 272)
+    assert.equal(await page.locator('nav [aria-expanded=true]').count(), 1)
+    // 防止图标和标签排在同一行，导致窄轨上的「历史」断成两行。
+    assert.ok(
+      await page.locator('nav button').evaluateAll((buttons) =>
+        buttons.every((button) => {
+          const label = button.querySelector('span').getBoundingClientRect()
+          const icon = button.querySelector('svg').getBoundingClientRect()
+          return (
+            label.top >= icon.bottom &&
+            label.height <= 14 &&
+            label.width <= button.clientWidth
+          )
+        })
+      )
+    )
+    assert.deepEqual(
+      await page
+        .locator('nav button')
+        .evaluateAll((nodes) =>
+          nodes.map((n) => [n.offsetWidth, n.offsetHeight])
+        ),
+      [
+        [34, 44],
+        [34, 44]
+      ]
+    )
+    if (output && width === 1440 && height === 900) {
+      await page.mouse.move(600, 400)
+      await page.screenshot({
+        path: join(output, 'history.png'),
+        clip: { x: 0, y: 91, width: 312, height: 768 }
+      })
+    }
+    await page.keyboard.press('Escape')
+    assert.ok(await show('#historyLauncher:focus'))
+    assert.equal(await page.locator('nav [aria-expanded=true]').count(), 0)
     for (const key of keys) {
       await scene(key)
       const fits = await page.evaluate(() => {
@@ -68,6 +108,16 @@ try {
   await action('pick').click()
   await action('sort').press('ArrowDown')
   assert.match(await page.locator('li').first().innerText(), /02.jpg/)
+  await page.click('#historyLauncher')
+  await page.click('[data-step="2"]')
+  assert.equal(await page.locator('#steps .undone').count(), 2)
+  await page.click('#redoStep')
+  assert.equal(await page.textContent('#steps [aria-current] b'), '输入歌词')
+  await page.click('#undoStep')
+  assert.equal(await page.textContent('#steps [aria-current] b'), '修改音符')
+  await page.click('#launcher')
+  assert.ok(!(await show('#historyPanel')))
+  assert.match(await page.locator('#content li').first().innerText(), /02.jpg/)
   await page.click('#collapse')
   await page.click('#launcher')
   assert.match(await page.locator('li').first().innerText(), /02.jpg/)

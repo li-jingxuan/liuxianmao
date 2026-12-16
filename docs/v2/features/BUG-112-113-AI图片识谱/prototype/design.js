@@ -18,6 +18,8 @@ const content = $('#content')
 const actions = $('#actions')
 const modal = $('dialog')
 const launcher = $('#launcher')
+const historyPanel = $('#historyPanel')
+const historyLauncher = $('#historyLauncher')
 const defaultNote = '模拟操作，不上传图片、不扣额度'
 const note = (message) => ($('#notice').textContent = message)
 const button = (name, label, css = 'link', attrs = '') =>
@@ -31,14 +33,59 @@ const names = [
   '当你老了-05.jpg'
 ]
 
-function toggle(open) {
-  panel.hidden = !open
-  launcher.setAttribute('aria-expanded', String(open))
-  if (open) $('#heading').focus()
-  else launcher.focus()
+// 两个入口共用一列。切换时只改变可见性，保留识谱批次、进度和复核展开状态。
+function showPanel(target) {
+  const trigger = historyPanel.hidden ? launcher : historyLauncher
+  panel.hidden = target !== panel
+  historyPanel.hidden = target !== historyPanel
+  launcher.setAttribute('aria-expanded', String(!panel.hidden))
+  historyLauncher.setAttribute('aria-expanded', String(!historyPanel.hidden))
+  if (target) target.querySelector('h1').focus()
+  else trigger.focus()
 }
-launcher.onclick = () => toggle(panel.hidden)
-$('#collapse').onclick = () => toggle(false)
+launcher.onclick = () => showPanel(panel.hidden ? panel : null)
+historyLauncher.onclick = () =>
+  showPanel(historyPanel.hidden ? historyPanel : null)
+$('#collapse').onclick = $('#closeHistory').onclick = () => showPanel(null)
+
+// 操作历史仅演示当前编辑会话，不把 AI 转换任务或下载记作谱面修改。
+const steps = [
+  ['本次会话起点', '开始编辑时的曲谱状态'],
+  ['添加和弦 G', '第 1 小节 · 第 1 拍'],
+  ['修改音符', '第 3 小节 · 第 2 拍 · 第 2 弦'],
+  ['输入歌词', '第 8 小节 · 第 1 拍'],
+  ['调整时值', '第 9 小节 · 第 3 拍']
+]
+function showStep(current) {
+  $('#steps').innerHTML = steps
+    .map(([title, target], index) => {
+      const active = index === current
+      const status =
+        index >= current
+          ? `<span>${active ? '当前' : '已撤销'}</span>`
+          : button(
+              'rollback',
+              index ? '撤回到此步' : '撤回到起点',
+              'link',
+              `data-step="${index}" aria-label="撤回到${title}"`
+            )
+      return `<li ${active ? 'aria-current="step"' : ''} class="${index > current ? 'undone' : ''}">
+      <div class="line"><b tabindex="-1">${title}</b>${status}</div><small>${target}</small></li>`
+    })
+    .reverse()
+    .join('')
+  $('#undoStep').disabled = current === 0
+  $('#redoStep').disabled = current === steps.length - 1
+  $('#undoStep').onclick = () => showStep(current - 1)
+  $('#redoStep').onclick = () => showStep(current + 1)
+}
+$('#steps').onclick = (event) => {
+  const control = event.target.closest('[data-step]')
+  if (!control) return
+  showStep(Number(control.dataset.step))
+  $('#steps [aria-current] b').focus()
+}
+showStep(steps.length - 1)
 function dialog(title, message, label, ok) {
   $('#modalTitle').textContent = title
   $('#modalText').textContent = message
@@ -70,19 +117,20 @@ function scene(key) {
   badPage = key === 'repair' ? 1 : -1
   processed = 1
   complete = false
-  toggle(true)
+  showPanel(panel)
   render(key)
 }
 function loadScene() {
   const key = location.hash.slice(1)
   scene(Object.hasOwn(scenes, key) ? key : 'guest')
+  if (key === 'history') showPanel(historyPanel)
 }
 window.onhashchange = loadScene
 
 function intro(guest) {
   content.innerHTML = `<img class="hero" src="scan.svg" alt="扫描六线谱图片，将品位转为可编辑的音符"/>
-    <div class="pitch"><h2>把六线谱图片<br/>变成可编辑的曲谱</h2>
-    <p>同曲连续 1–5 页，AI 按顺序合成一份 .lxm 曲谱，可直接编辑或下载。</p>
+    <div class="pitch"><h2>图片转曲谱<br/>交给 AI 就好</h2>
+    <p>上传同一首歌的 1–5 张六线谱图片，<br/>生成的曲谱可以直接编辑或下载。</p>
     ${button('start', icon('spark') + (guest ? '登录后体验' : '开始 AI 识谱'), 'primary')}
     <small>每天可转换 30 张，失败不扣额度</small></div>`
   actions.innerHTML = `<div class="privacy">${guest ? '登录' : '开始'}后使用浏览器环境指纹核算额度<br/>共用浏览器可能共享额度</div>`
@@ -137,7 +185,7 @@ function draft() {
     ${n > 1 ? '<small class="caption">拖动排序，或聚焦排序柄后按 ↑ ↓</small>' : ''}
     ${files('edit')}${button('pick', icon('plus') + '添加图片', 'secondary add', n >= 5 ? 'disabled' : '')}${limits}`
       : `
-    <h2>上传六线谱</h2><p>选择同一首歌的 1–5 张连续谱页，按顺序合成一份可编辑的 .lxm。</p>
+    <h2>上传六线谱</h2><p>选择同一首歌的 1–5 张连续谱页，AI 会按你排好的顺序合成一份曲谱。</p>
     ${button('pick', '<img src="scan.svg" alt=""/><span>' + icon('image') + '选择图片</span>', 'empty')}${limits}`
   }</div>`
   const hint = insufficient
@@ -194,13 +242,13 @@ function result() {
   const total = n === 1 ? 2 : 5
   const open = state === 'review' || total <= 2
   content.innerHTML = `<section class="result">
-    <div class="file"><span class="doc">${icon('note')}</span><div><h2>当你老了.lxm</h2><p>${icon('check')}${n === 1 ? '识谱完成' : `${n} 页已合成整谱`}</p></div></div>
+    <div class="file"><span class="doc">${icon('note')}</span><div><h2>当你老了</h2><p>${icon('check')}${n === 1 ? '识谱完成' : `${n} 页已合成整谱`}</p></div></div>
     ${button('preview', icon('open') + '添加到编辑器', 'primary', 'aria-haspopup="dialog"')}
-    <div class="downloads">${button('lxm', icon('download') + '下载整谱', 'secondary')}${button('zip', '下载 ZIP', 'secondary', 'title="包含一份合并的 .lxm 曲谱"')}</div>
+    <div class="downloads">${button('lxm', icon('download') + '下载整谱', 'secondary')}${button('zip', '下载压缩包', 'secondary', 'title="压缩包里包含一份完整曲谱"')}</div>
     <small>下载链接有效期 30 分钟</small>
     </section><div class="details">
     <details class="reviews" ${open ? 'open' : ''}><summary>${icon('review')}建议复核 <span>${total} 项</span>${icon('down')}</summary>
-      <small>AI 已自动处理，请对照原图核对。</small>
+      <small>请对照原图检查以下位置。</small>
       <section><b>第 1 页 · 第 8 小节 · 第 1–2 拍</b><p>琶音缺少起音，已在第 1–5 弦补入 x。请核对和弦指法。</p></section>
       ${
         n > 1
@@ -272,9 +320,9 @@ content.ondragend = () => {
 }
 document.onkeydown = (event) => {
   if (modal.open) return
-  if (event.key === 'Escape' && !panel.hidden) {
-    if ($('#rule:not([hidden])')) $('#rule').hidden = true
-    else toggle(false)
+  if (event.key === 'Escape' && (!panel.hidden || !historyPanel.hidden)) {
+    if (!panel.hidden && $('#rule:not([hidden])')) $('#rule').hidden = true
+    else showPanel(null)
   }
   if (
     event.target.matches('.grip') &&
@@ -346,15 +394,15 @@ panel.onclick = (event) => {
       updateDraft()
       break
     case 'lxm':
-      note('模拟下载 · 当你老了.lxm（整谱）')
+      note('模拟下载 · 《当你老了》整谱')
       break
     case 'zip':
-      note('模拟下载 · ZIP 内含一份「当你老了.lxm」')
+      note('模拟下载 · 压缩包内含《当你老了》整谱')
       break
     case 'preview':
       dialog(
         '打开曲谱预览',
-        '当你老了.lxm 将替换当前曲谱《理想》。此处衔接原有预览与保存确认，评审不会更改曲谱。',
+        '《当你老了》将替换当前曲谱《理想》。此处衔接原有预览与保存确认，评审不会更改曲谱。',
         '模拟打开',
         () => note('模拟打开完成 · 新谱待导出')
       )

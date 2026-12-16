@@ -3,14 +3,15 @@
 import { useEffect, useId, useMemo, useState, type Ref } from 'react'
 import { Tooltip } from 'antd'
 import {
+  ChevronDown,
+  ChevronLeft,
   History,
-  Image as ImageIcon,
   Redo2,
   Undo2,
-  X,
-  ChevronDown
+  X
 } from 'lucide-react'
 import type { ILXMCommandEffect } from '@liuxianmao/lxm-editor'
+import { RecognitionIcon } from '../recognition/RecognitionIcon'
 import {
   formatHistoryImpacts,
   type HistoryImpactTrack
@@ -73,28 +74,37 @@ export const EditorHistoryRail = ({
   <nav
     className={styles.rail}
     data-history-rail
+    data-recognition-rail={recognition ? true : undefined}
     aria-label={recognition ? '左侧工具' : '编辑历史入口'}
   >
-    {/* 左栏收起后仅剩图标，悬停和键盘聚焦都在右侧解释用途。保留按钮的可访问名称，
+    {/* 双入口使用短标签，未选中的入口在悬停和键盘聚焦时提示完整名称，选中后避免遮挡面板正文。
+        未接入识谱的桌面端保留单图标。
         试听时通过外层接收悬停，禁用的原生按钮仍不能切换面板。 */}
     {recognition && (
       <Tooltip
         placement='right'
         trigger={['hover', 'focus']}
-        title={disabled ? '试听时无法打开AI 识谱' : 'AI 识谱'}
+        title={
+          disabled
+            ? '试听期间无法打开 AI 图片识谱'
+            : recognition.open
+              ? null
+              : 'AI 图片识谱'
+        }
       >
         <span className={styles.railTrigger}>
           <button
             ref={recognitionRef}
             type='button'
             className={styles.railButton}
-            aria-label='AI 识谱'
+            aria-label='AI 图片识谱'
             disabled={disabled}
             aria-expanded={recognition.open}
             aria-controls={recognition.panelId}
             onClick={recognition.onToggle}
           >
-            <ImageIcon size={18} aria-hidden='true' />
+            <RecognitionIcon size={18} />
+            <span className={styles.aiLabel}>AI</span>
           </button>
         </span>
       </Tooltip>
@@ -102,7 +112,13 @@ export const EditorHistoryRail = ({
     <Tooltip
       placement='right'
       trigger={['hover', 'focus']}
-      title={disabled ? '试听期间无法打开操作历史' : '操作历史'}
+      title={
+        disabled
+          ? '试听期间无法打开操作历史'
+          : recognition && open
+            ? null
+            : '操作历史'
+      }
     >
       <span className={styles.railTrigger}>
         <button
@@ -115,7 +131,12 @@ export const EditorHistoryRail = ({
           aria-controls={panelId}
           onClick={onToggle}
         >
-          <History size={19} aria-hidden='true' />
+          <History
+            size={recognition ? 18 : 19}
+            strokeWidth={recognition ? 1.85 : 2}
+            aria-hidden='true'
+          />
+          {recognition && <span>历史</span>}
         </button>
       </span>
     </Tooltip>
@@ -240,6 +261,8 @@ export const EditorHistoryPanel = ({
     : '本次会话起点'
   const showRollback = canUndo && !blocked
   const Container = modal ? 'section' : 'aside'
+  // 两种布局共用同一句说明。桌面端固定在标题下，双入口布局随时间线滚动。
+  const caption = '本次会话 · 最新操作在上'
   return (
     <Container
       id={id}
@@ -253,8 +276,16 @@ export const EditorHistoryPanel = ({
     >
       <header className={styles.header}>
         <div>
-          <h2 id={titleId}>操作历史</h2>
-          <p>本次会话 · 最新操作在上</p>
+          <h2 id={titleId}>
+            <History
+              className={styles.timelineOnly}
+              size={21}
+              strokeWidth={1.85}
+              aria-hidden='true'
+            />
+            操作历史
+          </h2>
+          <p className={styles.historyOnly}>{caption}</p>
         </div>
         <button
           type='button'
@@ -262,13 +293,20 @@ export const EditorHistoryPanel = ({
           aria-label='关闭操作历史'
           onClick={onClose}
         >
-          <X size={17} aria-hidden='true' />
+          <X className={styles.historyOnly} size={17} aria-hidden='true' />
+          <ChevronLeft
+            className={styles.timelineOnly}
+            size={17}
+            strokeWidth={1.85}
+            aria-hidden='true'
+          />
         </button>
       </header>
       {open && (
         <div className={styles.scroll}>
+          <p className={styles.timelineOnly}>{caption}</p>
           {entries.length === 0 && <p className={styles.empty}>暂无操作</p>}
-          <ol className={styles.list}>
+          <ol className={styles.list} aria-label='编辑记录'>
             {getEditorHistoryRows(entries, appliedCount).map(
               ({ entry, undone, current }) => {
                 const expanded = ids.includes(entry.id)
@@ -278,6 +316,7 @@ export const EditorHistoryPanel = ({
                     key={entry.id}
                     className={`${styles.entry} ${current ? styles.current : ''} ${undone ? styles.undone : ''}`}
                     data-entry-id={entry.id}
+                    aria-current={current ? 'step' : undefined}
                   >
                     <div className={styles.entryHeading}>
                       <strong tabIndex={-1}>{entry.label}</strong>
@@ -334,6 +373,7 @@ export const EditorHistoryPanel = ({
             )}
             <li
               className={`${styles.baseline} ${appliedCount === 0 ? styles.current : ''}`}
+              aria-current={appliedCount === 0 ? 'step' : undefined}
             >
               <div className={styles.entryHeading}>
                 <strong tabIndex={-1}>{baselineLabel}</strong>

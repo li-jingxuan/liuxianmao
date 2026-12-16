@@ -142,6 +142,12 @@ try {
     /等待面板可用后打开/
   )
   await page.evaluate(() => window.historyFeedbackTest.hidden(true))
+  // React 提交 hidden 和浏览器移走焦点分两步完成。先等原按钮失焦，否则直接快进虚拟时钟
+  // 可能让它在重新显示时仍持有焦点，后面的 focus() 就不会触发暂停计时的事件。
+  await page.locator('[data-editor-feedback]').waitFor({ state: 'hidden' })
+  await page.waitForFunction(
+    () => !document.activeElement.closest('[data-editor-feedback]')
+  )
   await page.evaluate(() => window.historyFeedbackTest.allowed(true))
   await page.clock.runFor(6000)
   assert.equal(await panel.isVisible(), false)
@@ -238,6 +244,23 @@ try {
     await page.getByRole('textbox', { name: '未应用草稿' }).inputValue(),
     '保留输入'
   )
+  // Web 双入口使用时间线，回退操作常显，状态切换仍沿用同一份会话历史。
+  await page.goto(`${page.url()}?web`)
+  await page.getByRole('button', { name: '操作历史', exact: true }).click()
+  const current = panel.locator('[aria-current="step"] strong')
+  assert.equal(await current.textContent(), '操作 B')
+  assert.equal(
+    await rollbackA.evaluate((button) => getComputedStyle(button).opacity),
+    '1'
+  )
+  await rollbackA.click()
+  assert.equal(await current.textContent(), '操作 A')
+  await panel.getByRole('button', { name: '重做', exact: true }).click()
+  assert.equal(await current.textContent(), '操作 B')
+  await panel.getByRole('button', { name: '撤销', exact: true }).click()
+  assert.equal(await current.textContent(), '操作 A')
+  await rowC.getByRole('button', { name: '影响详情' }).click()
+  assert.match(await rowC.innerText(), /编辑前第 7 小节 · 移除上滑音/)
   assert.deepEqual(errors, [])
   console.log('history-feedback browser checks passed')
 } finally {

@@ -28,6 +28,7 @@ const initial: EditorHistoryItem[] = ['A', 'B', 'C'].map((id) => ({
 let eventSequence = 0
 
 const Harness = () => {
+  const web = window.location.search === '?web'
   const [entries, setEntries] = useState(initial)
   const [appliedCount, setAppliedCount] = useState(2)
   const [sessionKey, setSessionKey] = useState(1)
@@ -93,6 +94,15 @@ const Harness = () => {
       }}
     >
       <EditorHistoryRail
+        recognition={
+          web
+            ? {
+                open: false,
+                panelId: 'recognition',
+                onToggle: () => setOpen(false)
+              }
+            : undefined
+        }
         open={open}
         onToggle={() => setOpen((value) => !value)}
       />

@@ -5,6 +5,7 @@ import {
   GUITAR_STRING_COUNT,
   LXMTimeSignatureSchema,
   SCORE_DOCUMENT_SCHEMA,
+  SCORE_FILE_MAX_BYTES,
   calculateRhythmTicks,
   createDocumentIdFactory,
   createTuningPreset,
@@ -18,13 +19,18 @@ import {
   type ILXMDocument,
   type ILXMIdFactory,
   type ILXMMeasure,
-  type ILXMNote,
   type ILXMTimeSignature,
   type ILXMTrack,
   type ILXMTuning
 } from '@liuxianmao/lxm-editor'
 import type { RecognizedMeasure, RecognizedTabPage } from '../model/types.ts'
-import { completeArpeggio, completeNotes } from './repair.ts'
+import { completeNotes } from './repair.ts'
+import { applyChords } from './chords.ts'
+import { applyNumbered } from './numbered.ts'
+import { applyTechniques } from './techniques.ts'
+import { reviewPlayback } from './playback.ts'
+import { createCoverage } from './coverage.ts'
+import type { ScoreContext } from './context.ts'
 import type { RecognitionReview } from '../types.ts'
 
 /** 小节校验只使用服务端固定文案，路由可安全公开页号、小节号和原因。 */
@@ -157,11 +163,8 @@ function createScoreDocument(pages: readonly RecognizedTabPage[]) {
           pages.map((page) => identifiedText(page.title, 128, '曲名')),
           '曲名'
         ) ?? '',
-      arranger:
-        sharedValue(
-          pages.map((page) => identifiedText(page.arranger, 64, '编谱作者')),
-          '编谱作者'
-        ) ?? '',
+      // 仅图片转录创建新谱时写入。原图署名不参与跨页一致性检查，导入和后续保存也不会重置用户修改。
+      arranger: '六线猫 AI',
       keySignature:
         sharedValue(
           pages.map((page) => page.keySignature),
@@ -176,17 +179,15 @@ function createScoreDocument(pages: readonly RecognizedTabPage[]) {
   return { document, track }
 }
 
-/** 同一条轨道跨页延续。换页不重置编号、拍号或各弦前音，只有休止才中断击弦。 */
+/** 先构造 TAB 时间轴。换页不重置编号、拍号，跨页引用等所有目标就绪后统一解析。 */
 interface TrackState {
   track: ILXMTrack
   ids: ILXMIdFactory
   timeSignature: ILXMTimeSignature
-  previousNotes: Map<number, ILXMNote>
   reviews: RecognitionReview[]
 }
 
 type InvalidMeasure = (reason: string) => ScoreMeasureError
-type BeatTechniques = NonNullable<RecognizedMeasure['techniques']>
 
 /** 续页左侧的反复起点记在前页最后一小节右侧。两页都标出起点时只记一次。 */
 function mergePageRepeat(previous: ILXMMeasure, pageNumber: number): void {
@@ -200,115 +201,15 @@ function mergePageRepeat(previous: ILXMMeasure, pageNumber: number): void {
   }
 }
 
-/** 同拍的技巧按识别顺序落谱。即使重复或缺少有效起音而跳过，也要保留后续技巧的编号。 */
-function applyBeatTechniques(
-  { ids, track, previousNotes }: TrackState,
-  beat: ILXMBeat,
-  techniques: BeatTechniques,
-  invalidMeasure: InvalidMeasure,
-  reviewBeat: (message: string) => void
-): void {
-  const hammerStrings = new Set<number>()
-  let hasArpeggio = false
-  for (const technique of techniques) {
-    const id = ids.createTechniqueId()
-    if (technique.type === 'hammerOn') {
-      const { string } = technique
-      // 弦号本身无法定位时，不能确定要复核哪两个音，沿用技巧引用错误提示。
-      if (
-        !Number.isInteger(string) ||
-        string < 1 ||
-        string > GUITAR_STRING_COUNT
-      )
-        throw invalidMeasure('的击弦弦号无效。')
-      if (hammerStrings.has(string)) {
-        reviewBeat(`第 ${string} 弦有重复的击弦标记，已忽略重复项，请核对。`)
-        continue
-      }
-      hammerStrings.add(string)
-      const from = previousNotes.get(string)
-      const to = beat.notes.find((note) => note.string === string)
-      if (
-        !from ||
-        !to ||
-        typeof from.fret !== 'number' ||
-        typeof to.fret !== 'number' ||
-        from.fret >= to.fret
-      ) {
-        // 未定品位不能建立有效击弦，保留节拍与两端已有音符，提示用户补回技巧。
-        reviewBeat(
-          `第 ${string} 弦缺少先低后高的两个确定品位，已保留原音符，请核对并补标击弦。`
-        )
-        continue
-      }
-      track.techniques.push({
-        id,
-        type: 'hammerOn',
-        fromNoteId: from.id,
-        toNoteId: to.id
-      })
-      continue
-    }
-
-    // 同一拍只能标一个琶音，重复时以第一处为准，不合并不同方向和区间。
-    if (hasArpeggio) {
-      reviewBeat('同拍有重复的琶音标记，已保留第一个，请核对弦区间和方向。')
-      continue
-    }
-    hasArpeggio = true
-    const { direction } = technique
-    const minString = Math.min(technique.minString, technique.maxString)
-    const maxString = Math.max(technique.minString, technique.maxString)
-    // 模型有时按箭头方向倒序给出端点。只交换有效端点，不让越界值进入补音循环。
-    if (
-      !Number.isInteger(minString) ||
-      !Number.isInteger(maxString) ||
-      minString < 1 ||
-      maxString > GUITAR_STRING_COUNT ||
-      minString === maxString
-    ) {
-      throw invalidMeasure('的琶音弦区间无效。')
-    }
-    if (minString !== technique.minString)
-      reviewBeat('琶音弦区间已按弦号排序，请核对箭头方向。')
-    completeArpeggio(
-      beat.notes,
-      minString,
-      maxString,
-      ids.createNoteId,
-      reviewBeat
-    )
-    if (beat.notes.length) beat.kind = 'notes'
-    track.techniques.push({
-      id,
-      type: 'arpeggio',
-      beatId: beat.id,
-      minString,
-      maxString,
-      direction
-    })
-  }
-}
-
-/** 先检查整小节的技巧引用，再逐拍分配编号。和弦单独存放，通过节拍编号指向它所在的位置。 */
+/** 逐拍分配编号。和弦先记录谱面名称，收齐所有页的用弦信息后才能选择指法。 */
 function buildBeats(
   state: TrackState,
   measure: RecognizedMeasure,
   invalidMeasure: InvalidMeasure,
   review: (message: string, beatNumber: number) => void
 ) {
-  const { ids, previousNotes } = state
+  const { ids } = state
   const chordSymbols: ILXMMeasure['chordSymbols'] = []
-  const techniquesByBeat = new Map<number, BeatTechniques>()
-  for (const technique of measure.techniques ?? []) {
-    const { beat } = technique
-    if (!Number.isInteger(beat) || beat < 1 || beat > measure.beats.length) {
-      throw invalidMeasure('的演奏技巧指向不存在的节拍。')
-    }
-    const techniques = techniquesByBeat.get(beat) ?? []
-    techniques.push(technique)
-    techniquesByBeat.set(beat, techniques)
-  }
   // tick 是从小节开头累计的整数时间刻度，每个节拍从上一个节拍结束的位置开始。
   let tick = 0
   const beats = measure.beats.map(({ rhythm, notes, chord }, beatIndex) => {
@@ -336,16 +237,6 @@ function buildBeats(
       kind: completed.length ? 'notes' : 'rest',
       notes: completed.map((note) => ({ id: ids.createNoteId(), ...note }))
     }
-    applyBeatTechniques(
-      state,
-      beat,
-      techniquesByBeat.get(beatIndex + 1) ?? [],
-      invalidMeasure,
-      reviewBeat
-    )
-    // 琶音补音可能把空拍变成有音的拍。处理完同拍所有技巧后，再决定是否清空前音。
-    if (beat.kind === 'rest') previousNotes.clear()
-    for (const note of beat.notes) previousNotes.set(note.string, note)
     tick += duration.ticks
     return beat
   })
@@ -360,7 +251,7 @@ function appendMeasure(
   measureNumber: number,
   last: boolean
 ): void {
-  const { track, ids, previousNotes, reviews } = state
+  const { track, ids, reviews } = state
   // 失败换图使用原页内小节号，成功后的复核则要能直接在整谱中找到对应位置。
   const invalidMeasure = (reason: string) =>
     new ScoreMeasureError(pageNumber, measureNumber, reason)
@@ -423,7 +314,6 @@ function appendMeasure(
     })
     if (!result.ok) throw invalidMeasure('的节拍无法按拍号补齐。')
     review('小节时值不足，已在末尾补休止符，请核对节奏。', beats.length + 1)
-    previousNotes.clear()
     track.measures.push(result.measure)
   } else track.measures.push(merged)
 }
@@ -432,11 +322,7 @@ function appendMeasure(
  * 按上传顺序将所有小节放入一条吉他轨，校验各页的全曲信息、节拍时长和反复线。
  * 局部补全后附复核位置。整谱仍须通过编辑器实际导入校验才能发布。
  */
-export function buildScore(pages: readonly RecognizedTabPage[]): {
-  fileName: string
-  bytes: Buffer
-  reviews: RecognitionReview[]
-} {
+export function buildScore(pages: readonly RecognizedTabPage[]) {
   const { document, track } = createScoreDocument(pages)
   const reviews: RecognitionReview[] = []
   const state: TrackState = {
@@ -444,9 +330,10 @@ export function buildScore(pages: readonly RecognizedTabPage[]): {
     ids: createDocumentIdFactory(document),
     // 未标拍号时沿用上一小节。全曲第一小节缺失时按常见 4/4 检查。
     timeSignature: { numerator: 4, denominator: 4 },
-    previousNotes: new Map(),
     reviews
   }
+  const context: ScoreContext = { track, ids: state.ids, measures: [] }
+  const coverage = createCoverage(pages, reviews)
   for (const [pageIndex, page] of pages.entries()) {
     const previous = track.measures.at(-1)
     if (previous && page.startsRepeat) mergePageRepeat(previous, pageIndex + 1)
@@ -456,17 +343,73 @@ export function buildScore(pages: readonly RecognizedTabPage[]): {
         pageIndex === pages.length - 1 &&
         measureIndex === page.measures.length - 1
       appendMeasure(state, measure, pageIndex + 1, measureIndex + 1, last)
+      const measureNumber = track.measures.length
+      const pageNumber = pageIndex + 1
+      const localNumber = measureIndex + 1
+      context.measures.push({
+        page,
+        source: measure,
+        pageNumber,
+        localNumber,
+        measureNumber,
+        measure: track.measures[measureNumber - 1],
+        invalid: (reason) =>
+          new ScoreMeasureError(pageNumber, localNumber, reason),
+        review(message, beatNumber) {
+          reviews.push({
+            pageNumber,
+            measureNumber,
+            ...(beatNumber ? { beatNumber } : {}),
+            message
+          })
+        },
+        count: (layer, amount = 1) =>
+          coverage.count(measureNumber, layer, amount)
+      })
     }
   }
   checkRepeats(track)
+  // 先确认原图指法，后解析连接，再做必要的补音。简谱和歌词使用独立时间轴，不改变 TAB 拍序。
+  applyChords(context)
+  applyNumbered(context)
+  applyTechniques(context)
 
   // 用编辑器实际导入 .lxm 的入口检查这些字节，确认文件能读懂、能排成谱面后才交付。
-  const bytes = Buffer.from(`${JSON.stringify(document, null, 2)}\n`, 'utf8')
+  const bytes = Buffer.from(`${JSON.stringify(document)}\n`, 'utf8')
+  if (bytes.length > SCORE_FILE_MAX_BYTES)
+    throw new ScoreOutputError('成品超过编辑器文件大小上限。')
   const checked = decodeScoreFile(bytes)
-  if (!checked.ok) throw new Error(checked.errors.join('、'))
+  if (!checked.ok) throw new ScoreOutputError(checked.errors.join('、'))
+  reviewPlayback(checked.document, context, coverage.missingSound)
+  const issues = coverage.finish()
+  const totals = coverage.totals()
+  let embedded = 0,
+    unresolved = 0
+  for (const bar of track.measures) {
+    for (const symbol of bar.chordSymbols) {
+      if (symbol.chord.diagram) embedded++
+      else unresolved++
+    }
+  }
+  reviews.sort(
+    (a, b) =>
+      a.measureNumber - b.measureNumber ||
+      (a.beatNumber ?? 0) - (b.beatNumber ?? 0)
+  )
   return {
     fileName: scoreFileName(checked.document.score.title),
     bytes,
-    reviews
+    reviews,
+    issues,
+    // 总图数包含从指法库或同曲推导的图。漏层判断只用原图，分开统计便于发现过度依赖推导的情况。
+    counts: {
+      ...totals,
+      measures: track.measures.length,
+      inferredDiagrams: embedded - totals.diagrams,
+      unresolvedDiagrams: unresolved
+    }
   }
 }
+
+/** 生成结果未通过编辑器导入校验时没有证据要求用户换图。公开响应不包含 Core 的内部错误。 */
+export class ScoreOutputError extends Error {}

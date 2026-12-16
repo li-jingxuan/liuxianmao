@@ -77,6 +77,11 @@ describe('历史列表只读呈现', () => {
     const markup = renderToStaticMarkup(<EditorHistoryPanel {...panelProps} />)
     expect(markup.indexOf('操作 C')).toBeLessThan(markup.indexOf('操作 B'))
     expect(markup.indexOf('操作 B')).toBeLessThan(markup.indexOf('操作 A'))
+    expect(markup).toContain('aria-label="编辑记录"')
+    expect(markup.match(/aria-current="step"/g)).toHaveLength(1)
+    expect(markup).toMatch(
+      /<li[^>]*aria-current="step"[^>]*><div[^>]*><strong[^>]*>操作 B</
+    )
     expect(markup).toContain('已撤销')
     expect(markup).toContain('提交时第 7 小节')
     expect(markup).toContain('撤回到此步：操作 A')
@@ -94,6 +99,10 @@ describe('历史列表只读呈现', () => {
     expect(markup).toContain('更早状态（保留范围起点）')
     expect(markup.match(/已撤销/g)).toHaveLength(3)
     expect(markup.match(/>当前</g)).toHaveLength(1)
+    expect(markup.match(/aria-current="step"/g)).toHaveLength(1)
+    expect(markup).toMatch(
+      /<li[^>]*aria-current="step"[^>]*><div[^>]*><strong[^>]*>更早状态/
+    )
     expect(markup).not.toContain('撤回到起点')
   })
   it('收起时不创建列表正文，空列表有明确说明', () => {
@@ -196,6 +205,42 @@ describe('历史列表只读呈现', () => {
     expect(rail).toContain('aria-expanded="true"')
     expect(rail).toContain('aria-controls="editor-history-panel"')
     expect(rail).toContain('data-history-rail')
+    expect(rail).not.toContain('data-recognition-rail')
+    expect(rail).not.toContain('>历史</span>')
+    expect(rail.match(/<button /g)).toHaveLength(1)
+  })
+  it('接入识谱时两个入口都有图标、短标签和完整的可访问名称', () => {
+    const rail = renderToStaticMarkup(
+      <EditorHistoryRail
+        open={false}
+        onToggle={vi.fn()}
+        recognition={{ open: true, panelId: 'recognition', onToggle: vi.fn() }}
+      />
+    )
+    expect(rail).toContain('data-recognition-rail')
+    const buttons = rail.match(/<button .*?<\/button>/g)
+    expect(buttons).toHaveLength(2)
+    expect(buttons?.[0]).toContain('aria-label="AI 图片识谱"')
+    expect(buttons?.[0]).toContain('aria-controls="recognition"')
+    expect(buttons?.[0]).toContain('aria-expanded="true"')
+    expect(buttons?.[0]).toMatch(/<\/svg><span[^>]*>AI<\/span>/)
+    expect(buttons?.[1]).toContain('aria-label="操作历史"')
+    expect(buttons?.[1]).toContain('aria-controls="editor-history-panel"')
+    expect(buttons?.[1]).toContain('aria-expanded="false"')
+    expect(buttons?.[1]).toMatch(/<\/svg><span[^>]*>历史<\/span>/)
+  })
+  it('试听禁用两个入口，识谱面板收起后仍保留双入口布局', () => {
+    const rail = renderToStaticMarkup(
+      <EditorHistoryRail
+        open={false}
+        disabled
+        onToggle={vi.fn()}
+        recognition={{ open: false, panelId: 'recognition', onToggle: vi.fn() }}
+      />
+    )
+    expect(rail).toContain('data-recognition-rail')
+    expect(rail.match(/aria-expanded="false"/g)).toHaveLength(2)
+    expect(rail.match(/disabled=""/g)).toHaveLength(2)
   })
 })
 
