@@ -10,11 +10,11 @@ const result = lxm.loadDocument(await readFile("理想.lxm", "utf8"));
 if (!result.ok) throw new Error(result.errors.join("\n"));
 const plan = lxm.createPlaybackPlan(result.document);
 const seconds = lxm.playbackTicksToSeconds(plan.durationTicks, plan.bpm);
-console.log(plan.bpm, plan.sounds.length, seconds);
+console.log(plan.bpm, plan.sounds.length, seconds.toFixed(2));
 console.log(plan.sounds.filter((s) => s.visitIndex === 0).length);
 ```
 
-> 预期输出 `90 1376 168` 和 `10`
+> 预期输出 `58 1376 260.69` 和 `10`
 
 ### createPlaybackPlan(source, options?) {#plan}
 

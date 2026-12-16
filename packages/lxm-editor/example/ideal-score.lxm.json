@@ -7,6 +7,7 @@
     "title": "理想",
     "arranger": "六线猫",
     "keySignature": "G",
+    "tempoBpm": 58,
     "meta": {
       "fixture": "bug035-042-ideal-next-mock-candidate",
       "purpose": "按BUG042截图人工复刻谱面的下次mock候选，不是用户原始JSON，不能推断截图外或隐含状态。",

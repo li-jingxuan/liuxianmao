@@ -41,6 +41,6 @@ $lxm-editor 使用项目已安装的编辑器包，在 React 19 页面中嵌入�
 
 ## 核对结果 {#verify}
 
-读谱结果应为曲名「理想」、1376 个声音事件、全曲时长 168 秒。接入编辑器后，导入曲谱、修改一拍并提交，再刷新页面，检查修改是否保留。
+读谱结果应为曲名「理想」、1376 个声音事件、全曲时长约 260.69 秒。接入编辑器后，导入曲谱、修改一拍并提交，再刷新页面，检查修改是否保留。
 
 仓库另附 [Node.js 示例](https://github.com/li-jingxuan/liuxianmao/tree/701eafb3c83ce5f7ab57589033bbdb54828f5985/skills/lxm-editor/examples/core) 和 [React 手动保存示例](https://github.com/li-jingxuan/liuxianmao/tree/701eafb3c83ce5f7ab57589033bbdb54828f5985/skills/lxm-editor/examples/react)。React 示例需要点击「保存本地快照」才会保存修改。

@@ -26,13 +26,16 @@
 }
 .intro { font-size: 17px; line-height: 1.7; color: #ebf0ff; }
 .heroActions {
-  // 在 1440px 视口内给三个入口留足空间，保持原有首屏图文比例。
-  display: flex;
+  // 前两列按较宽的按钮等宽排列，第三列保留「新建曲谱」自身宽度。
+  // 限定为内容宽度，避免宽屏下按钮随整行拉伸。
+  display: grid;
+  grid-template-columns: 1fr 1fr auto;
+  width: max-content;
   align-items: center;
   gap: 10px;
   margin-top: 25px;
 
-  > :is(a, button) { flex-shrink: 0; padding-inline: 16px; }
+  > :is(a, button) { padding-inline: 16px; }
 }
 .hero .downloadEntry { color: #193caa; background: #fff; }
 .hero .downloadEntry:hover { background: #e7edff; }
