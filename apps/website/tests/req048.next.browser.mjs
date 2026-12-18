@@ -7,7 +7,10 @@ const page = await browser.newPage({ viewport: { width: 1600, height: 1000 }, ti
 const base = (process.env.REQ_NEXT_ORIGIN ?? "http://127.0.0.1:3031").replace(/\/$/, "");
 const homeUrl = new URL(base).href;
 const editorUrl = `${base}/editor`;
-const editorLink = () => page.getByRole("link", { name: "查看在线示例", exact: true });
+const editorLink = () =>
+  page
+    .locator("[data-cue-active]")
+    .getByRole("link", { name: "在线体验", exact: true });
 const button = (name, root = page) => root.getByRole("button", { name, exact: true });
 const dialog = (name) => page.getByRole("dialog", { name });
 const a4Dialog = (name) => page.getByRole("dialog").filter({ has: page.getByRole("heading", { name }) });

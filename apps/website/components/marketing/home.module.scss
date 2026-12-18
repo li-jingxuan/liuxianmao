@@ -26,16 +26,19 @@
 }
 .intro { font-size: 17px; line-height: 1.7; color: #ebf0ff; }
 .heroActions {
-  // 在 1440px 视口内给三个入口留足空间，保持原有首屏图文比例。
-  display: flex;
+  // 前两列按较宽的按钮等宽排列，第三列保留「新建曲谱」自身宽度。
+  // 限定为内容宽度，避免宽屏下按钮随整行拉伸。
+  display: grid;
+  grid-template-columns: 1fr 1fr auto;
+  width: max-content;
   align-items: center;
   gap: 10px;
   margin-top: 25px;
 
-  > :is(a, button) { flex-shrink: 0; padding-inline: 16px; }
+  > :is(a, button) { padding-inline: 16px; }
 }
-.hero .light { color: #193caa; background: #fff; }
-.hero .light:hover { background: #e7edff; }
+.hero .downloadEntry { color: #193caa; background: #fff; }
+.hero .downloadEntry:hover { background: #e7edff; }
 .hero .webEntry { color: #fff; border-color: #a7bcff; background: transparent; }
 .hero .webEntry:hover { background: #ffffff1f; }
 .hero .newEntry { gap: 6px; padding-inline: 4px; color: #fff; background: transparent; }
@@ -137,7 +140,12 @@
   gap: 40px;
   align-items: center;
 
-  h2 { font-size: 46px; line-height: 1.21; letter-spacing: -.065em; }
+  // 让三步流程标题在 1440px 的左栏中完整显示，避免末尾的「吉他谱」单独换行。
+  h2 {
+    font-size: clamp(40px, 2.8vw, 46px);
+    line-height: 1.21;
+    letter-spacing: -0.045em;
+  }
 }
 .workflowCopy { padding-inline: 35px; }
 .steps {
@@ -172,6 +180,48 @@
 
   img { display: block; width: 100%; height: auto; }
 }
+// 流程之后再次提供下载和体验入口。浅色背景下反转按钮配色，保持下载为主操作。
+.start {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 44px 0 32px;
+  padding: 30px 36px;
+  border-radius: 12px;
+  background: #edf2ff;
+
+  h2 {
+    font-size: 30px;
+    letter-spacing: -0.04em;
+  }
+  p {
+    margin-top: 4px;
+    color: var(--muted);
+  }
+}
+.startActions {
+  display: flex;
+  gap: 12px;
+
+  .downloadEntry {
+    background: var(--blue);
+    color: #fff;
+  }
+  .downloadEntry:hover {
+    background: #193bb5;
+  }
+  .downloadEntry img {
+    filter: brightness(0) invert(1);
+  }
+  .webEntry {
+    border-color: #afc2ff;
+    color: var(--blue);
+    background: #fff;
+  }
+  .webEntry:hover {
+    background: #f5f8ff;
+  }
+}
 .openSource {
   display: flex;
   width: fit-content;
@@ -183,6 +233,7 @@
   background: #f1f4f9;
 
   h2 { font-size: 16px; font-weight: 600; color: #39465b; }
+  p { font-size: 14px; color: var(--muted); }
   a { display: inline-flex; align-items: center; margin-left: 4px; min-height: 32px; padding: 0 4px; color: #324d88; font-size: 14px; text-decoration: underline; text-underline-offset: 3px; }
   a:hover { color: var(--blue); }
 }

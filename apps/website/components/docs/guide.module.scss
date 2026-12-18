@@ -137,7 +137,7 @@
   .layout {
     display: grid;
     grid-template-columns: 288px minmax(0, 1fr);
-    gap: 72px;
+    gap: 56px;
     align-items: start;
   }
   .sidebar {
@@ -145,11 +145,10 @@
     top: calc(var(--mast) + 1px);
     height: calc(100vh - var(--mast) - 1px);
     border-right: 1px solid #e4e9f2;
-    padding: 32px 28px 0 0;
+    padding: 26px 24px 0 0;
     display: flex;
     flex-direction: column;
-    gap: 22px;
-    font-size: 15px;
+    gap: 16px;
   }
   .search {
     gap: 10px;
@@ -181,7 +180,7 @@
     display: inline-block;
     font-weight: 500;
     font-family: inherit;
-    font-size: 0.88em;
+    font-size: 13px;
     line-height: 1.45;
     background: #f8faff;
     border: 1px solid var(--line);
@@ -202,7 +201,7 @@
     overscroll-behavior: contain;
   }
   .group + .group {
-    margin-top: 20px;
+    margin-top: 14px;
   }
   .sidebar > nav {
     counter-reset: chapter;
@@ -216,7 +215,7 @@
   }
   .chapter {
     gap: 4px;
-    font-size: 16px;
+    font-size: var(--docs-subtitle-size);
     font-weight: 650;
   }
   .chapter a {
@@ -253,7 +252,7 @@
     display: block;
     position: relative;
     color: var(--muted);
-    padding: 6px 10px 6px 18px;
+    padding: 5px 10px 5px 16px;
     line-height: 1.6;
     border-radius: 0 6px 6px 0;
   }
@@ -282,7 +281,7 @@
     gap: 4px;
     line-height: 1.65;
     color: inherit;
-    padding: 14px 4px;
+    padding: 10px 4px;
     border-bottom: 1px solid #e4e9f2;
     overflow-wrap: anywhere;
   }
@@ -294,7 +293,7 @@
   /* 谱面图可用满正文列，长段落单独收窄以方便换行阅读。 */
   main {
     min-width: 0;
-    padding: 30px 0 84px;
+    padding: 26px 0 64px;
   }
   main:focus,
   section:focus {
@@ -307,41 +306,42 @@
     font-weight: 650;
   }
   h1 {
-    font-size: 32px;
+    font-size: var(--docs-title-size);
   }
   .intro {
-    margin-top: 9px;
+    margin-top: 6px;
     color: var(--muted);
-    font-size: 17px;
   }
   section {
-    margin-top: 40px;
+    margin-top: 30px;
     color: #33425a;
-    font-size: 17px;
     overflow-wrap: anywhere;
   }
   section + section {
     border-top: 1px solid #e4e9f2;
-    margin-top: 48px;
-    padding-top: 40px;
-    scroll-margin-top: -32px;
+    margin-top: 36px;
+    padding-top: 30px;
+    // 锚点落在 section 的分隔线上。抵消部分内边距，跳转后标题仍在固定页头下方。
+    scroll-margin-top: -22px;
   }
   section > * + * {
-    margin-top: 16px;
+    margin-top: 12px;
   }
   section :is(h2, h3, strong) {
     color: var(--ink);
   }
   h2 {
-    font-size: 25px;
+    font-size: var(--docs-section-size);
   }
   h3 {
-    font-size: 19px;
-    margin-top: 32px;
+    font-size: var(--docs-subtitle-size);
+    margin-top: 24px;
   }
   section :is(p, ol, ul),
   .intro {
-    max-width: 48em;
+    // 正文字号减小后仍让一行容纳约 54 个汉字，避免快捷键和短句频繁折行。
+    max-width: 54em;
+    text-wrap: pretty;
   }
   section a {
     font-weight: 500;
@@ -351,7 +351,7 @@
     padding-left: 1.55em;
   }
   li + li {
-    margin-top: 8px;
+    margin-top: 6px;
   }
   li::marker {
     color: var(--blue);
@@ -359,19 +359,18 @@
   }
   aside {
     background: #f4f7ff;
-    padding: 14px 20px;
+    padding: 12px 16px;
     border-left: 3px solid var(--blue);
-    font-size: 16px;
   }
   table {
     border-collapse: collapse;
     width: 100%;
     text-align: left;
-    font-size: 16px;
+    font-size: inherit;
   }
   th,
   td {
-    padding: 12px 16px;
+    padding: 10px 14px;
     border: 1px solid var(--line);
     vertical-align: top;
   }
@@ -380,14 +379,14 @@
   }
   figure,
   .pair {
-    margin-block: 24px;
+    margin-block: 18px;
   }
   figure {
     max-width: 100%;
   }
   .pair {
     display: flex;
-    gap: 24px;
+    gap: 20px;
     align-items: flex-start;
   }
   .pair figure {
@@ -398,8 +397,8 @@
   .beside {
     display: flex;
     align-items: flex-start;
-    gap: 36px;
-    margin-block: 26px;
+    gap: 28px;
+    margin-block: 20px;
   }
   .beside figure {
     flex: none;
@@ -412,14 +411,14 @@
     margin-top: 0;
   }
   .beside > div > * + * {
-    margin-top: 16px;
+    margin-top: 12px;
   }
   td:first-child,
   td:nth-child(2) {
     white-space: nowrap;
   }
   figcaption {
-    margin-top: 10px;
+    margin-top: 8px;
     text-align: center;
     color: var(--muted);
     font-size: 14px;
@@ -490,10 +489,9 @@
     color: white;
   }
   .caption {
-    margin-top: 20px;
+    margin-top: 16px;
     gap: 12px;
     align-items: flex-start;
-    font-size: 16px;
     line-height: 28px;
   }
   .caption .number,
@@ -502,15 +500,15 @@
     flex: none;
   }
   .caption strong {
-    font-size: 18px;
+    font-size: var(--docs-subtitle-size);
   }
   .caption a {
     margin-left: auto;
   }
   .pager {
-    margin-top: 52px;
+    margin-top: 40px;
     border-top: 1px solid var(--line);
-    padding-top: 24px;
+    padding-top: 18px;
   }
   .pager a {
     font-weight: 600;

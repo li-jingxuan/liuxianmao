@@ -14,7 +14,12 @@ import styles from "./ideal-preview.module.scss";
 // 虽然延音只拨一次，仍分别占据两个十六分音符。位置按谱图排版，时间按 Core 拍点。
 const columns = [293, 335, 378, 421, 464, 506, 549, 592, 667, 736];
 
-export function IdealPlayer({ src }: { src: string }) {
+// 《理想》首小节为完整的 4/4 拍。加载试听计划前即可按谱速显示总时长，
+// 播放进度仍以音频引擎的实际拍点为准，避免按取整后的秒数推进游标。
+const firstMeasureSeconds = (bpm: number) => (4 * 60) / bpm;
+const clock = (seconds: number) => `0:${String(seconds).padStart(2, "0")}`;
+
+export function IdealPlayer({ src, bpm }: { src: string; bpm: number }) {
   const pathname = usePathname();
   const player = useRef<HTMLDivElement>(null);
   const toggle = useRef<() => void>(() => {});
@@ -45,7 +50,7 @@ export function IdealPlayer({ src }: { src: string }) {
         `${(columns[Math.max(0, column)] / 876) * 100}%`,
       );
       element.style.setProperty("--progress", `${fraction * 100}%`);
-      setSeconds(Math.floor((fraction * 4 * 60) / plan.bpm));
+      setSeconds(Math.floor(fraction * firstMeasureSeconds(plan.bpm)));
     }
 
     function stop(paused = false) {
@@ -148,7 +153,9 @@ export function IdealPlayer({ src }: { src: string }) {
         ) : status === "loading" ? (
           <span role="status">加载音源…</span>
         ) : (
-          <span>0:0{seconds} / 0:03</span>
+          <span>
+            {clock(seconds)} / {clock(Math.round(firstMeasureSeconds(bpm)))}
+          </span>
         )}
       </div>
     </div>

@@ -43,6 +43,22 @@ function captions(node: RootContent): string[] {
   return "children" in node ? node.children.flatMap(captions) : [];
 }
 
+function searchText(node: RootContent): string {
+  // 搜索摘要没有表格边框。相邻单元格直接拼接会把「0 到 9」和「0 为空弦」误读成「0 到 90」。
+  // 仅在单元格与块级内容之间分隔，保留同一段内链接、加粗文字和行内代码的原有连续性。
+  switch (node.type) {
+    case "tableRow":
+      return node.children.map((cell) => toString(cell)).join(" · ");
+    case "table":
+    case "list":
+    case "listItem":
+    case "blockquote":
+      return node.children.map(searchText).join("\n");
+    default:
+      return toString(node);
+  }
+}
+
 export function parseMarkdown(source: string): ParsedMarkdown {
   const tree = markdown.parse(source);
   const headings: ParsedMarkdown["headings"] = [];
@@ -76,7 +92,7 @@ export function parseMarkdown(source: string): ParsedMarkdown {
       sections.push({ id, title, text: "" });
       continue;
     }
-    const text = [toString(node), ...captions(node)].join("\n").trim();
+    const text = [searchText(node), ...captions(node)].join("\n").trim();
     if (!text) continue;
     const section = sections.at(-1);
     if (section) section.text = [section.text, text].filter(Boolean).join("\n");

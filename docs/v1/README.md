@@ -8,6 +8,8 @@
 
 宣传短片见 [REQ-010《理想》90 秒动态分镜](features/%5Bv1.0%5DREQ-010-宣发视频脚本与录制形式/README.md)，含[横竖屏审片页](features/%5Bv1.0%5DREQ-010-宣发视频脚本与录制形式/prototype/index.html)、33 镜操作说明、MP4 小样和[录制与拼接单](features/%5Bv1.0%5DREQ-010-宣发视频脚本与录制形式/recording.md)。
 
+v1.2 第二支宣传片见 [REQ-027 六线猫产品宣传片](v1.2/REQ-027-理想/六线猫-理想.mp4) 和[分镜与验收记录](v1.2/REQ-027-理想/README.md)，时长 99.3 秒，配乐为《理想》，58 BPM。
+
 搜索交付方案集中在 `v1.1/`。[REQ-011 GEO](v1.1/REQ-011-GEO交付方案.md) · [REQ-001 SEO](v1.1/REQ-001-SEO交付方案.md)
 
 ## 开始一个需求

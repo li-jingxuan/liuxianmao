@@ -159,7 +159,7 @@ describe("官网 API 文档", () => {
         history: "true 800\n撤销 799\n重做 800",
         layout: "true 1",
         scene: "23 4",
-        playback: "90 1376 168\n10",
+        playback: "58 1376 260.69\n10",
       };
       for (const [script, result] of Object.entries(expected)) {
         const output = execFileSync(process.execPath, [`${script}.mjs`], {

@@ -1,11 +1,51 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { DocsMarkdown } from "../components/docs/docs-markdown";
+import { docsEntries } from "../lib/docs/catalog";
 import { parseMarkdown } from "../lib/docs/markdown";
 
 afterEach(() => vi.unstubAllEnvs());
 
 describe("DocsMarkdown", () => {
+  it.each(docsEntries)(
+    "$href 的正文没有未解析的加粗标记或章节锚点",
+    (entry) => {
+      // 中文标点紧挨结束星号时，后续汉字可能让整段强调被解析为普通文本。
+      // 检查真实正文的渲染结果，跳过示例代码和按键中的字面量，避免误报幂运算等合法用法。
+      const path = join(
+        import.meta.dirname,
+        "../data/docs",
+        entry.group,
+        `${entry.slug}.md`,
+      );
+      const html = renderToStaticMarkup(
+        <DocsMarkdown
+          markdown={parseMarkdown(readFileSync(path, "utf8"))}
+          guide={entry.group === "help"}
+          api={entry.group === "api"}
+        />,
+      );
+      const prose = html.replace(/<(code|kbd)\b[^>]*>[\s\S]*?<\/\1>/g, "");
+      expect(prose).not.toMatch(/\*\*|\{#[a-z][\w-]*\}/);
+    },
+  );
+
+  it("搜索摘要分隔表格列和列表项，保留段落内的连续文本", () => {
+    const { sections } = parseMarkdown(`## 常用按键
+
+| 按键 | 说明 |
+| --- | --- |
+| \`0\` 到 \`9\` | 0 为空弦 |
+
+> - **按下**方向键
+> - 查看[选区](#selection)`);
+    expect(sections[0].text).toBe(
+      "按键 · 说明\n0 到 9 · 0 为空弦\n按下方向键\n查看选区",
+    );
+  });
+
   it("keeps authored links stable and shares ids with the index and rendered article", () => {
     const result = parseMarkdown(`简介
 

@@ -1,5 +1,9 @@
 # REQ-010 六线猫 v1.x 宣传片《这一拍，你会多弹一个音吗？》
 
+**Remotion 07 · 《理想》58 BPM · 111.73 秒 · 1080p30**　[B 站横版 MP4](remotion-07/liuxianmao-58.mp4) · [24 张关键帧](remotion-07/keyframes-58.jpg) · [镜头时间表、对拍与渲染](remotion-07/README.md)
+
+**Remotion 06 · 96 秒 · 1080p30**　[B 站横版 MP4](remotion-06/liuxianmao.mp4) · [交付说明与渲染命令](remotion-06/README.md)
+
 **新版提案 05**　[《理想》90 秒逐镜表](storyboard-05.md) · [12 张关键帧](storyboard-05.webp) · [Guitar Pro 7.5 参考片拆镜](guitar-pro-reference.md)
 
 05 版以满屏实机操作和连续琴声为主，拆拍补音压至 8 秒。以下视频、审片页和口播稿仍对应 04 版，作为对照保留。

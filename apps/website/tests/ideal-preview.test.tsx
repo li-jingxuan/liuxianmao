@@ -67,7 +67,11 @@ describe("API 文档《理想》谱例", () => {
     const plan = createPlaybackPlan(loaded.document);
     expect(plan.visits).toHaveLength(64);
     expect(plan.sounds).toHaveLength(1376);
-    expect(playbackTicksToSeconds(plan.durationTicks, plan.bpm)).toBe(168);
+    expect(plan.bpm).toBe(58);
+    expect(playbackTicksToSeconds(plan.durationTicks, plan.bpm)).toBeCloseTo(
+      260.69,
+      2,
+    );
 
     // 将图上的每一列与源谱核对，独立验证 11 个谱面音符和 10 个实际声音的区别。
     const measure = score.tracks[0].measures[0];
@@ -91,7 +95,7 @@ describe("API 文档《理想》谱例", () => {
     ]);
     const preview: PlaybackPlan = await get("?preview=1").json();
     expect(preview.visits).toEqual([plan.visits[0]]);
-    expect(preview.bpm).toBe(90);
+    expect(preview.bpm).toBe(plan.bpm);
     expect(preview.durationTicks).toBe(3840);
     expect(preview.beats.map((beat) => beat.startTick)).toEqual([
       0, 480, 720, 960, 1200, 1440, 1680, 1920, 2880, 3360,
@@ -111,6 +115,8 @@ describe("API 文档《理想》谱例", () => {
       attack: "pullOff",
       endTick: 3840,
     });
-    expect(renderToStaticMarkup(<IdealPreview />)).toContain("4/4 · 90 BPM");
+    const html = renderToStaticMarkup(<IdealPreview />);
+    expect(html).toContain("4/4 · 58 BPM");
+    expect(html).toContain("0:00 / 0:04");
   });
 });

@@ -377,7 +377,7 @@ const save = (name, data) =>
         "change",
         /document.*reason.*effects.*仅改变选区不会触发/,
       ],
-      ["skills", "skills", "verify", /理想.*1376.*168 秒/],
+      ["skills", "skills", "verify", /理想.*1376.*260\.69 秒/],
     ]) {
       await page.locator(`main a[href="/docs/api/${entry}"]`).click();
       if (topic !== entry) {

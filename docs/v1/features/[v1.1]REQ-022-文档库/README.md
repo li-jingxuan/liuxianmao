@@ -1,10 +1,18 @@
 # REQ-022 六线猫文档库
 
+## v1.2 文档库复查
+
+[BUG-110、BUG-111 飞书记录](https://pcnhehlhivqu.feishu.cn/wiki/UEivw1G7Liuaqnk20d1cqCoxnHb?sheet=0d8c47&range=A111%3AJ112) · [文档概览](http://localhost:3000/docs) · [使用手册正文](../../../../apps/website/data/docs/help)
+
+- BUG-110 在 1440 × 900 下检查概览、三章手册和 14 篇 API 文档。页面标题 26px、二级标题 20px、正文和目录项 14px、侧栏标题和三级标题 16px。检查 [绘制与分页](http://localhost:3000/docs/api/scene) 时，长方法名可在参数列表前折行。字号和横向溢出由 [浏览器回归](../../../../apps/website/tests/docs-layout.browser.cjs) 检查。
+- BUG-111 打开 [导出图片与打印](http://localhost:3000/docs/help/basics#export-pages) 和 [休止、空拍与撤销](http://localhost:3000/docs/help/practice#rest)，确认三处加粗文字都不显示星号。按 `/` 搜索「输入品位」，结果应显示「0 到 9 · 0 为空弦」。[Markdown 回归](../../../../apps/website/tests/docs-markdown.test.tsx) 覆盖正式正文和摘要分隔。
+- 本地已验证手册配图、章节定位、搜索、试听、代码复制和无脚本访问。手册补充网页版与桌面版的保存方式、歌词录入和休止操作的影响范围。API 示例的七个 Core 脚本已执行，两个本地安装包已从下方指定版本的源码打包。线上未验证。
+
 ## API 文档实现
 
 [JavaScript Core](http://localhost:3000/docs/api/core) · [React 编辑器](http://localhost:3000/docs/api/react) · [Skills](http://localhost:3000/docs/api/skills) · [旧评审链接](prototype/api/README.md)
 
-三个接入页与 11 篇接口参考共用[官网正文](../../../../apps/website/data/docs/api)。示例按 [GitHub 公开版 1.0.0](https://github.com/li-jingxuan/liuxianmao/tree/c09b713a369caaf4eb1fccc2781436a96940581e) 的源码构建和同版本本地包验证。浏览器验收见 [docs-api.browser.cjs](../../../../apps/website/tests/docs-api.browser.cjs)。
+三个接入页与 11 篇接口参考共用[官网正文](../../../../apps/website/data/docs/api)。示例使用 [GitHub 公开源码中的 1.0.1 版本](https://github.com/li-jingxuan/liuxianmao/tree/701eafb3c83ce5f7ab57589033bbdb54828f5985)。浏览器验收见 [docs-api.browser.cjs](../../../../apps/website/tests/docs-api.browser.cjs)。
 
 开发与生产环境均提供《理想》原谱下载 `/docs/ideal.lxm` 和首小节试听 `/docs/ideal.lxm?preview=1`，与在线编辑器共用同一份示例谱。下载包含 42 小节，首小节试听约 2.67 秒。整谱展开反复后有 1376 个声音事件，时长 168 秒。
 

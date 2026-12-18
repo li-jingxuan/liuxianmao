@@ -1,4 +1,5 @@
 import { Download } from "lucide-react";
+import ideal from "../../../../packages/lxm-editor/example/ideal-score.lxm.json";
 import { sitePath } from "../../lib/site-path";
 import { IdealPlayer } from "./ideal-preview.player";
 import styles from "./ideal-preview.module.scss";
@@ -8,6 +9,8 @@ import styles from "./ideal-preview.module.scss";
 export const idealDownloadUrl = sitePath("/docs/ideal.lxm");
 
 export function IdealPreview() {
+  // 服务端从下载用的原谱读取速度，只把速度传给播放器，避免客户端提前加载整谱。
+  const bpm = ideal.score.tempoBpm;
   return (
     <figure className={styles.card}>
       <figcaption>
@@ -22,9 +25,9 @@ export function IdealPreview() {
             下载 .lxm
           </a>
         </div>
-        《理想》第一小节 · 4/4 · 90 BPM
+        《理想》第一小节 · 4/4 · {bpm} BPM
       </figcaption>
-      <IdealPlayer src={`${idealDownloadUrl}?preview=1`} />
+      <IdealPlayer src={`${idealDownloadUrl}?preview=1`} bpm={bpm} />
     </figure>
   );
 }

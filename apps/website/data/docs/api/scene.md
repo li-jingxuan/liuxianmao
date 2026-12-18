@@ -1,6 +1,6 @@
 ## 接入示例 {#example}
 
-按[快速接入](/docs/api/core)准备 [理想.lxm](/docs/ideal.lxm)，运行 `node scene.mjs` 查看谱行数和 A4 页数。
+按 [Core 快速接入](/docs/api/core) 准备 [理想.lxm](/docs/ideal.lxm)。在同一目录运行 `node scene.mjs`，用 A4 纸的可用宽度排版，再从同一份布局生成场景和分页结果。
 
 ```js scene.mjs
 import { readFile } from "node:fs/promises";
@@ -19,14 +19,20 @@ const scene = lxm.buildScoreScene(layout);
 console.log(scene.systems.length, pages.pages.length);
 ```
 
+预期输出 `23 4`，即 23 行谱面，共 4 页。示例使用默认的文字尺寸估算，换用实际字体测量后，断行和页数可能变化。
+
 ### buildScoreScene(layout) {#score-scene}
 
-返回谱首 `header` 和谱行 `systems`。按顺序绘制 `line`、`circle`、`rect`、`path`、`polygon`、`text` 等图元，最后叠加选区。字体加载和实际渲染由应用完成。
+先绘制 `header` 中的谱首图元，再逐行绘制 `systems` 中各行的 `items`。按数组顺序处理 `kind` 为 `line`、`circle`、`rect`、`path`、`polygon` 或 `text` 的图元。应用负责加载字体、绘制图元和叠加选区或光标。
 
 ### collectMusicTextMeasureRequests(document) {#measure-text}
 
-使用真实字体时，按请求的 `key` 收集字形尺寸，作为 `musicTextMetrics` 传入布局。省略时使用估算尺寸。
+需要按实际字体排版时，在 `buildLayout` 之前收集测量请求。按每个请求指定的字体、字号、字重和对齐方式测量文本，以 `key` 为键、`{ x, y, width, height }` 为值组成对象，传给布局选项 `musicTextMetrics`。若指定了 `showChordDiagrams`，收集请求时也要将同一个值作为第二个参数传入。
 
 ### paginateLayout(layout, options?) {#paginate}
 
-成功后按 `pages` 中的谱行索引和位移摆放场景。无法排入时检查 `diagnostics` 中的问题代码和小节 ID。非法纸张尺寸可能抛出 `RangeError`。
+默认按 A4 纸分页，每行谱面完整放入一页。分页只平移已有谱行，因此应先在 `buildLayout` 中将 `systemWidth` 设为纸张扣除左右边距后的宽度。
+
+- `ok: true` 时，逐页读取 `pages`。按每页 `systems` 中的 `systemIndex` 找到对应谱行，再按 `translateX` 和 `translateY` 平移。首页谱首使用 `scoreHeaderTranslation`。
+- `ok: false` 时，`pages` 为空。检查 `diagnostics` 中的 `code` 和 `measureIds`。例如 `system-too-wide` 表示谱行超出页面可用宽度。
+- 纸张配置无效时会抛出 `RangeError`。边距、页脚高度和行距须非负，扣除边距和页脚后的可用宽高须大于零。
