@@ -156,6 +156,47 @@ function SortHandle({
   )
 }
 
+/** 确认状态只属于本次在途转换。等确认时若先收到终态，按钮与对话框一同卸载，
+ * 避免下一批继承旧确认。按 Escape 或选择继续时只关闭弹窗，不触碰原请求。 */
+function CancelConversion({ batch }: { batch: RecognitionBatch }) {
+  const trigger = useRef<HTMLButtonElement>(null)
+  const [confirming, setConfirming] = useState(false)
+  const stay = () => {
+    setConfirming(false)
+    requestAnimationFrame(() =>
+      requestAnimationFrame(() => trigger.current?.focus())
+    )
+  }
+  return (
+    <>
+      <button
+        type='button'
+        ref={trigger}
+        aria-haspopup='dialog'
+        className={styles.secondary}
+        onClick={() => setConfirming(true)}
+      >
+        取消转换
+      </button>
+      {confirming && (
+        <ScoreFileDialog title='取消本次转换？' onClose={stay}>
+          <p>
+            取消将中断本次转换，当前页面会保留原图和顺序。若曲谱已生成，重新转换成功会再次扣减额度。
+          </p>
+          <div className={styles.dialogActions}>
+            <Button data-initial-focus onClick={stay}>
+              继续转换
+            </Button>
+            <Button danger onClick={batch.cancelConversion}>
+              确认取消
+            </Button>
+          </div>
+        </ScoreFileDialog>
+      )}
+    </>
+  )
+}
+
 interface PanelProps {
   id: string
   open: boolean
@@ -366,7 +407,6 @@ export function RecognitionPanel({
     )
   }
   function actionLabel() {
-    if (running) return '取消转换'
     if (result) return '新转换任务'
     if (exhausted) return '今日次数已用完'
     if (phase === 'repair') return `重新提交完整 ${pages.length} 页`
@@ -619,26 +659,24 @@ export function RecognitionPanel({
                 refresh={canRefresh ? access.refresh : undefined}
               />
             )}
-            {recoverAccess && access ? (
+            {running ? (
+              <CancelConversion batch={batch} />
+            ) : recoverAccess && access ? (
               <AccessAction phase={gate} start={access.start} />
             ) : (
               <button
                 type='button'
                 ref={send}
-                className={
-                  running || result ? styles.secondary : styles.primary
-                }
+                className={result ? styles.secondary : styles.primary}
                 disabled={
                   !pages.length ||
-                  (!running &&
-                    (!!issues.length ||
-                      !canSelect ||
-                      exhausted ||
-                      insufficient))
+                  !!issues.length ||
+                  !canSelect ||
+                  exhausted ||
+                  insufficient
                 }
                 onClick={() => {
-                  if (running) adjust()
-                  else if (result) {
+                  if (result) {
                     batch.reset()
                     requestAnimationFrame(() => pick.current?.focus())
                   } else void batch.submit()

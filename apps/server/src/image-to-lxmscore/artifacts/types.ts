@@ -33,7 +33,8 @@ export interface ArtifactStore {
   publish: (
     input: ArtifactInput,
     signal: AbortSignal,
-    requestId: string
+    requestId: string,
+    deadline: number
   ) => Promise<PublishedArtifact>
   /** 按成品编号打开文件，传入的编号不带 `.lxm` 扩展名。 */
   open: (id: string) => Promise<DownloadableArtifact>

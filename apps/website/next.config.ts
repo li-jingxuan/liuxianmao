@@ -37,10 +37,11 @@ if (process.env.NODE_ENV === 'development') {
       destination: `${target}/files/:id.lxm`
     }
   ]
-  // 覆盖含 multipart 边界的整批上限。SSE 没有心跳，代理需等到服务的 300 秒期限之后。
+  // 覆盖含 multipart 边界的整批上限。代理为识谱终态事件预留传输时间，
+  // 超时值由 scripts/sync-recognition-timeouts.mjs 同步，业务截止时间由服务端控制。
   nextConfig.experimental = {
     proxyClientMaxBodySize: 52 * 1024 * 1024,
-    proxyTimeout: 360_000
+    proxyTimeout: 3_660_000
   }
   // 地址中的随机编号就是取件凭证，开发访问日志也跳过该路径。
   nextConfig.logging = {

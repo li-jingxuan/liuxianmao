@@ -1,6 +1,12 @@
 'use client'
 
-import { useEffect, useRef, useState, type RefObject } from 'react'
+import {
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type RefObject
+} from 'react'
 import type { ILXMDocument } from '@liuxianmao/lxm-editor'
 import type { StoreApi } from 'zustand/vanilla'
 import {
@@ -8,6 +14,7 @@ import {
   type EditorStoreState
 } from '../../stores/editor-store'
 import type { EditorDraftCoordinator } from '../session/editor-draft-coordinator'
+import type { RecognitionBatch } from '../recognition/batch'
 import type { EditorHost, EditorHostFile } from '../../editor-host'
 import {
   captureEditorVersion,
@@ -21,9 +28,10 @@ import {
   serializeScoreFile
 } from './score-file'
 
+const noSubscription = () => () => {}
 export type ScoreFilePanel = 'new' | 'import' | 'json'
 type PendingAction = {
-  kind: 'replacement' | 'navigation'
+  kind: 'replacement' | 'navigation' | 'recognition'
   label: string
   version: EditorSessionVersion
   run: (discard: boolean) => void
@@ -48,6 +56,7 @@ type Download = {
 export function useScoreFileFlow({
   session,
   drafts,
+  recognition,
   isBlocked,
   onBlocked,
   onReplacement,
@@ -57,6 +66,7 @@ export function useScoreFileFlow({
 }: {
   session: StoreApi<EditorStoreState>
   drafts?: EditorDraftCoordinator
+  recognition?: RecognitionBatch
   isBlocked?: () => boolean
   onBlocked?: (trigger: HTMLElement | null, afterDiscard?: () => void) => void
   onReplacement?: () => void
@@ -93,13 +103,23 @@ export function useScoreFileFlow({
     allowUnload.current = true
   }
 
-  // 已提交曲谱是否需要保存与表单是否有待应用内容是两道独立保护。
-  // 只有任一保护条件成立时才注册浏览器离开事件，卸载时同时释放两个订阅。
+  // 是否拦截必须在操作当下读批次，不能依赖上次渲染时的进度，侧栏收起也不影响保护。
+  const converting = () =>
+    !host && recognition?.store.getState().phase === 'running'
+  // 弹窗内只订阅是否转换中，逐页进度不重绘整个编辑器。等待确认时结束便撤下中断提示。
+  const recognizing = useSyncExternalStore(
+    recognition?.store.subscribe ?? noSubscription,
+    converting,
+    converting
+  )
+  // 曲谱、未应用草稿和转换共用一份浏览器提示。beforeunload 仍可被用户取消，
+  // 只有 pagehide 才说明实际离开（含进入往返缓存），切换标签页不会触发中止。
   useEffect(() => {
-    if (!drafts || host) return
+    if ((!drafts && !recognition) || host) return
     const needsProtection = () =>
+      recognition?.store.getState().phase === 'running' ||
       selectScoreFileStatus(session.getState()) === 'pending' ||
-      drafts.isOutputBlocked()
+      !!drafts?.isOutputBlocked()
     const handleUnload = (event: BeforeUnloadEvent) => {
       if (allowUnload.current || !needsProtection()) return
       event.preventDefault()
@@ -120,14 +140,24 @@ export function useScoreFileFlow({
       )
         sync()
     })
-    const unsubscribeDrafts = drafts.subscribe(sync)
+    const unsubscribeDrafts = drafts?.subscribe(sync)
+    const unsubscribeRecognition = recognition?.store.subscribe(
+      (state, prev) => {
+        if (state.phase !== prev.phase) sync()
+      }
+    )
+    if (recognition)
+      window.addEventListener('pagehide', recognition.cancelConversion)
     sync()
     return () => {
       unsubscribeSession()
-      unsubscribeDrafts()
+      unsubscribeDrafts?.()
+      unsubscribeRecognition?.()
       window.removeEventListener('beforeunload', handleUnload)
+      if (recognition)
+        window.removeEventListener('pagehide', recognition.cancelConversion)
     }
-  }, [session, drafts, host])
+  }, [session, drafts, host, recognition])
 
   useEffect(
     () => () => {
@@ -350,10 +380,13 @@ export function useScoreFileFlow({
       return false
     if (!checkDrafts(trigger, afterDiscard)) return false
     const current = session.getState()
-    if (selectScoreFileStatus(current) !== 'pending') return true
+    const unsaved = selectScoreFileStatus(current) === 'pending'
+    if (!unsaved && !converting()) return true
     origin.current = trigger
     confirmLeave({
-      kind: 'navigation',
+      // 已有待导出曲谱时在原对话框说明中断后果，下载和取消都不打断连接。
+      // 仅识谱需要确认时不提供放弃曲谱选项，避免重置已保存的官网会话。
+      kind: unsaved ? 'navigation' : 'recognition',
       label,
       run,
       version: captureEditorVersion(current)
@@ -431,13 +464,15 @@ export function useScoreFileFlow({
     if (
       !action ||
       (host && nativeTask.current) ||
-      (!discard && !recordConfirmedDownload())
+      (action.kind !== 'recognition' && !discard && !recordConfirmedDownload())
     )
       return
     pendingRef.current = undefined
     setPending(undefined)
     setDownload(undefined)
     setError('')
+    // 确认期间仍可能收到终态。这里只中止仍在进行的转换，换谱与取件都不受影响。
+    if (!host && action.kind !== 'replacement') recognition?.cancelConversion()
     action.run(discard)
   }
 
@@ -567,6 +602,7 @@ export function useScoreFileFlow({
   return {
     panel,
     pending,
+    recognizing,
     downloaded: download?.name ?? '',
     error,
     notice,

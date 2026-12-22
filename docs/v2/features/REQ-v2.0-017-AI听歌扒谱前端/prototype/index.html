@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; img-src 'self' file:; style-src 'self' file:; script-src 'self' file:; connect-src 'none'; form-action 'none'; base-uri 'none'"
+    />
+    <title>六线猫 · 听歌扒谱 · REQ-v2.0-017 离线交互稿</title>
+    <link
+      rel="stylesheet"
+      href="../../BUG-112-113-AI图片识谱/prototype/design.css"
+    />
+    <link rel="stylesheet" href="audio.css" />
+    <script defer src="music.js"></script>
+    <script defer src="review.js"></script>
+  </head>
+  <body>
+    <header class="toolbar" aria-label="原编辑器工具栏示意">
+      <b id="title">理想</b><span id="account"></span>
+    </header>
+    <main>
+      <nav aria-label="左侧工具">
+        <button
+          id="launcher"
+          data-do="ai"
+          aria-label="AI 识谱"
+          aria-controls="panel"
+        >
+          <svg viewBox="0 0 24 24" fill="currentColor">
+            <path
+              fill="currentColor"
+              stroke="none"
+              d="M10 2Q12 11 20 13Q12 14 10 24Q8 14 0 13Q8 11 10 2M19 0Q20 5 24 5Q20 6 19 11Q18 6 14 5Q18 5 19 0"
+            /></svg
+          ><span>AI</span>
+        </button>
+        <button
+          id="history"
+          data-do="history"
+          aria-label="操作历史"
+          aria-controls="panel"
+        >
+          <svg viewBox="0 0 24 24">
+            <path d="M3 4v6h6M3.5 10a8.7 8.7 0 1 1 .9 7M12 7v5l3 2" /></svg
+          >历史
+        </button>
+      </nav>
+      <aside id="panel">
+        <header>
+          <h1>AI 识谱</h1>
+          <button data-do="hide" aria-label="收起侧栏">
+            <svg viewBox="0 0 24 24"><path d="m15 6-6 6 6 6" /></svg>
+          </button>
+        </header>
+        <div id="modes" class="switcher"></div>
+        <div id="content"></div>
+        <footer id="actions"></footer>
+      </aside>
+      <section id="original" class="canvas" aria-label="当前曲谱示意">
+        <img
+          src="../../BUG-112-113-AI图片识谱/prototype/score.webp"
+          alt="理想"
+        /><span>−　93% ﹀　＋</span>
+      </section>
+      <section id="preview" aria-label="听歌扒谱预览" hidden>
+        <div id="previewBar" class="row"></div>
+        <div id="paperView"><article id="paper"></article></div>
+        <div id="player"></div>
+      </section>
+      <section class="properties" aria-label="原稿属性示意"></section>
+      <section id="inspector" aria-label="预览操作" hidden></section>
+    </main>
+    <footer class="reviewbar">
+      <strong>离线评审</strong>
+      <div id="scenes" role="group" aria-label="重置并切换场景"></div>
+      <span id="notice">合成示例 · 不上传、不扣额</span>
+    </footer>
+    <dialog aria-labelledby="question"></dialog>
+    <output hidden role="status"></output>
+  </body>
+</html>

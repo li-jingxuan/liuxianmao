@@ -1567,6 +1567,7 @@ export const EditorShell: React.FC<{
   const fileFlow = useScoreFileFlow({
     session,
     drafts,
+    recognition,
     isBlocked: isOutputBlocked,
     onBlocked: showOutputBlocked,
     host,
@@ -1764,6 +1765,34 @@ export const EditorShell: React.FC<{
       continueAfterDiscard
     )
   }
+
+  // Next 的站内后退、前进不会触发 beforeunload，也不经过顶栏链接。在支持 Navigation API
+  // 的浏览器中，于历史记录切换前拦截可取消的跨页面遍历；保留原条目，确认后再按 key 前往。
+  // 不写额外的历史记录，不拦截同页锚点、刷新或新标签页，也不替换已打开的文件对话框。
+  useEffect(() => {
+    const history = window.navigation
+    if (!history || !fileFlow.recognizing || !recognition) return
+    const onTraverse = (event: NavigateEvent) => {
+      const { destination } = event
+      if (
+        event.navigationType !== 'traverse' ||
+        !event.cancelable ||
+        event.defaultPrevented ||
+        !destination.sameDocument ||
+        new URL(destination.url).pathname === window.location.pathname ||
+        recognition.store.getState().phase !== 'running'
+      )
+        return
+      event.preventDefault()
+      if (fileFlow.panel || fileFlow.pending) return
+      fileFlow.requestNavigation('离开编辑器', null, (discard) => {
+        if (discard) navigation?.onDiscard?.()
+        history.traverseTo(destination.key)
+      })
+    }
+    history.addEventListener('navigate', onTraverse)
+    return () => history.removeEventListener('navigate', onTraverse)
+  }, [fileFlow, recognition, navigation])
 
   /** 使用 SVG CTM 完成 client 坐标到 layout 逻辑坐标的唯一转换。 */
   const getLayoutPoint = (

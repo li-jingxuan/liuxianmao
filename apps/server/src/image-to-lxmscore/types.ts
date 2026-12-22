@@ -6,6 +6,7 @@ import type {
   RecognizedTabPage
 } from './model/types.ts'
 import type { createRecognitionQuota } from './quota.ts'
+import type { ModelQueue } from './model-queue.ts'
 import type { LogWriter } from '../logger-types.ts'
 
 /** 已通过上传校验的谱页，识别时直接使用内存中的图片数据。 */
@@ -74,6 +75,8 @@ export interface RecognitionErrorBody {
 
 /** 模型或额度配置缺失时拒绝新识谱，已有成品仍可凭链接取件。 */
 export interface RecognitionDependencies {
+  /** 由服务入口统一注入，所有批次与两种响应格式均共享同一份队列。 */
+  modelQueue: ModelQueue
   logger?: LogWriter
   model?: RecognitionModel
   quota?: ReturnType<typeof createRecognitionQuota>

@@ -13,6 +13,11 @@ import {
 } from '../../../packages/lxm-editor-react/src/stores/editor-store'
 import { ScoreImportModal } from '../../../packages/lxm-editor-react/src/EditorShell/output/ScoreImportModal'
 import { ScoreFilePanels } from '../../../packages/lxm-editor-react/src/EditorShell/output/ScoreFilePanels'
+import {
+  createRecognitionBatch,
+  type RecognitionBatch
+} from '../../../packages/lxm-editor-react/src/EditorShell/recognition/batch'
+import type { ScoreRecognition } from '../../../packages/lxm-editor-react/src/score-recognition'
 import * as scoreFile from '../../../packages/lxm-editor-react/src/EditorShell/output/score-file'
 import { createEditorDraftCoordinator } from '../../../packages/lxm-editor-react/src/EditorShell/session/editor-draft-coordinator'
 import {
@@ -55,7 +60,9 @@ vi.mock('react', async (importOriginal) => ({
     if (!(index in harness.values)) harness.values[index] = { current: initial }
     return harness.values[index]
   },
-  useEffect: (effect: () => void) => effect()
+  useEffect: (effect: () => void) => effect(),
+  useSyncExternalStore: (_subscribe: unknown, snapshot: () => unknown) =>
+    snapshot()
 }))
 
 beforeEach(() => {
@@ -157,7 +164,7 @@ function desktopFileHarness() {
 }
 
 /** 保留真实字节解码、面板回调和会话替换链路。下载仅模拟浏览器接受请求，不代表文件已落盘。 */
-function recognitionHarness(tempoBpm?: number) {
+function recognitionHarness(tempoBpm?: number, recognition?: RecognitionBatch) {
   const session = createEditorSession(EXAMPLE_MVP_7_2_DOCUMENT)
   const score = createBlankScore({
     title: '识谱整谱',
@@ -182,7 +189,7 @@ function recognitionHarness(tempoBpm?: number) {
   vi.stubGlobal('requestAnimationFrame', (run: FrameRequestCallback) => run(0))
   const render = function useFileFlowForTest() {
     harness.cursor = 0
-    return useScoreFileFlow({ session, isBlocked, onBlocked })
+    return useScoreFileFlow({ session, isBlocked, onBlocked, recognition })
   }
   const panel = () => {
     const flow = render()
@@ -230,6 +237,116 @@ function recognitionHarness(tempoBpm?: number) {
 }
 
 describe('识谱成品与编辑器文件保护', () => {
+  function conversion() {
+    vi.stubGlobal('window', new EventTarget())
+    const recognize = vi.fn<ScoreRecognition['recognize']>(
+      () => new Promise(() => {})
+    )
+    const batch = createRecognitionBatch({
+      recognize,
+      retrieve: vi.fn(),
+      save: vi.fn()
+    })
+    const flow = recognitionHarness(undefined, batch)
+    const navigate = vi.fn()
+    const leave = () =>
+      flow.render().requestNavigation('返回首页', flow.trigger, navigate)
+    const canUnload = () =>
+      window.dispatchEvent(new Event('beforeunload', { cancelable: true }))
+    const warning = () =>
+      flow
+        .panel()
+        .some(({ props }) =>
+          String(props.children).includes('离开将中断本次转换')
+        )
+    batch.select([new File(['图'], '1.png')])
+    flow.render()
+    expect(canUnload()).toBe(true)
+    void batch.submit()
+    const signal = recognize.mock.calls[0][2]
+    return {
+      ...flow,
+      batch,
+      recognize,
+      signal,
+      navigate,
+      leave,
+      canUnload,
+      warning
+    }
+  }
+
+  it('无待导出曲谱时留下保留原连接，确认才中止并离开，不重置已保存会话', () => {
+    const { leave, click, navigate, signal, canUnload, warning, recognize } =
+      conversion()
+    expect(leave()).toBe(false)
+    expect(warning()).toBe(true)
+    click('留下')
+    expect(navigate).not.toHaveBeenCalled()
+    expect(canUnload()).toBe(false)
+    expect(signal.aborted).toBe(false)
+    expect(leave()).toBe(false)
+    click('确认离开')
+    expect(signal.aborted).toBe(true)
+    expect(recognize).toHaveBeenCalledOnce()
+    expect(navigate).toHaveBeenCalledWith(false)
+    expect(canUnload()).toBe(true)
+    expect(leave()).toBe(true)
+  })
+
+  it('原生离开提示和标签切换均不中止，真正离开触发 pagehide 才中止', () => {
+    const { signal, canUnload } = conversion()
+    expect(canUnload()).toBe(false)
+    window.dispatchEvent(new Event('visibilitychange'))
+    expect(canUnload()).toBe(false)
+    expect(signal.aborted).toBe(false)
+    window.dispatchEvent(new Event('pagehide'))
+    expect(signal.aborted).toBe(true)
+    expect(canUnload()).toBe(true)
+  })
+
+  it('转换期间优先检查草稿，未保存曲谱仍可导出或留下，确认离开才中止', () => {
+    const {
+      session,
+      leave,
+      click,
+      navigate,
+      isBlocked,
+      onBlocked,
+      signal,
+      canUnload,
+      warning
+    } = conversion()
+    rename(session, '未导出')
+    isBlocked.mockReturnValue(true)
+    expect(leave()).toBe(false)
+    expect(onBlocked).toHaveBeenCalledOnce()
+    isBlocked.mockReturnValue(false)
+    expect(leave()).toBe(false)
+    expect(warning()).toBe(true)
+    click('继续编辑')
+    expect(leave()).toBe(false)
+    click(`导出${scoreFile.SCORE_FILE_LABEL}`)
+    expect(warning()).toBe(true)
+    expect(canUnload()).toBe(false)
+    expect(signal.aborted).toBe(false)
+    click('已下载，继续')
+    expect(signal.aborted).toBe(true)
+    expect(navigate).toHaveBeenCalledWith(false)
+    expect(canUnload()).toBe(true)
+  })
+
+  it('确认期间批次结束不再提示中断，也不会清除已到达的结果', () => {
+    const { leave, click, batch, signal, canUnload, warning } = conversion()
+    expect(leave()).toBe(false)
+    batch.store.setState({ phase: 'ready' })
+    expect(warning()).toBe(false)
+    expect(canUnload()).toBe(true)
+    click('确认离开')
+    expect(signal.aborted).toBe(false)
+    expect(batch.store.getState().phase).toBe('ready')
+  })
+
   it('从真实字节预览整谱，默认聚焦取消，取消后回焦并保留旧谱历史', () => {
     const { session, score, trigger, preview, panel, click, render } =
       recognitionHarness()

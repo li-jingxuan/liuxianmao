@@ -8,7 +8,7 @@ import type {
 import { isRecord } from '../http/client'
 import { readSse } from '../http/sse'
 import type { JsonResponse, ResponseBody } from '../http/types'
-import { downloadPath } from './constants'
+import { downloadPath, recognitionSilenceTimeoutMs } from './constants'
 import type { Artifact, FailureReason } from './types'
 
 /** 只向面板交付约定的公开字段，避免把代理页面、下载凭证或底层异常带入提示。 */
@@ -188,8 +188,13 @@ export async function readRecognitionResult(
   onProgress: (progress: RecognitionProgress) => void,
   signal: AbortSignal
 ): Promise<RecognitionResult> {
-  for await (const { type, data } of readSse(body, signal)) {
-    // 允许服务将来添加文本心跳等扩展事件，只有协议内的三种事件需要解析 JSON。
+  // 静默计时从读取成功响应体开始，上传、入流前的 HTTP 校验不占用这段时间。
+  for await (const { type, data } of readSse(
+    body,
+    signal,
+    recognitionSilenceTimeoutMs
+  )) {
+    // 排队等扩展事件只在字节层刷新静默计时，不进入面板或计入完成页数。
     if (type !== 'page' && type !== 'completed' && type !== 'failed') continue
     const payload: unknown = JSON.parse(data)
     if (type === 'failed') {

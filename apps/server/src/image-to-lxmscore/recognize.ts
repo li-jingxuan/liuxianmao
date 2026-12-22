@@ -14,6 +14,7 @@ import {
 } from './score/build.ts'
 import { invalidBoundaries, missingLayers } from './score/coverage.ts'
 import { ModelOutputError } from './model/index.ts'
+import type { ModelQueue } from './model-queue.ts'
 import { reviewScore } from './review.ts'
 import { recognitionTimeoutError } from './quota.ts'
 import type { RecognizedTabPage } from './model/types.ts'
@@ -59,6 +60,7 @@ export class RecognitionPageError extends HttpError {
 export async function recognizeImages(
   images: readonly UploadedImage[],
   model: RecognitionModel,
+  queue: ModelQueue,
   artifacts: ArtifactStore,
   requestId: string,
   signal: AbortSignal,
@@ -78,10 +80,19 @@ export async function recognizeImages(
     report({ pageNumber, stage: 'recognizing' })
     let page: Awaited<ReturnType<RecognitionModel>>
     try {
-      page = await model(image, modelSignal)
+      // 每页独立排队，只在实际调用模型时占名额。取消同批其他页时，已排队的任务立即移除。
+      page = await queue.run(modelSignal, deadline, () =>
+        model(image, modelSignal)
+      )
     } catch (error) {
       // SDK 异常可能包含上传内容或上游响应，只提取 HTTP 状态和固定阶段。取消优先交给路由处理。
       modelSignal.throwIfAborted()
+      if (Date.now() >= deadline) {
+        // 即使计时器因事件循环繁忙尚未触发，也要中止其余页，不能误报为模型故障。
+        const expired = recognitionTimeoutError()
+        modelFailure.abort(expired)
+        throw expired
+      }
       const status = APICallError.isInstance(error)
         ? error.statusCode
         : undefined
@@ -141,18 +152,9 @@ export async function recognizeImages(
 
   // 上传已限制每批最多五页。进度随模型返回即时发送，Promise.all 的结果仍按上传顺序排列。
   // 图片本身的问题作为结果收集，让用户能一次看到全部问题页，只有模型故障或取消才提前终止。
-  // 即使上游没有及时响应取消，也要让路由立即释放预占。迟到结果在逐页检查处终止。
-  signal.throwIfAborted()
-  let cancel!: () => void
-  const cancelled = new Promise<never>((_, reject) => {
-    cancel = () => reject(signal.reason)
-    signal.addEventListener('abort', cancel, { once: true })
-  })
-  const results = await Promise.race([
-    Promise.all(images.map(recognizePage)),
-    cancelled
-  ]).finally(() => signal.removeEventListener('abort', cancel))
-  signal.throwIfAborted()
+  checkDeadline()
+  const results = await Promise.all(images.map(recognizePage))
+  checkDeadline()
   const pages: RecognizedTabPage[] = []
   const problems: PageError[] = []
   for (const result of results) {
@@ -207,6 +209,7 @@ export async function recognizeImages(
   try {
     score = buildScore(pages)
   } catch (error) {
+    checkDeadline()
     if (error instanceof ScoreOutputError)
       throw new HttpError(
         500,
@@ -231,7 +234,15 @@ export async function recognizeImages(
 
   checkDeadline()
   const first = score
-  score = await reviewScore(first, pages, images, model, signal, deadline)
+  score = await reviewScore(
+    first,
+    pages,
+    images,
+    model,
+    queue,
+    signal,
+    deadline
+  )
   checkDeadline()
   // 只取服务端枚举和有效数量，不展开复核对象。此处尚未提交额度，日志也不能预报发布成功。
   logger?.write('info', 'score_recognition.coverage', {
@@ -247,7 +258,8 @@ export async function recognizeImages(
   })
   incomplete(missingLayers(score.issues))
   // 取件地址与额度一起提交后才能标记成功。提交后的断线不能把已发布结果改判为失败。
-  const artifact = await artifacts.publish(score, signal, requestId)
+  checkDeadline()
+  const artifact = await artifacts.publish(score, signal, requestId, deadline)
   for (const { pageNumber } of images)
     report({ pageNumber, stage: 'succeeded' })
   // 自动补全不属于失败页。只在成品可用时给 JSON 和 SSE 同一份复核清单，普通成功响应保持原样。

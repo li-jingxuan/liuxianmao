@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { it } from 'node:test'
 import { buildScore } from '../dist/image-to-lxmscore/score/build.js'
 import { reviewScore } from '../dist/image-to-lxmscore/review.js'
+import { ModelQueue } from '../dist/image-to-lxmscore/model-queue.js'
 import type { RecognizedTabPage } from '../src/image-to-lxmscore/model/types.ts'
 import type { RecognitionModel } from '../src/image-to-lxmscore/types.ts'
 
@@ -48,18 +49,20 @@ function fixture(pages: RecognizedTabPage[] = [page]) {
   const first = buildScore(pages)
   const controller = new AbortController()
   const model: RecognitionModel = async () => assert.fail('不能再次请求首轮')
-  const run = (review: RecognitionModel['review'], remaining = 300_000) => {
+  const queue = new ModelQueue()
+  const run = (review: RecognitionModel['review'], remaining = 3_600_000) => {
     model.review = review
     return reviewScore(
       first,
       pages,
       images,
       model,
+      queue,
       controller.signal,
       Date.now() + remaining
     )
   }
-  return { first, run, controller }
+  return { first, run, controller, queue }
 }
 
 it('复核只补回部分段落也能减少缺口，更新行提示，保留已有歌词与原始输入', async () => {
@@ -326,17 +329,13 @@ it('预算不足时跳过，复核超时后不采纳晚到补丁，上游忽略�
   }
   assert.equal(await run(ignore, 24000), first)
   assert.equal(calls, 0)
-  const timer = new AbortController()
-  const budgets = []
-  t.mock.method(AbortSignal, 'timeout', (ms) => {
-    budgets.push(ms)
-    return budgets.length === 1 ? timer.signal : new AbortController().signal
-  })
+  t.mock.timers.enable({ apis: ['Date', 'setTimeout'] })
+  const timers = t.mock.method(globalThis, 'setTimeout')
   const timed = run(ignore, 40000)
-  timer.abort()
+  t.mock.timers.tick(30_000)
   assert.equal(await timed, first)
   pending.resolve({ pageNumber: 1, changes: [patch] })
-  assert.ok(budgets[0] > 15000 && budgets[0] <= 30000)
+  assert.equal(timers.mock.calls[0].arguments[1], 30_000)
   assert.equal(first.issues[0].distance, 2)
   const stop = new Error('整批中止')
   const interrupted = run(async () => {
@@ -344,5 +343,53 @@ it('预算不足时跳过，复核超时后不采纳晚到补丁，上游忽略�
     return new Promise(() => {})
   })
   await assert.rejects(interrupted, stop)
-  assert.equal(budgets[1], 90000)
+  assert.equal(timers.mock.calls[1].arguments[1], 90_000)
+})
+
+it('排队耗尽复核预算时保留首轮，出队时不足 15 秒也不再调用模型', async (t) => {
+  t.mock.timers.enable({ apis: ['Date', 'setTimeout'] })
+  for (const elapsed of [90_000, 75_001]) {
+    const { first, run, queue, controller } = fixture()
+    const hold = Promise.withResolvers<void>()
+    const pages = Array.from({ length: 30 }, () =>
+      queue.run(
+        new AbortController().signal,
+        Date.now() + 3_600_000,
+        () => hold.promise
+      )
+    )
+    const review = t.mock.fn(async () => ({ pageNumber: 1, changes: [patch] }))
+    const result = run(review)
+    t.mock.timers.tick(elapsed)
+    if (elapsed === 90_000) assert.equal(await result, first)
+    hold.resolve()
+    await Promise.all(pages)
+    assert.equal(await result, first)
+    assert.equal(review.mock.callCount(), 0)
+    assert.equal(controller.signal.aborted, false)
+  }
+})
+
+it('复核局部超时通知底层取消，忽略取消的复核真正结束前不为后续首轮补位', async (t) => {
+  t.mock.timers.enable({ apis: ['Date', 'setTimeout'] })
+  const { first, run, queue } = fixture()
+  const delayed = Promise.withResolvers<void>()
+  const hold = Promise.withResolvers<void>()
+  const review = t.mock.fn(async () => {
+    await delayed.promise
+    return { pageNumber: 1, changes: [patch] }
+  })
+  const result = run(review)
+  const page = t.mock.fn(() => hold.promise)
+  const pages = Array.from({ length: 30 }, () =>
+    queue.run(new AbortController().signal, Date.now() + 3_600_000, page)
+  )
+  t.mock.timers.tick(90_000)
+  assert.equal(await result, first)
+  assert.equal(review.mock.calls[0].arguments[3].aborted, true)
+  assert.equal(page.mock.callCount(), 29)
+  delayed.resolve()
+  hold.resolve()
+  await Promise.all(pages)
+  assert.equal(page.mock.callCount(), 30)
 })

@@ -1,5 +1,11 @@
 // @env node
 import { isDeepStrictEqual } from 'node:util'
+import {
+  reviewMinimumMs,
+  reviewPublishReserveMs,
+  reviewTimeoutMs
+} from './constants.ts'
+import type { ModelQueue } from './model-queue.ts'
 import { correctionSchema } from './model/schema.ts'
 import type { Correction, RecognizedTabPage } from './model/types.ts'
 import type { RecognizedNumberedEvent } from './model/numbered.ts'
@@ -306,29 +312,33 @@ export async function reviewScore(
   pages: RecognizedTabPage[],
   images: readonly UploadedImage[],
   model: RecognitionModel,
+  queue: ModelQueue,
   signal: AbortSignal,
   deadline: number
 ): Promise<Score> {
   signal.throwIfAborted()
   const target = selectTarget(first.issues, pages)
-  const budget = Math.min(90_000, deadline - Date.now() - 10_000)
-  if (!target || !model.review || budget < 15000) return first
-  const expires = Date.now() + budget
-  const local = AbortSignal.any([signal, AbortSignal.timeout(budget)])
+  const review = model.review
+  const now = Date.now()
+  const expires = Math.min(
+    now + reviewTimeoutMs,
+    deadline - reviewPublishReserveMs
+  )
+  const budget = expires - now
+  if (!target || !review || budget < reviewMinimumMs) return first
+  // 首轮名额在合谱前已归还。复核从队尾重新申请，排队消耗局部预算；局部到期
+  // 仅取消补丁，整批取消则必须连同后续合谱和发布一起停止。
+  const timer = new AbortController()
+  const timeout = setTimeout(() => timer.abort(), budget)
+  const local = AbortSignal.any([signal, timer.signal])
   const index = target.pageNumber - 1
-  let cancel!: () => void
-  const cancelled = new Promise<never>((_, reject) => {
-    cancel = () => reject(local.reason)
-    local.addEventListener('abort', cancel, { once: true })
-  })
   try {
-    local.throwIfAborted()
-    const result = await Promise.race([
-      model.review(images[index], pages[index], target, local),
-      cancelled
-    ])
+    const result = await queue.run(local, expires, async () => {
+      if (expires - Date.now() < reviewMinimumMs) return
+      return review.call(model, images[index], pages[index], target, local)
+    })
     signal.throwIfAborted()
-    if (local.aborted || Date.now() >= expires) return first
+    if (!result || local.aborted || Date.now() >= expires) return first
     const page = correctedPage(
       pages[index],
       target,
@@ -344,6 +354,6 @@ export async function reviewScore(
     signal.throwIfAborted()
     return first
   } finally {
-    local.removeEventListener('abort', cancel)
+    clearTimeout(timeout)
   }
 }

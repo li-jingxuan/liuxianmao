@@ -8,6 +8,8 @@
 
 Web 导出 `.lxm` 后更新文件保存基线。换谱或离开时，未应用草稿优先提示，仍有待导出的曲谱修改时再提示保存。桌面通过宿主保存库内曲谱或绑定的文件。[文件流程](../../../packages/lxm-editor-react/src/EditorShell/output/use-score-file-flow.ts) · [宿主契约](../../../packages/lxm-editor-react/src/editor-host.ts)
 
+官网离开编辑器时，若 AI 图片识谱正在转换且曲谱待导出，原导出确认框同时说明离开会中断转换。仅转换需要保护时提供「留下」和「确认离开」，默认焦点在「留下」。在当前工作区换谱不会中断转换。[REQ-v2.0-012 离开确认](../features/REQ-v2.0-012-AI图片识谱持久化任务队列与并发控制/technical-design.md#sse-与页面行为)
+
 图片和打印均使用已提交的乐谱、A4 分页与已应用的全谱水印。用户可下载单页 PNG 或多页 ZIP，通过打印界面可另存 PDF。生成成品后乐谱的待保存状态仍然有效。水印试排与历史成品规格见 [v1 文件基线](../../v1/design-baseline/score-files.md#a4-图片和打印)。[输出模块](../../../packages/lxm-editor-react/src/EditorShell/output/) · [成品数据测试](../../../apps/website/tests/score-presentation.test.ts)
 
 ## 试听与跟拍

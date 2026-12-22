@@ -8,7 +8,7 @@ import type { ServerDatabase } from '../../db/connection.ts'
 import { imgToLxmArtifacts } from '../../db/schema.ts'
 import { HttpError, writeLog } from '../../middleware.ts'
 import type { LogWriter } from '../../logger-types.ts'
-import { settleRecognition } from '../quota.ts'
+import { recognitionTimeoutError, settleRecognition } from '../quota.ts'
 import type {
   ArtifactInput,
   ArtifactStore,
@@ -89,9 +89,16 @@ export async function createArtifactStore(
   async function publish(
     { fileName, bytes }: ArtifactInput,
     signal: AbortSignal,
-    requestId: string
+    requestId: string,
+    deadline: number
   ): Promise<PublishedArtifact> {
-    signal.throwIfAborted()
+    // 写盘与获取事务锁都可能跨过截止点，SQLite 同步语句期间定时器还不能执行。
+    // 提交前再核对一次绝对时刻，确保刚完成条件更新的批次若已超时仍会回滚。
+    function checkDeadline() {
+      signal.throwIfAborted()
+      if (Date.now() >= deadline) throw recognitionTimeoutError()
+    }
+    checkDeadline()
     if (bytes.length === 0) throw new Error('无法发布空的识谱产物。')
 
     // 随机 ID 用于查找和存储。用户看到的曲名只保存在记录中，用来显示附件名。
@@ -114,10 +121,10 @@ export async function createArtifactStore(
       }
 
       // 发布文件后才登记元数据。两者之间若取消或登记失败，撤销刚刚写出的文件。
-      signal.throwIfAborted()
+      checkDeadline()
       await rename(temporaryPath, finalPath)
       ownedPath = finalPath
-      signal.throwIfAborted()
+      checkDeadline()
       // 磁盘写入已结束。登记成品和结算预占一起提交，任何一步失败都回滚并移除文件。
       const expiresAt = db.transaction(
         (tx) => {
@@ -135,7 +142,7 @@ export async function createArtifactStore(
             .run()
           if (changes !== 1) throw new Error('未能登记识谱成品。')
           settleRecognition(tx, requestId)
-          signal.throwIfAborted()
+          checkDeadline()
           return expiresAt
         },
         { behavior: 'immediate' }

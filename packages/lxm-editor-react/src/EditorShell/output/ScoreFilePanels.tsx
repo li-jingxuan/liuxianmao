@@ -27,6 +27,15 @@ export function ScoreFilePanels({
   const title = scoreTitle.trim() || '未命名曲谱'
   const firstExport = session.getState().requiresExportConfirmation
   const confirmingExport = flow.panel === 'json' && !!flow.downloaded
+  const showExport =
+    !flow.host &&
+    flow.pending?.kind !== 'recognition' &&
+    (flow.pending || confirmingExport)
+  // 换谱仍在同一工作区中，不会打断识谱。只有真正离开时才显示中断提示。
+  const interruption = flow.recognizing &&
+    flow.pending?.kind !== 'replacement' && (
+      <p>AI 图片识谱正在转换中，离开将中断本次转换。</p>
+    )
   return (
     <>
       {flow.panel === 'new' && (
@@ -135,8 +144,28 @@ export function ScoreFilePanels({
           </div>
         </ScoreFileDialog>
       )}
+      {/* 单独离开识谱时无需放弃或导出当前曲谱，默认焦点放在保留连接的操作上。 */}
+      {flow.pending?.kind === 'recognition' && (
+        <ScoreFileDialog title='确认离开编辑器？' onClose={flow.cancel}>
+          <p>即将{flow.pending.label}。</p>
+          {interruption}
+          {flow.error && (
+            <p role='alert' className={styles.error}>
+              {flow.error}
+            </p>
+          )}
+          <div className={styles.actions}>
+            <Button data-initial-focus onClick={flow.cancel}>
+              留下
+            </Button>
+            <Button danger onClick={() => flow.finishLeave(false)}>
+              确认离开
+            </Button>
+          </div>
+        </ScoreFileDialog>
+      )}
       {/* 识谱首次主动导出与离开保护共用下载确认。只有离开或换谱才提供放弃选项、执行后续动作。 */}
-      {!flow.host && (flow.pending || confirmingExport) && (
+      {showExport && (
         <ScoreFileDialog
           title={
             firstExport && flow.downloaded
@@ -148,6 +177,7 @@ export function ScoreFilePanels({
           onClose={flow.cancel}
         >
           {flow.pending && <p>即将{flow.pending.label}。</p>}
+          {flow.pending && interruption}
           {flow.downloaded ? (
             <p role='status'>
               已发起{SCORE_FILE_LABEL}下载「{flow.downloaded}

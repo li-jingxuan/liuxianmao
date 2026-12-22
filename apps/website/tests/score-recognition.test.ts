@@ -42,6 +42,24 @@ function submit(onProgress = vi.fn(), signal = new AbortController().signal) {
   return webRecognition.recognize(fingerprint, files, onProgress, signal)
 }
 
+/** 由用例决定每一块的到达时间、异常和断开点，流本身不会自动结束。 */
+function controlledStream() {
+  vi.useFakeTimers()
+  let source!: ReadableStreamDefaultController<Uint8Array<ArrayBuffer>>
+  const cancel = vi.fn()
+  const response = stream(
+    new ReadableStream<Uint8Array<ArrayBuffer>>({
+      start(controller) {
+        source = controller
+      },
+      cancel
+    })
+  )
+  const fetch = mockFetch(response)
+  const send = (text: string) => source.enqueue(new TextEncoder().encode(text))
+  return { source, send, fetch, cancel, response }
+}
+
 afterEach(() => {
   vi.useRealTimers()
   vi.restoreAllMocks()
@@ -50,6 +68,89 @@ afterEach(() => {
 })
 
 describe('官网图片识谱请求', () => {
+  it('上传期间不计时，开始读流后首帧前连续 60 秒静默即按网络异常处理', async () => {
+    const { response, fetch, cancel } = controlledStream()
+    let respond!: (value: Response) => void
+    fetch.mockReturnValueOnce(
+      new Promise<Response>((resolve) => {
+        respond = resolve
+      })
+    )
+    const check = expect(submit()).rejects.toMatchObject({
+      code: 'NETWORK_ERROR'
+    })
+    await vi.advanceTimersByTimeAsync(90_000)
+    expect(vi.getTimerCount()).toBe(0)
+    respond(response)
+    await vi.advanceTimersByTimeAsync(59_999)
+    expect(cancel).not.toHaveBeenCalled()
+    await vi.advanceTimersByTimeAsync(1)
+    await check
+    expect(cancel).toHaveBeenCalledOnce()
+    expect(fetch).toHaveBeenCalledOnce()
+    expect(vi.getTimerCount()).toBe(0)
+  })
+
+  it('第 59 秒送达心跳、排队、半帧及页进度均重新计时，仅完整页事件产生进度', async () => {
+    const { send, cancel } = controlledStream()
+    const progress = vi.fn()
+    const check = expect(submit(progress)).rejects.toMatchObject({
+      code: 'NETWORK_ERROR'
+    })
+    const page = { pageNumber: 2, stage: 'recognizing' }
+    const frame = event('page', page)
+    for (const chunk of [
+      ': heartbeat\n\n',
+      event('queue', { position: 3 }),
+      frame.slice(0, 9),
+      frame.slice(9)
+    ]) {
+      await vi.advanceTimersByTimeAsync(59_000)
+      expect(progress).not.toHaveBeenCalled()
+      send(chunk)
+    }
+    await vi.advanceTimersByTimeAsync(59_999)
+    expect(progress.mock.calls).toEqual([[page]])
+    expect(cancel).not.toHaveBeenCalled()
+    await vi.advanceTimersByTimeAsync(1)
+    await check
+    expect(cancel).toHaveBeenCalledOnce()
+    expect(vi.getTimerCount()).toBe(0)
+  })
+
+  it.each(['completed', 'failed', '断流', '读取失败', '主动取消'])(
+    '%s 后立即清理计时及监听',
+    async (end) => {
+      const { send, source, response } = controlledStream()
+      const controller = new AbortController()
+      const remove = vi.spyOn(controller.signal, 'removeEventListener')
+      const pending = submit(vi.fn(), controller.signal)
+      send(': heartbeat\n\n')
+      await vi.advanceTimersByTimeAsync(1)
+      expect(vi.getTimerCount()).toBe(1)
+      if (end === 'completed') {
+        send(event('completed', result))
+        await expect(pending).resolves.toEqual(result)
+      } else if (end === 'failed') {
+        const error = { code: 'INVALID_SCORE', message: '合谱失败' }
+        send(event('failed', { error }))
+        await expect(pending).rejects.toMatchObject(error)
+      } else if (end === '主动取消') {
+        controller.abort()
+        await expect(pending).rejects.toBe(controller.signal.reason)
+      } else {
+        if (end === '断流') source.close()
+        else source.error(new TypeError('连接中断'))
+        await expect(pending).rejects.toMatchObject({
+          code: end === '断流' ? 'INCOMPLETE_RESPONSE' : 'NETWORK_ERROR'
+        })
+      }
+      expect(response.body?.locked).toBe(false)
+      expect(remove).toHaveBeenCalledWith('abort', expect.any(Function))
+      expect(vi.getTimerCount()).toBe(0)
+    }
+  )
+
   it('查额不传页数，允许剩余 0 张，忽略非公开字段', async () => {
     const quota = {
       limit: 30,
@@ -498,7 +599,7 @@ describe('官网开发代理', () => {
     vi.stubEnv('LXM_DEV_SERVER_PORT', undefined)
     const { default: nextConfig } = await import('../next.config')
     expect(nextConfig.experimental).toMatchObject({
-      proxyTimeout: 360_000,
+      proxyTimeout: 3_660_000,
       proxyClientMaxBodySize: 52 * 1024 * 1024
     })
     const rules = await nextConfig.rewrites?.()

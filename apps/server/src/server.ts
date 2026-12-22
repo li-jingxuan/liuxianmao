@@ -19,11 +19,16 @@ import { runMigrations } from './db/migrate.ts'
 import type { ArtifactStore } from './image-to-lxmscore/artifacts/types.ts'
 import { createArtifactStore } from './image-to-lxmscore/artifacts/index.ts'
 import { createRecognitionModel } from './image-to-lxmscore/model/index.ts'
+import { ModelQueue } from './image-to-lxmscore/model-queue.ts'
 import { createRecognitionQuota } from './image-to-lxmscore/quota.ts'
 import { createDevRequestLogger, createLogger } from './logger.ts'
 import { createLoggingMiddleware, writeLog } from './middleware.ts'
 import { createRouter } from './router/index.ts'
 import type { AppOptions } from './server-types.ts'
+
+// 进程启动时只创建一次。即使同一进程组装多个 Koa 应用也不能分别取得并发名额。
+// 停机信号经各批次传入队列，取消仍在等待的页并通知已经发出的模型调用。
+const modelQueue = new ModelQueue()
 
 /**
  * 组装 Koa 应用和路由，监听端口与数据库生命周期由调用方管理。
@@ -49,7 +54,11 @@ export function createApp(options: AppOptions): Koa {
   }
   const { requestLog, errorResponse, logRequestError } =
     createLoggingMiddleware(options.logger)
-  const router = createRouter({ ...options, logRequestError })
+  const router = createRouter({
+    ...options,
+    recognition: options.recognition && { ...options.recognition, modelQueue },
+    logRequestError
+  })
   // Koa 也会在发送流响应时触发 error 事件，经同一出口处理，避免默认日志输出异常堆栈。
   app.on('error', logRequestError)
   // 访问日志覆盖整个请求，统一错误响应包住路由分发及方法检查。

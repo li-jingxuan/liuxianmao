@@ -24,7 +24,8 @@ function mediaType(response: Response): string | undefined {
     .toLowerCase()
 }
 
-/** 断网和读流异常不向外传原文。保留主动取消的 AbortSignal 语义，交由批次提示结果未确认。 */
+/** 读流静默超时与断网都按网络异常处理，工作区据此提示结果未确认。仅调用方主动中止
+ * 会触发原始 signal，必须优先保留它的原因，避免迟到的读流失败覆盖取消后的批次。 */
 function requestFailure(error: unknown, signal: AbortSignal): RecognitionError {
   signal.throwIfAborted()
   if (error instanceof RecognitionError) return error

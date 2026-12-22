@@ -196,12 +196,14 @@ test('任一维度达到 30 张都拒绝新预占，拒绝不影响其他账号�
   reserve('independent', 5, 'bob', browserB)
 })
 
-test('到达 300 秒即释放占用，迟到或重复结算均失败，清理不影响当天成功记录', (t) => {
+test('到达 60 分钟即释放占用，迟到或重复结算均失败，清理不影响当天成功记录', (t) => {
   const { clock, quota, reserve, settle, rows } = setup(t)
+  // 保证到期前后仍在同一北京时间自然日，跨零点结算由下一用例独立验证。
+  clock.now = midnight - 120 * minute
   reserve('success', 2)
   settle('success')
   const deadline = reserve('pending', 5)
-  assert.equal(deadline, clock.now + 300_000)
+  assert.equal(deadline, clock.now + 3_600_000)
   clock.now = deadline - 1
   assert.equal(quota.get('alice', browserA).remaining, 23)
   clock.now = deadline
@@ -240,7 +242,8 @@ test('北京时间跨零点保留有效预占，次日结算归前一天，摘�
   reserve('today', 2)
   const [old, current] = rows()
   assert.notEqual(old.fingerprint_hash, current.fingerprint_hash)
-  clock.now += minute
+  // 距预占已过 59 分钟，已跨过旧的时限，仍可在原归属日正常结算。
+  clock.now += 58 * minute
   settle('cross')
   assert.equal(quota.get('alice', browserA).remaining, 28)
   quota.cleanup(clock.now)

@@ -134,6 +134,11 @@ export function createRecognitionBatch(host: ScoreRecognition) {
       true
     )
   }
+  // 等待用户确认期间服务可能已经交付整谱或明确失败。只取消在途转换，
+  // 不能用过期的确认动作清除已到达的结果、过期计时器或新的取件请求。
+  function cancelConversion() {
+    if (read().phase === 'running') adjust()
+  }
   function select(files: readonly File[], replaceId?: number) {
     // 系统文件选择器打开期间，宿主可能已暂停识谱入口，迟到的选择不能写入本批。
     if (access && !readyQuota(access.getState())) return
@@ -348,7 +353,17 @@ export function createRecognitionBatch(host: ScoreRecognition) {
       }
     }
   }
-  return { access, store, reset, adjust, select, edit, submit, retrieve }
+  return {
+    access,
+    store,
+    reset,
+    adjust,
+    cancelConversion,
+    select,
+    edit,
+    submit,
+    retrieve
+  }
 }
 
 export type RecognitionBatch = ReturnType<typeof createRecognitionBatch>

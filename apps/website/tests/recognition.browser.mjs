@@ -81,10 +81,12 @@ function stream(downloadUrl, pages = [], reviews) {
 
 const browser = await chromium.launch({ channel: 'chrome' })
 try {
-  const page = await browser.newPage({
+  // 单独持有上下文，避免 browser.newPage 的隐式上下文随 close 一并关闭，跳过用户选择。
+  const context = await browser.newContext({
     viewport: { width: 1440, height: 900 },
     serviceWorkers: 'block'
   })
+  const page = await context.newPage()
   page.setDefaultTimeout(10_000)
   const errors = []
   page.on('pageerror', (error) => errors.push(error.message))
@@ -96,6 +98,7 @@ try {
     localStorage.setItem('lxm-account:restore', '1')
   )
   const first = Promise.withResolvers()
+  const leaving = Promise.withResolvers()
   let artifact
   const expired = new Set()
   // 只放行官网自身的静态资源和页面，任何识谱请求都不能穿透到真实服务。
@@ -128,7 +131,17 @@ try {
     }
     if (pathname === api && request.method() === 'POST') {
       assert.equal(request.headers()['x-recognition-fingerprint'], environment)
-      const attempt = uploads.push(request)
+      const attempt = uploads.push(request) - 1
+      // 仅发心跳和排队信息后断流，不给出终态。提交次数可同时检测自动重传。
+      if (attempt === 0)
+        return route.fulfill({
+          contentType: 'text/event-stream',
+          body: ': heartbeat\n\nevent: queue\ndata: {"position":7,"message":"排队第 7 位"}\n\n'
+        })
+      if (attempt === 8) {
+        await leaving.promise
+        return route.abort()
+      }
       if (attempt === 7)
         return route.fulfill({
           status: 401,
@@ -181,7 +194,10 @@ try {
       return route.abort()
     return route.continue()
   })
-  await page.goto(editor.href, { timeout: 60_000 })
+  // 经官网 Link 进入编辑器，保留一条真实的 Next 站内历史，后退时不会触发 beforeunload。
+  await page.goto(editor.origin + '/', { timeout: 60_000 })
+  await page.getByRole('link', { name: '查看在线示例' }).click()
+  await page.waitForURL(editor.href, { timeout: 60_000 })
   const panel = page.locator('[data-recognition-panel]')
   const rows = panel.locator('ol > li')
   const button = (name) => panel.getByRole('button', { name, exact: true })
@@ -307,10 +323,54 @@ try {
   await rows.first().getByText('b.png').waitFor()
   await button('调整第 1 页顺序').and(page.locator(':focus')).waitFor()
 
-  // 让首批停在请求中，切换历史后仍能取消并按原页序提交。
+  // 无终态断流后只刷新额度，保留原图和顺序。排队信息不进界面，也不作未扣额承诺。
   await Promise.all([page.waitForRequest(editor.origin + api), submit.click()])
+  await panel.getByText(/未收到最终结果/).waitFor()
+  await panel.getByText('今日剩余 30 / 30 张', { exact: true }).waitFor()
+  assert.doesNotMatch(
+    await panel.innerText(),
+    /排队|预计等待|heartbeat|未扣额度/
+  )
+  await rows.first().getByText('b.png').waitFor()
+  await rows.last().getByText('a.png').waitFor()
+  assert.equal(uploads.length, 1)
+  assert.equal(quotaReads, 2)
+  // 第二批暂停到明确取消。离开、刷新、关页都先选择留下，页面仍应持有同一请求。
+  await Promise.all([
+    page.waitForRequest(editor.origin + api),
+    button('重新转换').click()
+  ])
   await panel.getByText('已识别 0 / 2 页').waitFor()
   await capture('progress')
+  const home = page.getByRole('link', { name: '六线猫首页' })
+  const leaveDialog = page.getByRole('dialog', { name: '确认离开编辑器？' })
+  await home.click()
+  await leaveDialog.getByText(/离开将中断本次转换/).waitFor()
+  await leaveDialog.getByRole('button', { name: /留\s*下/ }).click()
+  await page.evaluate(() => history.back())
+  await leaveDialog.getByText(/离开将中断本次转换/).waitFor()
+  await page.keyboard.press('Escape')
+  await leaveDialog.waitFor({ state: 'hidden' })
+  assert.equal(page.url(), editor.href)
+  for (const action of ['reload', 'close']) {
+    // Chrome 需要最近一次用户交互才允许原生离开提示，连续两次尝试之间也重新点击面板。
+    await panel.getByText('已识别 0 / 2 页').click()
+    const [dialog] = await Promise.all([
+      page.waitForEvent('dialog'),
+      action === 'reload'
+        ? page.evaluate(() => {
+            setTimeout(() => location.reload())
+          })
+        : page.close({ runBeforeUnload: true })
+    ])
+    assert.equal(dialog.type(), 'beforeunload')
+    await dialog.dismiss()
+    assert.equal(page.url(), editor.href)
+  }
+  const other = await page.context().newPage()
+  await other.bringToFront()
+  await page.bringToFront()
+  await other.close()
   await page.getByRole('button', { name: '操作历史', exact: true }).click()
   await page.locator('[data-history-panel]').waitFor()
   await tip('操作历史').waitFor({ state: 'hidden' })
@@ -318,6 +378,13 @@ try {
   assert.ok(await panel.isHidden())
   await page.getByRole('button', { name: 'AI 图片识谱', exact: true }).click()
   await button('取消转换').click()
+  const cancelDialog = page.getByRole('dialog', { name: '取消本次转换？' })
+  await cancelDialog.getByRole('button', { name: '继续转换' }).click()
+  await button('取消转换').and(page.locator(':focus')).waitFor()
+  assert.equal(uploads.length, 2)
+  assert.equal(quotaReads, 2)
+  await button('取消转换').click()
+  await cancelDialog.getByRole('button', { name: '确认取消' }).click()
   first.resolve()
   await button('重新转换').click()
 
@@ -501,6 +568,21 @@ try {
   assert.ok(await button('重试转换').isEnabled())
   assert.equal(await panel.getByText(/登录已失效/).count(), 0)
 
+  // 曲谱已导出，最后一次转换单独触发识谱保护。确认后检查浏览器确实取消原 POST。
+  await Promise.all([
+    page.waitForRequest(editor.origin + api),
+    button('重试转换').click()
+  ])
+  await home.click()
+  const cancelled = page.waitForEvent(
+    'requestfailed',
+    (request) => request === uploads.at(-1)
+  )
+  await leaveDialog.getByRole('button', { name: '确认离开' }).click()
+  await cancelled
+  leaving.resolve()
+  await page.waitForURL(editor.origin + '/', { timeout: 60_000 })
+
   const batches = []
   for (const request of uploads) {
     const headers = request.headers()
@@ -515,15 +597,17 @@ try {
   assert.deepEqual(batches, [
     sorted,
     sorted,
+    sorted,
     fixed,
     fixed,
     [4, 0, 1, 2, 3].map((i) => extra[i].name),
+    ['last.png'],
     ['last.png'],
     ['last.png']
   ])
   assert.deepEqual(errors, [])
   console.log(
-    '官网识谱布局、排序、历史切换、取消、换图重提、下载、换谱保护、过期恢复和首次导出确认通过。'
+    '官网识谱布局、排序、断流保图、刷新和关闭提示、站内离开、历史切换、取消确认、换图重提、下载、换谱保护、过期恢复和首次导出确认通过。'
   )
 } finally {
   await browser.close()

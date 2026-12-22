@@ -250,6 +250,24 @@ export async function createRecognitionFixture(dir, { db, sqlite }, logger) {
             // 第二页模型尚未返回，首行进度必须已通过代理到达浏览器。
             await rows(tab).first().getByText('已识别，待合谱').waitFor()
             await panel(tab).getByText('可用张数待更新').waitFor()
+            // 第二页保持挂起直到定时心跳真正到达浏览器。仅在此处放宽等待时间，
+            // 若代理缓冲至 HTTP 结束，或开流只发送一次心跳，用例都会超时。
+            await tab.waitForFunction(
+              () => window.recognitionHeartbeats.length >= 2,
+              undefined,
+              { timeout: 22_000 }
+            )
+            const [first, second] = await tab.evaluate(
+              () => window.recognitionHeartbeats
+            )
+            assert.ok(second - first >= 13_000 && second - first < 22_000)
+            assert.doesNotMatch(
+              await panel(tab).innerText(),
+              /排队|预计等待|heartbeat/
+            )
+            console.log(
+              `浏览器收到首帧心跳及下一帧心跳，间隔 ${Math.round(second - first)} ms，第二页模型仍挂起`
+            )
             checkDatabase(batch)
           }
         } finally {
@@ -303,6 +321,35 @@ export async function createRecognitionFixture(dir, { db, sqlite }, logger) {
 
     await select(page, [1, 0])
     await panel(page).getByText('本批 2 张，成功后扣 2 张').waitFor()
+    // 只观察接下来这一次实际上传的响应副本，原流仍由官网正常消费。不能用 response.body()
+    // 等待整批结束，否则无法验证心跳和页进度是否在服务端发布终态之前穿过开发代理。
+    await page.evaluate((url) => {
+      const original = window.fetch
+      window.recognitionHeartbeats = []
+      window.fetch = async (...args) => {
+        const response = await original(...args)
+        if (response.url !== url || args[1]?.method !== 'POST') return response
+        window.fetch = original
+        const reader = response
+          .clone()
+          .body.pipeThrough(new TextDecoderStream())
+          .getReader()
+        void (async () => {
+          let buffer = ''
+          for (;;) {
+            const { value, done } = await reader.read()
+            if (done) break
+            const frames = (buffer + value).split('\n\n')
+            buffer = frames.pop()
+            for (const frame of frames) {
+              if (frame === ': heartbeat')
+                window.recognitionHeartbeats.push(performance.now())
+            }
+          }
+        })()
+        return response
+      }
+    }, api)
     await submit(page, phoneId, [1, 0], 30, 'failed')
     const [chooser] = await Promise.all([
       page.waitForEvent('filechooser'),

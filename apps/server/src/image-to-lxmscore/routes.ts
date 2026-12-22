@@ -5,7 +5,11 @@ import { SCORE_FILE_EXTENSION } from '@liuxianmao/lxm-editor'
 import { requireAuth } from '../auth/middleware.ts'
 import type { RouteDependencies } from '../router/types.ts'
 import { HttpError } from '../middleware.ts'
-import { downloadRoute, recognitionPath } from './constants.ts'
+import {
+  downloadRoute,
+  recognitionHeartbeatMs,
+  recognitionPath
+} from './constants.ts'
 import { recognitionTimeoutError } from './quota.ts'
 import { recognizeImages, RecognitionPageError } from './recognize.ts'
 import type { PageProgress, RecognitionErrorBody } from './types.ts'
@@ -71,8 +75,14 @@ export function createRecognitionRouter(options: RouteDependencies): Router {
     const uploadSignal = shutdown
       ? AbortSignal.any([shutdown, disconnected.signal])
       : disconnected.signal
+    const timeout = new AbortController()
+    let deadlineTimer: NodeJS.Timeout | undefined
+    let heartbeatTimer: NodeJS.Timeout | undefined
     /** 请求结束后撤销断连监听，只有尚未发布成品的批次需要释放预占。 */
     const finish = () => {
+      // 成功、失败、断线和停机都经过同一出口，避免短请求完成后仍保留整小时的定时器。
+      clearInterval(heartbeatTimer)
+      clearTimeout(deadlineTimer)
       ctx.res.off('close', closeRequest)
       if (pending) {
         // 仅删除本次请求仍未结算的行。即使释放时数据库不可用，到期后也会自动退出统计。
@@ -86,14 +96,12 @@ export function createRecognitionRouter(options: RouteDependencies): Router {
 
     // SSE 交给 Koa 后路由会先返回。由后台任务在识别结束后清理，避免提前释放预占。
     let streaming = false
-    // 仍为 undefined 时表示上传尚未完成，也用于给日志标注失败阶段。
-    let timeout: AbortSignal | undefined
     /** 把异常变成可公开的错误。SSE 开始后 HTTP 状态仍是 200，失败原因写入事件和日志。 */
     const publicError = (error: unknown): HttpError => {
       let failure: HttpError
       if (shutdown?.aborted)
         failure = new HttpError(503, 'SERVER_STOPPING', '服务正在停止。')
-      else if (timeout?.aborted) failure = recognitionTimeoutError()
+      else if (timeout.signal.aborted) failure = recognitionTimeoutError()
       else if (error instanceof HttpError) failure = error
       else failure = new HttpError(500, 'INTERNAL_ERROR', '服务内部错误。')
       const modelFailure =
@@ -103,7 +111,7 @@ export function createRecognitionRouter(options: RouteDependencies): Router {
       options.logRequestError?.(
         failure.status === 500 ? error : failure,
         ctx,
-        modelFailure?.stage ?? (timeout ? 'recognition' : 'upload'),
+        modelFailure?.stage ?? (pending ? 'recognition' : 'upload'),
         modelFailure?.upstreamStatus
       )
       return failure
@@ -122,22 +130,41 @@ export function createRecognitionRouter(options: RouteDependencies): Router {
         recheckAuth: ctx.state.recheckAuth
       })
       pending = true
-      timeout = AbortSignal.timeout(Math.max(0, deadline - Date.now()))
-      const signal = AbortSignal.any([uploadSignal, timeout])
+      deadlineTimer = setTimeout(
+        () => timeout.abort(recognitionTimeoutError()),
+        Math.max(0, deadline - Date.now())
+      )
+      const signal = AbortSignal.any([uploadSignal, timeout.signal])
       const model = recognition.model
       const run = async (report: (page: PageProgress) => void) => {
-        const result = await recognizeImages(
-          images,
-          model,
-          recognition.artifacts,
-          requestId,
-          signal,
-          report,
-          deadline,
-          recognition.logger
-        )
-        pending = false
-        return result
+        // 等待磁盘操作时也能及时结束 HTTP 请求。模型名额只由队列归还，成品库另在
+        // 提交前检查信号与截止时间。若提交后断线，release 只删除 pending，不撤销成功行。
+        signal.throwIfAborted()
+        let cancel!: () => void
+        const cancelled = new Promise<never>((_, reject) => {
+          cancel = () => reject(signal.reason)
+          signal.addEventListener('abort', cancel, { once: true })
+        })
+        try {
+          const result = await Promise.race([
+            recognizeImages(
+              images,
+              model,
+              recognition.modelQueue,
+              recognition.artifacts,
+              requestId,
+              signal,
+              report,
+              deadline,
+              recognition.logger
+            ),
+            cancelled
+          ])
+          pending = false
+          return result
+        } finally {
+          signal.removeEventListener('abort', cancel)
+        }
       }
       ctx.vary('Accept')
       if (
@@ -157,16 +184,24 @@ export function createRecognitionRouter(options: RouteDependencies): Router {
       ctx.body = stream
       streaming = true
 
-      /** 写入一个完整的 SSE 事件。客户端已断开时直接跳过。 */
-      const send = (event: string, data: object) => {
-        if (!disconnected.signal.aborted && !stream.destroyed) {
-          stream.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`)
-        }
+      const write = (frame: string) => {
+        if (!disconnected.signal.aborted && stream.writable) stream.write(frame)
       }
+      const send = (event: string, data: object) =>
+        write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`)
+      // 先写注释让 Koa 立即下发响应头，排队和模型无输出期间照常保活。注释不计入
+      // 页进度，也不刷新整批时限。取消后只允许发送尚能送达的失败终态。
+      const heartbeat = () => {
+        if (!signal.aborted) write(': heartbeat\n\n')
+      }
+      heartbeat()
+      heartbeatTimer = setInterval(heartbeat, recognitionHeartbeatMs)
       // 先把流交给 Koa，让识别期间也能返回进度。
       void (async () => {
         try {
-          const result = await run((page) => send('page', page))
+          const result = await run((page) => {
+            if (!signal.aborted) send('page', page)
+          })
           send('completed', result)
         } catch (error) {
           if (!disconnected.signal.aborted)

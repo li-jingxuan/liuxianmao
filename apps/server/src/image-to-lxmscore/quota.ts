@@ -5,16 +5,16 @@ import { and, eq, gt } from 'drizzle-orm'
 import type { ServerDatabase } from '../db/connection.ts'
 import { recognitionRequests } from '../db/schema.ts'
 import { HttpError } from '../middleware.ts'
-
-// 预占时确定唯一的截止时间，路由取消与成品结算都以此为准，上传校验不计入时限。
-const recognitionTimeoutMs = 300_000
-const limit = 30
-const dayMs = 24 * 60 * 60 * 1000
-const beijingOffset = 8 * 60 * 60 * 1000
+import {
+  beijingOffsetMs,
+  dailyPageLimit,
+  dayMs,
+  recognitionTimeoutMs
+} from './constants.ts'
 
 // 先平移到 UTC+8 取整，再移回 UTC 毫秒。服务所在机器的时区不影响计量和清理。
 function dayStart(now: number) {
-  return Math.floor((now + beijingOffset) / dayMs) * dayMs - beijingOffset
+  return Math.floor((now + beijingOffsetMs) / dayMs) * dayMs - beijingOffsetMs
 }
 
 interface Batch {
@@ -60,7 +60,7 @@ export function createRecognitionQuota(sqlite: Database.Database, key: string) {
       .update(`${start}:${fingerprint}`)
       .digest('hex')
     const { pages } = occupied.get({ userId, hash, start, end, now })!
-    return { hash, end, remaining: Math.max(0, limit - pages) }
+    return { hash, end, remaining: Math.max(0, dailyPageLimit - pages) }
   }
 
   // 取得写锁后再复查登录和余量，避免上传期间退出或并发两批同时拿到最后几张。
@@ -84,7 +84,11 @@ export function createRecognitionQuota(sqlite: Database.Database, key: string) {
   return {
     get(userId: string, fingerprint: string) {
       const { remaining, end } = balance(userId, fingerprint, Date.now())
-      return { limit, remaining, resetAt: new Date(end).toISOString() }
+      return {
+        limit: dailyPageLimit,
+        remaining,
+        resetAt: new Date(end).toISOString()
+      }
     },
     reserve: reserve.immediate,
     release(id: string) {

@@ -5,6 +5,7 @@ import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, it, type TestContext } from 'node:test'
+import { setImmediate } from 'node:timers/promises'
 import { crc32 } from 'node:zlib'
 import { createPlaybackPlan, decodeScoreFile } from '@liuxianmao/lxm-editor'
 import { APICallError, NoOutputGeneratedError } from 'ai'
@@ -141,18 +142,25 @@ async function fixture(
     }
   })
   const ip = '127.0.0.1'
-  const { requestId } = await auth.send(
-    { kind: 'phone', target: '13800000000' },
-    ip
-  )
-  const { token, user } = await auth.login(
-    { method: 'code', requestId, code: '012345' },
-    ip
-  )
-  const headers = {
-    Cookie: `lxm-dev=${token}`,
-    [fingerprintHeader]: fingerprint
+  // 并发用例为每批建立独立登录态和指纹，所有人仍走同一应用、额度库和模型队列。
+  async function login(index: number) {
+    const { requestId } = await auth.send(
+      { kind: 'phone', target: String(13800000000 + index) },
+      ip
+    )
+    const { token, user } = await auth.login(
+      { method: 'code', requestId, code: '012345' },
+      ip
+    )
+    const headers = {
+      Cookie: `lxm-dev=${token}`,
+      [fingerprintHeader]: index
+        ? index.toString(16).padStart(32, '0')
+        : fingerprint
+    }
+    return { headers, user }
   }
+  const { headers, user } = await login(0)
   const quota = createRecognitionQuota(database.sqlite, 'q'.repeat(32))
   const artifacts = await createArtifactStore(root, database.db, logger)
   const app = createApp({
@@ -188,6 +196,7 @@ async function fixture(
 
   return {
     auth,
+    login,
     server,
     png,
     quota,
@@ -217,7 +226,12 @@ async function fixture(
         body
       })
     },
-    upload: (count: number, accept = 'application/json', broken = false) => {
+    upload: (
+      count: number,
+      accept = 'application/json',
+      broken = false,
+      session = headers
+    ) => {
       const body = new FormData()
       for (let page = 1; page <= count; page += 1) {
         const bytes =
@@ -230,7 +244,7 @@ async function fixture(
       }
       return request(path, {
         method: 'POST',
-        headers: { ...headers, Accept: accept },
+        headers: { ...session, Accept: accept },
         body
       })
     }
@@ -534,7 +548,7 @@ describe('图片转六线谱', () => {
       if (batch <= 2) await hold.promise
       return modelPage(batch)
     })
-    // 首次进度已写入流后 fetch 才返回。挂起前两次模型调用，避免用计时猜测是否并发。
+    // 首次心跳已写入流后 fetch 才返回。挂起前两次模型调用，避免用计时猜测是否并发。
     const streams = await Promise.all([
       h.upload(1, 'text/event-stream'),
       h.upload(1, 'text/event-stream')
@@ -573,6 +587,90 @@ describe('图片转六线谱', () => {
     assert.equal((await h.files()).length, 3)
     assert.equal(h.remaining(), 27)
   })
+
+  it(
+    '10 个账号各上传 5 页，JSON、SSE 和重新入队的复核合计最多 30 个在途',
+    { timeout: 10_000 },
+    async (t) => {
+      const gates = Array.from({ length: 51 }, () =>
+        Promise.withResolvers<void>()
+      )
+      const calls: (number | 'review')[] = []
+      let active = 0
+      let peak = 0
+      async function wait(page: number | 'review') {
+        const index = calls.push(page) - 1
+        peak = Math.max(peak, ++active)
+        await gates[index].promise
+        active--
+        return index
+      }
+      const model: RecognitionModel = async ({ pageNumber }) => {
+        const index = await wait(pageNumber)
+        // 唯独首批第一页缺层，整批首轮结束后须重新排在其他 20 张已入队的谱页之后。
+        return index === 0 ? { ...modelPage(1), systems: [line] } : modelPage(1)
+      }
+      model.review = async () => {
+        await wait('review')
+        return {
+          pageNumber: 1,
+          changes: [
+            {
+              field: 'numbered',
+              measure: 1,
+              events: [structuredClone(event)],
+              marks: []
+            }
+          ]
+        }
+      }
+      const h = await fixture(t, model)
+      const streams: Response[] = []
+      const submitted = Promise.withResolvers<void>()
+      const reserve = h.quota.reserve
+      t.mock.method(h.quota, 'reserve', (batch) => {
+        const deadline = reserve(batch)
+        if (h.batches().length === 10) submitted.resolve()
+        return deadline
+      })
+      for (let i = 0; i < 9; i++) {
+        const headers = i ? (await h.login(i)).headers : h.headers
+        streams.push(await h.upload(5, 'text/event-stream', false, headers))
+      }
+      const json = h.upload(
+        5,
+        'application/json',
+        false,
+        (await h.login(9)).headers
+      )
+      try {
+        await submitted.promise
+        const rows = h.batches()
+        assert.equal(new Set(rows.map((row) => row.user_id)).size, 10)
+        assert.equal(new Set(rows.map((row) => row.fingerprint_hash)).size, 10)
+        assert.equal(active, 30)
+        assert.equal(calls.length, 30)
+        for (let i = 0; i < 21; i++) {
+          gates[i].resolve()
+          await setImmediate()
+          assert.equal(calls.length, 31 + i)
+          assert.equal(calls[30 + i], i === 20 ? 'review' : (i % 5) + 1)
+        }
+        assert.equal(peak, 30)
+      } finally {
+        for (const gate of gates) gate.resolve()
+      }
+      for (const stream of streams)
+        assert.match(await stream.text(), /event: completed/)
+      assert.equal((await readSuccess(await json)).pageCount, 5)
+      assert.equal(active, 0)
+      assert.equal(h.remaining(), 25)
+      assert.equal(
+        h.batches().filter((row) => row.status === 'succeeded').length,
+        10
+      )
+    }
+  )
 
   it('余 4 张时两批各 3 张只有一批进入模型，余量不足时不开始 SSE', async (t) => {
     const hold = Promise.withResolvers<void>()
@@ -691,13 +789,165 @@ describe('图片转六线谱', () => {
     }
   )
 
+  it(
+    '排队立即收到注释，每 15 秒保活，排队 45 分钟后仅剩 15 分钟且超时即停止心跳',
+    { timeout: 10_000 },
+    async (t) => {
+      const first = Promise.withResolvers<void>()
+      const delayed = Promise.withResolvers<void>()
+      const signals: AbortSignal[] = []
+      const h = await fixture(t, async (_, signal) => {
+        const gate = signals.push(signal) <= 30 ? first : delayed
+        await gate.promise
+        return modelPage(1)
+      })
+      const second = await h.login(1)
+      const now = Date.now()
+      t.mock.timers.enable({ apis: ['Date', 'setInterval', 'setTimeout'], now })
+      const clear = t.mock.method(globalThis, 'clearInterval')
+      const streams = await Promise.all(
+        Array.from({ length: 6 }, () => h.upload(5, 'text/event-stream'))
+      )
+      const response = await h.upload(
+        1,
+        'text/event-stream',
+        false,
+        second.headers
+      )
+      assert.equal(response.headers.get('x-accel-buffering'), 'no')
+      const reader = response
+        .body!.pipeThrough(new TextDecoderStream())
+        .getReader()
+      const firstChunk = (await reader.read()).value!
+      assert.ok(firstChunk.startsWith(': heartbeat\n\n'))
+      assert.equal(signals.length, 30)
+      const rest = (async () => {
+        let text = firstChunk
+        while (true) {
+          const { done, value } = await reader.read()
+          if (done) return text
+          text += value
+        }
+      })()
+      try {
+        t.mock.timers.tick(45 * 60_000)
+        assert.equal(signals.length, 30)
+        first.resolve()
+        for (const stream of streams)
+          assert.match(await stream.text(), /event: completed/)
+        assert.equal(signals.length, 31)
+        assert.equal(clear.mock.callCount(), 6)
+        t.mock.timers.tick(15 * 60_000 - 1)
+        assert.equal(signals[30].aborted, false)
+        t.mock.timers.tick(1)
+        const stream = await rest
+        assert.equal(signals[30].aborted, true)
+        assert.equal(clear.mock.callCount(), 7)
+        // 整点定时器与最后一次心跳同刻到达，截止优先，合计首帧加 239 个周期。
+        assert.equal(stream.match(/^: heartbeat$/gm)?.length, 240)
+        assert.deepEqual(pagesAtStage(stream, 'recognizing'), [1])
+        assert.match(stream, /event: failed\ndata: .*RECOGNITION_TIMEOUT/)
+        assert.doesNotMatch(stream, /converting|succeeded|completed/)
+      } finally {
+        first.resolve()
+        delayed.resolve()
+      }
+      await setImmediate()
+      assert.equal(h.batches().length, 6)
+      assert.equal((await h.files()).length, 6)
+    }
+  )
+
+  it(
+    '排队断线与停机清除等待、在途及心跳，上游迟到结束不补位或发布',
+    { timeout: 10_000 },
+    async (t) => {
+      const hold = Promise.withResolvers<void>()
+      const signals: AbortSignal[] = []
+      const h = await fixture(t, async (_, signal) => {
+        signals.push(signal)
+        await hold.promise
+        return modelPage(1)
+      })
+      const { headers } = await h.login(1)
+      const released = Promise.withResolvers<void>()
+      const release = h.quota.release
+      t.mock.method(h.quota, 'release', (id) => {
+        release(id)
+        released.resolve()
+      })
+      const clear = t.mock.method(globalThis, 'clearInterval')
+      const streams = await Promise.all(
+        Array.from({ length: 6 }, () => h.upload(5, 'text/event-stream'))
+      )
+      streams.push(await h.upload(2, 'text/event-stream', false, headers))
+      const disconnected = await h.upload(
+        3,
+        'text/event-stream',
+        false,
+        headers
+      )
+      try {
+        await disconnected.body!.cancel()
+        await released.promise
+        assert.equal(h.batches().length, 7)
+        assert.equal(clear.mock.callCount(), 1)
+        h.shutdown.abort()
+        for (const stream of streams)
+          assert.match(await stream.text(), /SERVER_STOPPING/)
+        assert.equal(clear.mock.callCount(), 8)
+        assert.ok(signals.every((signal) => signal.aborted))
+        assert.deepEqual(h.batches(), [])
+      } finally {
+        hold.resolve()
+      }
+      await setImmediate()
+      assert.equal(signals.length, 30)
+      assert.deepEqual(await h.files(), [])
+    }
+  )
+
+  it('全程排队到期时立即结束，其他批次临近截止仍可正常发布', async (t) => {
+    const hold = Promise.withResolvers<void>()
+    const model = t.mock.fn(async () => {
+      await hold.promise
+      return modelPage(1)
+    })
+    const h = await fixture(t, model)
+    const { headers } = await h.login(1)
+    const now = Date.now()
+    t.mock.timers.enable({ apis: ['Date', 'setInterval', 'setTimeout'], now })
+    const streams = await Promise.all(
+      Array.from({ length: 6 }, () => h.upload(5, 'text/event-stream'))
+    )
+    // 只让等待批次的路由定时器提前 1 秒到期，确保能在其他六批仍占满名额时观察超时清理。
+    const reserve = h.quota.reserve
+    t.mock.method(h.quota, 'reserve', (batch) => reserve(batch) - 1000)
+    try {
+      const queued = await h.upload(5, 'text/event-stream', false, headers)
+      t.mock.timers.tick(3_599_000)
+      assert.match(
+        await queued.text(),
+        /event: failed\ndata: .*RECOGNITION_TIMEOUT/
+      )
+      assert.equal(h.batches().length, 6)
+      assert.equal(model.mock.callCount(), 30)
+    } finally {
+      hold.resolve()
+    }
+    for (const stream of streams)
+      assert.match(await stream.text(), /event: completed/)
+    assert.equal(model.mock.callCount(), 30)
+    assert.equal((await h.files()).length, 6)
+  })
+
   it('整批倒计时结束后 SSE 只报告超时，迟到模型结果不能再发布', async (t) => {
     const hold = Promise.withResolvers<void>()
     const h = await fixture(t, async () => {
       await hold.promise
       return modelPage(1)
     })
-    // 真实插入预占，只缩短返回给路由的倒计时，数据库的 300 秒边界另有定时测试。
+    // 真实插入预占，只缩短返回给路由的倒计时，数据库的 60 分钟边界另有定时测试。
     const reserve = h.quota.reserve
     t.mock.method(
       h.quota,
@@ -719,6 +969,65 @@ describe('图片转六线谱', () => {
       hold.resolve()
     }
     assert.deepEqual(await h.files(), [])
+  })
+
+  it('同步合谱或复核跨过整批截止点，即使定时器还未运行也禁止继续发布', async (t) => {
+    let now = Date.now()
+    t.mock.method(Date, 'now', () => now)
+    for (const stage of ['merge', 'review']) {
+      const model: RecognitionModel = async () => ({
+        ...modelPage(1),
+        systems: [line],
+        // 标题只在合谱时读取，模拟同步工作占用事件循环，定时器没有机会先取消。
+        get title() {
+          if (stage === 'merge') now += 3_600_000
+          return '测试六线谱'
+        }
+      })
+      const review = t.mock.fn(async () => {
+        now += 3_600_000
+        return { pageNumber: 1, changes: [] }
+      })
+      model.review = review
+      const h = await fixture(t, model)
+      const publish = t.mock.method(h.artifacts, 'publish')
+      await assertJsonError(
+        await h.upload(1),
+        504,
+        'RECOGNITION_TIMEOUT',
+        '识谱超时，请稍后重试。'
+      )
+      assert.equal(review.mock.callCount(), stage === 'merge' ? 0 : 1)
+      assert.equal(publish.mock.callCount(), 0)
+      assert.deepEqual(h.batches(), [])
+    }
+  })
+
+  it('条件结算后、提交前恰好到期，撤销成品与额度且清理写出的文件', async (t) => {
+    const h = await fixture(t, async () => modelPage(1))
+    let now = Date.now()
+    t.mock.method(Date, 'now', () => now)
+    const { sqlite } = h.database
+    // 在 UPDATE 成功之后推进时钟，确保覆盖了 SQL 条件检查和 COMMIT 之间的边界。
+    sqlite.function('expire_batch', () => {
+      now += 3_600_000
+    })
+    sqlite.exec(`CREATE TRIGGER expire AFTER UPDATE OF status ON recognition_requests BEGIN
+      SELECT expire_batch();
+    END`)
+    await assertJsonError(
+      await h.upload(1),
+      504,
+      'RECOGNITION_TIMEOUT',
+      '识谱超时，请稍后重试。'
+    )
+    assert.deepEqual(h.batches(), [])
+    assert.deepEqual(
+      sqlite.prepare('SELECT * FROM img_to_lxm_artifacts').all(),
+      []
+    )
+    assert.deepEqual(await h.files(), [])
+    assert.deepEqual(await h.temporaryFiles(), [])
   })
 
   it('成功事务之后丢失响应，保留额度记录和可用成品', async (t) => {
@@ -852,7 +1161,7 @@ describe('图片转六线谱', () => {
     const stream = await response.text()
     assert.match(
       stream,
-      /^event: page\ndata: \{"pageNumber":1,"stage":"recognizing"\}/
+      /^: heartbeat\n\nevent: page\ndata: \{"pageNumber":1,"stage":"recognizing"\}/
     )
     assert.deepEqual(pagesAtStage(stream, 'recognizing'), called)
     assert.deepEqual(pagesAtStage(stream, 'converting'), [2, 3, 4, 5, 1])
