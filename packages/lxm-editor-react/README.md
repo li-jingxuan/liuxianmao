@@ -1,4 +1,4 @@
-# 六线猫 React 编辑器 1.0
+# 六线猫 React 编辑器 1.0.1
 
 **把想弹的，写成谱。**
 
@@ -6,7 +6,7 @@
 
 工作区自带编辑工具栏、属性侧栏、历史面板、试听和节拍器，支持 `.lxm` 文件导入导出、PNG 图片导出和 A4 打印。如果你想自己设计谱面、输入方式或练习界面，可以直接使用 JavaScript Core `@liuxianmao/lxm-editor`。它提供文档校验、编辑命令、谱面布局、绘制图元和播放计划，也是 React 编辑器所用的核心库。
 
-- [安装候选包并挂载编辑器](#安装候选包并挂载编辑器)
+- [安装并挂载编辑器](#安装并挂载编辑器)
 - [新建或载入曲谱](#新建或载入曲谱)
 - [读取、编辑和订阅会话](#读取编辑和订阅会话)
 - [自定义工具栏](#自定义工具栏)
@@ -15,27 +15,15 @@
 - [常见问题](#常见问题)
 - [配置导航与部署资源](#配置导航与部署资源) · [接入 Electron](#接入-electron)
 
-## 安装候选包并挂载编辑器
+## 安装并挂载编辑器
 
-1.0 尚未发布到公共 npm 注册表。在已有 React 19 和 React DOM 19 的项目中，把两个同版本候选 tarball 放在项目目录下，然后一起安装。
-
-```sh
-npm install ./liuxianmao-lxm-editor-1.0.0.tgz ./liuxianmao-lxm-editor-react-1.0.0.tgz
-```
-
-如果验收环境的临时 registry 已提供两个候选包，并且可以解析公共依赖，就能直接安装 React 包。命令里的 `LXM_CANDIDATE_REGISTRY` 为该 registry 的地址。
+在已有 React 19 和 React DOM 19 的项目中，从公共 npm 注册表安装编辑器。
 
 ```sh
-npm install @liuxianmao/lxm-editor-react@1.0.0 --registry="$LXM_CANDIDATE_REGISTRY"
+npm install --save-exact @liuxianmao/lxm-editor-react@1.0.1 --registry=https://registry.npmjs.org
 ```
 
-**正式发布后**，可从公共 npm 注册表安装。
-
-```sh
-npm install @liuxianmao/lxm-editor-react@1.0.0 --registry=https://registry.npmjs.org
-```
-
-React 包依赖同版本 Core，并从包根入口重新导出 Core 的公开 API。如果应用通过 `@liuxianmao/lxm-editor` 包名直接导入 API，将 Core 声明为应用的直接依赖。
+React 包会安装 `@liuxianmao/lxm-editor@1.0.1`，并从包根入口重新导出 Core 的公开 API。如果应用通过 `@liuxianmao/lxm-editor` 包名直接导入 API，将 Core 1.0.1 声明为应用的直接依赖。
 
 导入组件、会话工厂和样式，给嵌入编辑器的容器一个明确的高度。独占窗口的应用可传入 `fullPage`，并导入 `@liuxianmao/lxm-editor-react/page.css` 使用与 Web 相同的页面字体、颜色和浮层样式。整页模式填满视口，窗口窄于 1400px 时可横向滚动。
 
@@ -253,7 +241,7 @@ export function CompareScores({
 
 ### 网页嵌入时需要自己部署和弦库和试听音源吗？
 
-采用包的默认资源时，和弦库与木吉他试听采样通过打包器按需加载。导入 `@liuxianmao/lxm-editor-react/styles.css` 后，样式也会带入 Bravura 谱面字体和内联的工具栏 SVG。需要使用站点自己的和弦库或音源目录时，可以配置 `resources`。
+采用包的默认资源时，和弦库与木吉他试听采样通过打包器按需加载。导入 `@liuxianmao/lxm-editor-react/styles.css` 即可加载 Bravura 谱面字体和工具栏图标。[自定义资源配置](#使用自定义资源目录)
 
 ### 可以在同一页面同时编辑两份曲谱吗？
 
@@ -267,18 +255,18 @@ export function CompareScores({
 
 ### 使用自定义资源目录
 
-默认资源随应用的打包产物交付，包括内置品牌图、与 Web 共用的工具栏 SVG，以及按需加载的和弦库与木吉他采样。使用默认资源时，应用无需手工复制资源或配置资源根路径。只有在由应用托管资源时才需要设置相关 `resources` 属性。
+默认资源随应用的打包产物交付。样式内联 Bravura 乐谱字体和为 npm 包原创绘制的 18 个工具栏 SVG。由仓库模板生成的和弦库及 Meta Creative Audio 木吉他试听采样通过动态模块按需加载。顶栏默认渲染中性乐谱图标。应用可直接使用这些资源，也可以通过 `resources` 指定自托管资源。
 
 - `resources.basePath` 为和弦库和试听音源设置共同的部署前缀。配置后分别从 `<basePath>/assets/chords/` 和 `<basePath>/assets/audio/meta-steel-guitar-v1/` 加载。空字符串代表站点根目录。
 - `resources.chordCatalogDirectory` 单独指定同源和弦库目录，覆盖共同前缀。目录需包含 `manifest.json` 和清单引用的版本文件。包内的 `dist/assets/chords/` 提供可部署的数据。
 - `resources.audioDirectory` 单独指定压缩采样目录，覆盖共同前缀。目录需包含 `manifest.json` 和 `ogg/`，可以提供 `m4a/` 作为 AAC 兼容版本。遇到请求或解码失败时，播放器会尝试另一种编码，两种都失败时会在试听栏提示并允许重试。
-- `resources.musicIconBaseUrl` 指向自定义工具 SVG 目录，文件名如 `note-quarter.svg`、`note-dot.svg` 和 `triplet.svg`。缺省时使用样式内联的 18 个 SVG，无需请求图标文件。`resources.brandIconUrl` 可单独覆盖品牌图。
+- `resources.musicIconBaseUrl` 指向自定义工具 SVG 目录，文件名如 `note-quarter.svg`、`note-dot.svg` 和 `triplet.svg`。缺省时使用样式内联的 18 个 SVG，无需请求图标文件。`resources.brandIconUrl` 可单独替换顶栏图标。
 
-内置音源从 6 根弦、3 层力度里各选低、中、高三个录音，共 54 个 OGG 采样和对应的 AAC 版本。播放器按谱面的调弦、品位和技巧计算音高，再对最接近的同弦采样移调。需要在改动调弦后获得更接近原始录音的音色时，可以通过 `audioDirectory` 提供全量音源。播放器只请求实际演奏用到的采样。
+内置音源在每根弦的每个力度层选取低、中、高音高的三个录音，6 根弦和 3 层力度共 54 个采样，每个都有 OGG 和 AAC（`.m4a`）版本。播放器按谱面的调弦、品位和技巧计算音高，再对最接近的同弦采样移调。需要在改动调弦后获得更接近原始录音的音色时，可以通过 `audioDirectory` 提供全量音源。播放器只请求实际演奏用到的采样。
 
 Safari 18.4 起在对应系统版本支持 Ogg，播放器也提供 AAC 回退。[Safari 的 Ogg 支持](https://webkit.org/blog/16574/webkit-features-in-safari-18-4/#media)
 
-音源来自 Meta Creative Audio 的 CC0 录音。包内附有音源授权和来源记录。[音源授权](./dist/assets/meta-steel-guitar/LICENSE) · [音源来源](./dist/assets/meta-steel-guitar/SOURCE.md) · [Bravura 字体授权](./Bravura-OFL.txt)
+Meta Creative Audio 录音采用 CC0 1.0，Bravura 字体采用 SIL OFL 1.1。资源的来源与许可见随包声明。[资源声明](./THIRD_PARTY_NOTICES.md) · [音源授权](./dist/assets/meta-steel-guitar/LICENSE) · [音源来源](./dist/assets/meta-steel-guitar/SOURCE.md) · [Bravura 字体授权](./Bravura-OFL.txt)
 
 ## 接入 Electron
 
@@ -286,7 +274,7 @@ Safari 18.4 起在对应系统版本支持 Ogg，播放器也提供 AAC 回退�
 
 将实现 `EditorHost` 的 preload 桥接传给 `<LxmEditor session={session} host={host} />`。`onAction` 接收系统菜单和窗口动作，工作区复用原有的文件预览、Schema 4–7 迁移、未应用输入保护和打印预览。主进程负责系统对话框、文件 IO 和打印，保存成功后组件按实际写入的快照更新基线。
 
-`openScore` 返回 `.lxm` 的字节、显示名和不透明文件标识。`saveScore` 缺少 `fileId` 时弹出保存对话框，有标识时覆盖对应文件。取消由宿主返回 `status: "cancelled"`。窗口关闭前等候组件调用 `resolveClose`，并在组件卸载后取消原生菜单订阅。[桌面宿主实现](../../apps/desktop/)
+`openScore` 返回 `.lxm` 的字节、显示名和不透明文件标识。`saveScore` 缺少 `fileId` 时弹出保存对话框，有标识时覆盖对应文件。取消由宿主返回 `status: "cancelled"`。窗口关闭前等候组件调用 `resolveClose`，并在组件卸载后取消原生菜单订阅。[Electron 宿主接入示例](https://github.com/li-jingxuan/liuxianmao/blob/c09b713a369caaf4eb1fccc2781436a96940581e/apps/desktop/src/renderer/main.tsx)
 
 自定义资源目录由渲染页面可请求的同源地址提供。离线发行可使用支持 Fetch 的 Electron 应用协议。
 

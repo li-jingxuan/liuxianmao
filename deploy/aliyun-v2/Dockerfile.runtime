@@ -1,0 +1,9 @@
+# 仅在阿里云主机封装运行镜像。ADD 自动解开经过校验的本地 tar 包，无需再安装依赖或编译。
+FROM node:24-bookworm-slim
+WORKDIR /home/node
+ENV HOSTNAME=0.0.0.0 PORT=3000 NEXT_TELEMETRY_DISABLED=1 NODE_ENV=production
+ADD --chown=node:node website.tar.gz ./
+WORKDIR /home/node/website
+USER node
+EXPOSE 3000
+CMD ["node", "apps/website/server.js"]

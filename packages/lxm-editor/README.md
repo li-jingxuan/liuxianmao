@@ -1,4 +1,4 @@
-# 六线猫 JavaScript Core 1.0
+# 六线猫 JavaScript Core 1.0.1
 
 **把想弹的，写成谱。**
 
@@ -9,11 +9,11 @@
 
 ## 快速开始
 
-1.0 正式版尚未发布到公共 npm 注册表。拿到候选包 `liuxianmao-lxm-editor-1.0.0.tgz` 后，把它放进一个仓库外的空目录。在该目录中执行以下命令，建议使用 Node.js 22 或更新版本。
+建议使用 Node.js 22 或更新版本。在空目录中运行以下命令，从公共 npm 注册表安装 Core 1.0.1。已有 `package.json` 的项目可跳过 `npm init`。
 
 ```sh
 npm init -y
-npm install --omit=dev ./liuxianmao-lxm-editor-1.0.0.tgz
+npm install --save-exact @liuxianmao/lxm-editor@1.0.1 --registry=https://registry.npmjs.org
 ```
 
 ### 在 Node.js 里改一拍
@@ -34,15 +34,15 @@ python3 -m http.server 8080 --bind 127.0.0.1
 
 用支持 ES2022、`structuredClone` 和 import map 的浏览器打开 `http://127.0.0.1:8080/node_modules/@liuxianmao/lxm-editor/demo/`。输入品位，点击谱面小节内的一根弦，再试试撤销和重做。示例将 Core 的场景图元绘制成 SVG，并用命中结果确定要编辑的拍点和弦号。HTML 里的 import map 将包名映射到已安装的 ESM 文件。[浏览器示例入口](./demo/index.html) · [编辑逻辑](./demo/browser.mjs)
 
-## v1.0 API
+## 公共 API
 
-Core 1.0 从包根入口提供 ESM 命名导入和 TypeScript 声明（`.d.ts`）。例如，`loadDocument` 读取曲谱 JSON，`applyScoreCommand` 提交编辑，`buildLayout`、`hitTestLayout` 和 `buildScoreScene` 分别提供布局、命中和绘制图元，`createPlaybackPlan` 生成播放时间线。文档输入的布局和播放计划使用第一条吉他轨道。[v1.0 公共 API 手册](./docs/api-v1.md)
+Core 从包根入口提供 ESM 命名导入和 TypeScript 声明（`.d.ts`）。例如，`loadDocument` 读取曲谱 JSON，`applyScoreCommand` 提交编辑，`buildLayout`、`hitTestLayout` 和 `buildScoreScene` 分别提供布局、命中和绘制图元，`createPlaybackPlan` 生成播放时间线。文档输入的布局和播放计划使用第一条吉他轨道。[Core 1.0.1 公共 API 手册](./docs/api-v1.md)
 
 ## 常见问题
 
 ### Core 可以读取 `.lxm` 文件吗？
 
-`.lxm` 是六线猫的可编辑曲谱文件，内容为 UTF-8 JSON。宿主读取文件文本后交给 `loadDocument`，保存时用 `JSON.stringify` 将文档转回 JSON 文本。常规加载要求 Schema 8。解析后的 Schema 4–7 对象可以用 `upgradeDocumentToCurrent` 显式升级。包版本 `1.0.0` 和曲谱的 `schemaVersion` 各自独立。[文档加载与保存 API](./docs/api-v1.md)
+`.lxm` 是六线猫的可编辑曲谱文件，内容为 UTF-8 JSON。宿主读取文件文本后交给 `loadDocument`，保存时用 `JSON.stringify` 将文档转回 JSON 文本。常规加载要求 Schema 8。解析后的 Schema 4–7 对象可以用 `upgradeDocumentToCurrent` 显式升级。包版本 `1.0.1` 和曲谱的 `schemaVersion` 各自独立。[文档加载与保存 API](./docs/api-v1.md#文档校验与保存)
 
 ### 用 Core 自建界面时，谁来绘制谱面和播放声音？
 

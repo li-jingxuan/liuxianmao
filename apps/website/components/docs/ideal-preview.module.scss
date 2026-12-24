@@ -1,0 +1,116 @@
+.card {
+  width: 100%;
+  margin: 0;
+  overflow: hidden;
+  border: 1px solid #d4deef;
+  border-radius: 13px;
+  background: linear-gradient(155deg, #f0f5ff, #fafcff 48%, #fff 85%);
+
+  figcaption {
+    padding: 19px 19px 0;
+    font-size: 14px;
+    color: var(--muted);
+  }
+}
+
+.caption {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 4px;
+
+  h2 {
+    margin: 0;
+    font-size: var(--docs-subtitle-size);
+    color: var(--ink);
+  }
+
+  a {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    color: var(--blue);
+    font-weight: 500;
+
+    &:hover {
+      text-decoration: underline;
+      text-underline-offset: 4px;
+    }
+  }
+}
+
+.score {
+  position: relative;
+  margin: 8px 9px 13px;
+  // 用正片叠底去掉原图白底，保留和弦图、拍号、符干和连线的原始对比度。
+  mix-blend-mode: multiply;
+
+  img {
+    display: block;
+    width: 100%;
+    height: auto;
+  }
+
+  &::after {
+    content: "";
+    position: absolute;
+    top: 43%;
+    bottom: 21%;
+    left: var(--column, calc(293 / 876 * 100%));
+    transform: translateX(-50%);
+    width: 4.7%;
+    border-radius: 4px;
+    background: #dbe7ff;
+    mix-blend-mode: multiply;
+  }
+}
+
+.controls {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 13px 18px;
+  border-top: 1px solid #dfe6f3;
+  background: #ffffffbf;
+  font: 12px/1.5 var(--mono);
+  color: #536583;
+  white-space: nowrap;
+
+  button {
+    display: grid;
+    place-items: center;
+    width: 34px;
+    height: 34px;
+    border: 0;
+    padding: 0;
+    border-radius: 50%;
+    background: var(--blue);
+    color: white;
+
+    &:hover {
+      background: #1b3fae;
+    }
+  }
+
+  svg {
+    width: 16px;
+    height: 16px;
+    fill: currentColor;
+  }
+}
+
+.track {
+  flex: 1;
+  height: 4px;
+  background: #dbe5fa;
+  border-radius: 4px;
+  overflow: hidden;
+
+  &::after {
+    content: "";
+    display: block;
+    width: var(--progress, 0%);
+    height: 100%;
+    background: var(--blue);
+  }
+}

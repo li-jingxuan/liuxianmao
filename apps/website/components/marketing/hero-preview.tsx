@@ -9,14 +9,12 @@ export function HeroPreview({
   children,
   workbench,
   workbenchSrcSet,
-  title,
-  ideal
+  title
 }: {
   children: ReactNode
   workbench: string
-  workbenchSrcSet?: string
+  workbenchSrcSet: string
   title: string
-  ideal: boolean
 }) {
   const hero = useRef<HTMLElement>(null)
   const enhanced = useHydrated()
@@ -68,14 +66,12 @@ export function HeroPreview({
               <i />
               <i />
             </span>
-            编辑工作台
+            六线猫编辑器
           </figcaption>
           <div className={styles.scoreFrame}>
             {/* 按桌面布局的最大展示宽度选择版本。浏览器从首屏 HTML 直接以高优先级请求选中的图片。 */}
             <picture className='block'>
-              {workbenchSrcSet && (
-                <source srcSet={workbenchSrcSet} sizes='916px' />
-              )}
+              <source srcSet={workbenchSrcSet} sizes='916px' />
               <Image
                 className={styles.editor}
                 src={workbench}
@@ -89,7 +85,7 @@ export function HeroPreview({
             </picture>
             <span
               className={styles.measureCue}
-              data-example={ideal ? 'ideal' : 'valley'}
+              data-measure-cue
               aria-hidden='true'
             />
           </div>

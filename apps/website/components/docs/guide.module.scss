@@ -1,0 +1,558 @@
+// 手册独立使用评审稿的两栏版式。标记、表格、图片、对话框等规则均限定在手册内。
+:global(html):has(.guide) {
+  scroll-padding-top: 104px;
+}
+:global(body):has(.guide dialog[open]) {
+  overflow: hidden;
+}
+.guide {
+  --mast: 76px;
+  background: white;
+  line-height: 1.8;
+  flex: 1;
+  [hidden] {
+    display: none !important;
+  }
+  ol {
+    list-style: decimal;
+  }
+  ul {
+    list-style: disc;
+  }
+  img {
+    height: auto;
+  }
+  strong,
+  th {
+    font-weight: 700;
+  }
+  .zoom {
+    display: block;
+    width: 100%;
+  }
+  .pin {
+    scroll-margin-top: 100vh;
+  }
+  .brand picture {
+    display: flex;
+  }
+  h3 {
+    scroll-margin-top: 8px;
+  }
+  a {
+    color: var(--blue);
+    text-decoration: none;
+  }
+  button,
+  input {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+  }
+  button {
+    cursor: pointer;
+  }
+  svg {
+    width: 18px;
+    height: 18px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  :focus-visible {
+    outline: 3px solid var(--blue);
+    outline-offset: 3px;
+  }
+  .skip {
+    position: fixed;
+    left: 20px;
+    top: -80px;
+    background: white;
+    z-index: 4;
+    padding: 8px;
+  }
+  .skip:focus {
+    top: 12px;
+  }
+  .wrap {
+    width: calc(100% - 128px);
+    max-width: 1400px;
+    margin-inline: auto;
+  }
+  > header {
+    position: sticky;
+    top: 0;
+    background: white;
+    border-bottom: 1px solid var(--line);
+    z-index: 3;
+  }
+  .mast,
+  .brand,
+  .editor,
+  .search,
+  .chapter,
+  .caption,
+  .pager {
+    display: flex;
+    align-items: center;
+  }
+  .mast {
+    height: var(--mast);
+    justify-content: space-between;
+  }
+  .brand {
+    gap: 10px;
+    font-size: 25px;
+    font-weight: 750;
+    color: var(--ink);
+    letter-spacing: -0.04em;
+  }
+  .brand span {
+    border-left: 1px solid var(--line);
+    padding-left: 20px;
+    margin-left: 10px;
+    font:
+      500 17px/22px "PingFang SC",
+      sans-serif;
+    letter-spacing: 0.02em;
+  }
+  .editor {
+    gap: 8px;
+    font-size: 15px;
+    font-weight: 550;
+  }
+  .editor svg {
+    width: 16px;
+  }
+  .editor:hover,
+  section a:hover,
+  .pager a:hover {
+    text-decoration: underline;
+    text-underline-offset: 4px;
+  }
+  .layout {
+    display: grid;
+    grid-template-columns: 288px minmax(0, 1fr);
+    gap: 56px;
+    align-items: start;
+  }
+  .sidebar {
+    position: sticky;
+    top: calc(var(--mast) + 1px);
+    height: calc(100vh - var(--mast) - 1px);
+    border-right: 1px solid #e4e9f2;
+    padding: 26px 24px 0 0;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+  .search {
+    gap: 10px;
+    background: #f7f9fd;
+    color: var(--muted);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 0 12px;
+    min-height: 42px;
+  }
+  .search:focus-within {
+    border-color: var(--blue);
+    box-shadow: 0 0 0 3px var(--tint);
+    background: white;
+  }
+  .search input {
+    flex: 1;
+    min-width: 0;
+    outline: 0;
+    color: var(--ink);
+  }
+  .search input::placeholder {
+    color: #647187;
+  }
+  .search input:not(:placeholder-shown) + kbd {
+    display: none;
+  }
+  kbd {
+    display: inline-block;
+    font-weight: 500;
+    font-family: inherit;
+    font-size: 13px;
+    line-height: 1.45;
+    background: #f8faff;
+    border: 1px solid var(--line);
+    border-bottom-width: 2px;
+    border-radius: 5px;
+    padding: 0 6px;
+  }
+  .search kbd {
+    background: white;
+    border-width: 1px;
+  }
+  .sidebar > nav,
+  .matches {
+    overflow: auto;
+    scrollbar-width: thin;
+    padding: 6px 6px 36px;
+    margin-inline: -6px;
+    overscroll-behavior: contain;
+  }
+  .group + .group {
+    margin-top: 14px;
+  }
+  .sidebar > nav {
+    counter-reset: chapter;
+  }
+  .chapter a::before {
+    counter-increment: chapter;
+    content: "第" counter(chapter, cjk-ideographic) "章";
+    margin-right: 12px;
+    font-size: 14px;
+    font-weight: 500;
+  }
+  .chapter {
+    gap: 4px;
+    font-size: var(--docs-subtitle-size);
+    font-weight: 650;
+  }
+  .chapter a {
+    flex: 1;
+    color: inherit;
+    line-height: 1.5;
+    padding: 7px 0;
+  }
+  .chapter button {
+    width: 32px;
+    height: 32px;
+    display: grid;
+    place-items: center;
+    color: var(--muted);
+    border-radius: 6px;
+  }
+  .chapter button:hover,
+  nav a:hover {
+    background: #f5f7fc;
+  }
+  .chapter button[aria-expanded="false"] svg {
+    transform: rotate(-90deg);
+  }
+  .chapter a.active,
+  nav a:hover,
+  .chapter button:hover {
+    color: var(--blue);
+  }
+  .subs {
+    margin: 5px 0 0 7px;
+    border-left: 1px solid var(--line);
+  }
+  .subs a {
+    display: block;
+    position: relative;
+    color: var(--muted);
+    padding: 5px 10px 5px 16px;
+    line-height: 1.6;
+    border-radius: 0 6px 6px 0;
+  }
+  nav a[aria-current] {
+    color: var(--blue);
+    font-weight: 600;
+  }
+  .subs a[aria-current] {
+    background: var(--tint);
+  }
+  .subs a[aria-current]::before {
+    content: "";
+    position: absolute;
+    inset: 6px auto 6px -2px;
+    width: 3px;
+    border-radius: 3px;
+    background: var(--blue);
+  }
+  .matches p,
+  .matches small {
+    color: var(--muted);
+    font-size: 14px;
+  }
+  .matches a {
+    display: grid;
+    gap: 4px;
+    line-height: 1.65;
+    color: inherit;
+    padding: 10px 4px;
+    border-bottom: 1px solid #e4e9f2;
+    overflow-wrap: anywhere;
+  }
+  mark {
+    background: #fff0b2;
+    color: inherit;
+  }
+
+  /* 谱面图可用满正文列，长段落单独收窄以方便换行阅读。 */
+  main {
+    min-width: 0;
+    padding: 26px 0 64px;
+  }
+  main:focus,
+  section:focus {
+    outline: none;
+  }
+  h1,
+  h2,
+  h3 {
+    line-height: 1.4;
+    font-weight: 650;
+  }
+  h1 {
+    font-size: var(--docs-title-size);
+  }
+  .intro {
+    margin-top: 6px;
+    color: var(--muted);
+  }
+  section {
+    margin-top: 30px;
+    color: #33425a;
+    overflow-wrap: anywhere;
+  }
+  section + section {
+    border-top: 1px solid #e4e9f2;
+    margin-top: 36px;
+    padding-top: 30px;
+    // 锚点落在 section 的分隔线上。抵消部分内边距，跳转后标题仍在固定页头下方。
+    scroll-margin-top: -22px;
+  }
+  section > * + * {
+    margin-top: 12px;
+  }
+  section :is(h2, h3, strong) {
+    color: var(--ink);
+  }
+  h2 {
+    font-size: var(--docs-section-size);
+  }
+  h3 {
+    font-size: var(--docs-subtitle-size);
+    margin-top: 24px;
+  }
+  section :is(p, ol, ul),
+  .intro {
+    // 正文字号减小后仍让一行容纳约 54 个汉字，避免快捷键和短句频繁折行。
+    max-width: 54em;
+    text-wrap: pretty;
+  }
+  section a {
+    font-weight: 500;
+  }
+  ol,
+  ul {
+    padding-left: 1.55em;
+  }
+  li + li {
+    margin-top: 6px;
+  }
+  li::marker {
+    color: var(--blue);
+    font-weight: 600;
+  }
+  aside {
+    background: #f4f7ff;
+    padding: 12px 16px;
+    border-left: 3px solid var(--blue);
+  }
+  table {
+    border-collapse: collapse;
+    width: 100%;
+    text-align: left;
+    font-size: inherit;
+  }
+  th,
+  td {
+    padding: 10px 14px;
+    border: 1px solid var(--line);
+    vertical-align: top;
+  }
+  th {
+    background: #f5f8fd;
+  }
+  figure,
+  .pair {
+    margin-block: 18px;
+  }
+  figure {
+    max-width: 100%;
+  }
+  .pair {
+    display: flex;
+    gap: 20px;
+    align-items: flex-start;
+  }
+  .pair figure {
+    margin: 0;
+    min-width: 0;
+  }
+  /* 对照图并排保留相同的谱面比例。窄面板的步骤放在图旁，读者可以一边核对截图一边顺序阅读。 */
+  .beside {
+    display: flex;
+    align-items: flex-start;
+    gap: 28px;
+    margin-block: 20px;
+  }
+  .beside figure {
+    flex: none;
+    margin: 0;
+  }
+  .beside > div {
+    max-width: 30em;
+  }
+  .beside > div > :first-child {
+    margin-top: 0;
+  }
+  .beside > div > * + * {
+    margin-top: 12px;
+  }
+  td:first-child,
+  td:nth-child(2) {
+    white-space: nowrap;
+  }
+  figcaption {
+    margin-top: 8px;
+    text-align: center;
+    color: var(--muted);
+    font-size: 14px;
+  }
+  section img {
+    display: block;
+    width: 100%;
+    border-radius: 8px;
+    outline: 1px solid var(--line);
+    outline-offset: -1px;
+    cursor: zoom-in;
+  }
+  section img:hover {
+    outline-color: var(--blue);
+  }
+  section .zoom:focus-visible img {
+    outline: 3px solid var(--blue);
+    outline-offset: 3px;
+  }
+  /* 900px 高的首屏为说明留出空间，百分比热区始终相对完整截图定位。 */
+  section:has(.map) {
+    margin-top: 20px;
+  }
+  .map {
+    max-width: clamp(820px, calc(160vh - 528px), 1024px);
+  }
+  .scene {
+    position: relative;
+  }
+  .scene img {
+    aspect-ratio: 8/5;
+    box-shadow: 0 6px 22px #18263f0c;
+  }
+  .pin,
+  .number {
+    display: grid;
+    place-items: center;
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    color: white;
+    background: var(--blue);
+    font:
+      650 15px/1 "Helvetica Neue",
+      sans-serif;
+  }
+  .pin {
+    position: absolute;
+    transform: translate(-50%, -50%);
+    width: 34px;
+    height: 34px;
+    border: 2px solid var(--blue);
+    background: white;
+    color: var(--blue);
+    box-shadow:
+      0 0 0 2px white,
+      0 3px 10px #18263f38;
+    font-size: 16px;
+  }
+  .pin:hover,
+  .pin[aria-pressed="true"] {
+    box-shadow:
+      0 0 0 2px white,
+      0 0 0 9px #244edb30;
+  }
+  .pin[aria-pressed="true"] {
+    background: var(--blue);
+    color: white;
+  }
+  .caption {
+    margin-top: 16px;
+    gap: 12px;
+    align-items: flex-start;
+    line-height: 28px;
+  }
+  .caption .number,
+  .caption strong,
+  .caption a {
+    flex: none;
+  }
+  .caption strong {
+    font-size: var(--docs-subtitle-size);
+  }
+  .caption a {
+    margin-left: auto;
+  }
+  .pager {
+    margin-top: 40px;
+    border-top: 1px solid var(--line);
+    padding-top: 18px;
+  }
+  .pager a {
+    font-weight: 600;
+  }
+  .pager small {
+    display: block;
+    color: var(--muted);
+    font-weight: 400;
+    margin-bottom: 4px;
+  }
+  .next {
+    text-align: right;
+    margin-left: auto;
+  }
+  dialog {
+    margin: auto;
+    background: none;
+    padding: 0;
+    border: none;
+    max-width: none;
+    max-height: none;
+  }
+  dialog::backdrop {
+    background: rgb(12 22 44 / 82%);
+  }
+  dialog img {
+    display: block;
+    // 细长工具栏和小谱例的原始像素宽度有时接近正文宽度，统一放大到视口可容纳的尺寸。
+    width: 96vw;
+    max-width: 96vw;
+    max-height: 94vh;
+    object-fit: contain;
+    cursor: zoom-out;
+  }
+  dialog button {
+    position: fixed;
+    top: 16px;
+    right: 16px;
+    display: grid;
+    place-items: center;
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    background: var(--ink);
+    color: white;
+  }
+}

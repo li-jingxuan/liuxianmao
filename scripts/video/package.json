@@ -1,0 +1,33 @@
+{
+  "name": "liuxianmao-promo",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "studio:027": "remotion studio src/req027/index.tsx",
+    "check:027": "tsc -p tsconfig.027.json",
+    "inspect:027": "node src/req027/inspect.mjs",
+    "render:027": "remotion render src/req027/index.tsx ProductFilm out/req027-video.mp4 --codec=h264 --muted --concurrency=4 --crf=15 --jpeg-quality=98 --overwrite --log=error && remotion ffmpeg -v error -y -i out/req027-video.mp4 -i public/req027/ideal.flac -map 0:v:0 -map 1:a:0 -c:v copy -c:a aac -b:a 320k -movie_timescale 48000 -movflags +faststart ../../docs/v1/v1.2/REQ-027-理想/六线猫-理想.mp4",
+    "sheet:027": "remotion still src/req027/index.tsx ProductSheet ../../docs/v1/v1.2/REQ-027-理想/关键帧总览.jpg --image-format=jpeg --jpeg-quality=95 --overwrite",
+    "frames:027": "remotion render src/req027/index.tsx ProductFrames ../../docs/v1/v1.2/REQ-027-理想/关键帧 --sequence --image-format=jpeg --jpeg-quality=97 --concurrency=4 --overwrite",
+    "studio:026": "remotion studio src/req026/index.tsx",
+    "check:026": "tsc -p src/req026",
+    "inspect:026": "node src/req026/inspect.mjs",
+    "render:026": "remotion render src/req026/index.tsx FromScoreToSong out/req026-video.mp4 --codec=h264 --muted --concurrency=4 --crf=15 --jpeg-quality=98 --overwrite && remotion ffmpeg -v error -y -i out/req026-video.mp4 -i public/req026/ideal.flac -map 0:v:0 -map 1:a:0 -c:v copy -c:a aac -b:a 320k -movie_timescale 48000 -movflags +faststart ../../docs/v1/v1.2/REQ-026-六线猫宣传片/六线猫-从写谱到弹唱.mp4",
+    "studio": "remotion studio src/index.tsx",
+    "studio:58": "remotion studio src/index58.tsx",
+    "check:58": "tsc -p tsconfig.58.json",
+    "render:58": "remotion render src/index58.tsx Ideal58 out/ideal58-video.mp4 --codec=h264 --muted --concurrency=5 --crf=16 --jpeg-quality=98 --overwrite && remotion ffmpeg -v error -y -i out/ideal58-video.mp4 -i public/ideal-58.flac -map 0:v:0 -map 1:a:0 -c:v copy -c:a aac -b:a 256k -movflags +faststart -movie_timescale 48000 out/liuxianmao-58.mp4",
+    "render": "remotion render src/index.tsx Ideal out/liuxianmao.mp4 --codec=h264 --audio-codec=aac --concurrency=5 --crf=16 --audio-bitrate=256k",
+    "check": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@remotion/cli": "4.0.550",
+    "react": "19.2.7",
+    "react-dom": "19.2.7",
+    "remotion": "4.0.550"
+  },
+  "devDependencies": {
+    "@types/react": "19.2.17",
+    "typescript": "6.0.3"
+  }
+}

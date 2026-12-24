@@ -1,0 +1,199 @@
+:is(.overview, .missing) {
+  &:focus {
+    outline: none;
+  }
+}
+
+.hero h1,
+.catalog h2,
+.toc h2,
+.missing h1 {
+  line-height: 1.25;
+}
+
+.overview {
+  padding-block: 32px 44px;
+}
+
+.hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1.06fr) minmax(0, 1fr);
+  align-items: center;
+  gap: 78px;
+  padding: 24px 40px;
+  border: 1px solid #dae3f7;
+  border-radius: 14px;
+  background: #f0f4ff;
+
+  h1 {
+    font-size: var(--docs-title-size);
+    font-weight: 750;
+    letter-spacing: -0.025em;
+  }
+  p {
+    max-width: 470px;
+    margin: 10px 0 20px;
+    color: var(--muted);
+  }
+}
+
+// 提高谱面图的选择器优先级，避免生产构建合并样式时通用 figure reset 覆盖右边距。
+.hero .sample {
+  min-width: 0;
+  margin: 0 18px 0 0;
+
+  img {
+    display: block;
+    width: 100%;
+    height: auto;
+    object-fit: contain;
+    background: var(--paper);
+    border: 1px solid var(--line);
+    border-radius: 7px;
+  }
+
+  figcaption {
+    margin-top: 9px;
+    color: var(--muted);
+    font-size: 13px;
+    text-align: right;
+  }
+}
+
+.catalog {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  margin-top: 28px;
+  border-block: 1px solid var(--line);
+  background: var(--paper);
+
+  section {
+    padding: 20px 32px 16px;
+  }
+  section + section {
+    border-left: 1px solid var(--line);
+  }
+
+  h2 {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    font-size: var(--docs-section-size);
+    letter-spacing: -0.025em;
+
+    svg {
+      flex: none;
+      color: var(--blue);
+    }
+  }
+
+  p {
+    margin: 8px 0 13px;
+    color: var(--muted);
+  }
+  li {
+    border-top: 1px solid var(--line);
+  }
+
+  a {
+    display: grid;
+    min-height: 53px;
+    grid-template-columns: 1fr auto;
+    align-items: center;
+    column-gap: 18px;
+    padding: 6px 0;
+    color: var(--blue);
+    font-weight: 650;
+  }
+
+  a:hover .entryName {
+    text-decoration: underline;
+    text-underline-offset: 4px;
+  }
+}
+
+.entryName {
+  display: block;
+}
+.entryMeta {
+  display: block;
+  margin-top: 1px;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 400;
+}
+.catalog ul,
+.toc ul {
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.missing h1 {
+  font-size: var(--docs-title-size);
+  font-weight: 600;
+  letter-spacing: -0.045em;
+  margin: 15px 0;
+}
+.toc {
+  max-height: calc(100dvh - 170px);
+  overflow: auto;
+  padding: 8px 0 18px 17px;
+  border-left: 1px solid var(--line);
+
+  h2 {
+    margin-bottom: 9px;
+    font-size: var(--docs-subtitle-size);
+  }
+  a {
+    display: block;
+    padding: 4px 0;
+    line-height: 1.6;
+    color: var(--muted);
+  }
+  a:is(:hover, [aria-current]) {
+    color: var(--blue);
+  }
+  [aria-current] {
+    text-decoration: underline;
+    text-underline-offset: 4px;
+    font-weight: 650;
+  }
+}
+
+// 目录位于独立滚动容器，焦点描边收在条目内，避免边缘被裁切。
+.toc a:focus-visible {
+  outline-offset: -3px;
+}
+
+.missing {
+  padding-block: 100px 120px;
+}
+.missing p {
+  margin: 16px 0 25px;
+  color: var(--muted);
+}
+
+.recovery {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+
+  > a {
+    border-radius: 7px;
+    padding: 8px 16px;
+    color: #fff;
+    background: var(--blue);
+  }
+  > a:hover {
+    background: #193bb5;
+  }
+
+  // 恢复页把搜索作为并列操作，按钮按文字定宽。阅读侧栏保留快捷键提示。
+  > [data-docs-search-trigger] {
+    width: auto;
+  }
+  > [data-docs-search-trigger] kbd {
+    display: none;
+  }
+}

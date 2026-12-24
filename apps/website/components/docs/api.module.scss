@@ -1,0 +1,521 @@
+// API 和使用手册共享站点字体、页头高度与滚动容器。控件样式只在 API 阅读区生效。
+.api {
+  flex: 1;
+  background: white;
+  line-height: 1.75;
+  --mono: "SFMono-Regular", Menlo, Consolas, monospace;
+  a {
+    color: var(--blue);
+    text-decoration: none;
+  }
+  :is(h1, h2, h3, main):focus {
+    outline: none;
+  }
+  header {
+    position: sticky;
+    top: 0;
+    z-index: 4;
+    background: white;
+    border-bottom: 1px solid var(--line);
+  }
+  main {
+    min-width: 0;
+    padding: 26px 0 56px;
+  }
+  h1 {
+    font-size: var(--docs-title-size);
+    font-weight: 700;
+    letter-spacing: -0.03em;
+    line-height: 1.4;
+  }
+  code {
+    font: 13px/1.5 var(--mono);
+    background: #f0f3f9;
+    border-radius: 4px;
+    padding: 2px 5px;
+    overflow-wrap: anywhere;
+    color: #273d63;
+  }
+  button {
+    cursor: pointer;
+  }
+}
+.skip {
+  position: fixed;
+  top: -90px;
+  left: 12px;
+  background: white;
+  z-index: 5;
+  padding: 10px;
+  &:focus {
+    top: 12px;
+  }
+}
+.wrap {
+  width: calc(100% - 128px);
+  max-width: 1416px;
+  margin-inline: auto;
+}
+.mast,
+.brand,
+.mast nav,
+.mast nav a,
+.search,
+.sidebar nav a,
+.tabs,
+.tabs a,
+.next,
+.crumb,
+.crumb a,
+.callout h2 {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.mast {
+  height: 76px;
+  justify-content: space-between;
+  a {
+    color: var(--ink);
+    &:is(:hover, [aria-current]) {
+      color: var(--blue);
+    }
+  }
+  nav {
+    gap: 32px;
+    font-size: 15px;
+    font-weight: 500;
+  }
+  nav a:last-child {
+    border-left: 1px solid var(--line);
+    padding-left: 28px;
+    line-height: 22px;
+  }
+}
+.brand {
+  font-size: 25px;
+  font-weight: 750;
+  letter-spacing: -0.04em;
+  gap: 10px;
+  span {
+    border-left: 1px solid var(--line);
+    margin-left: 10px;
+    padding-left: 20px;
+    letter-spacing: 0.02em;
+    font-size: 17px;
+    line-height: 22px;
+    font-weight: 500;
+  }
+}
+.layout {
+  display: grid;
+  grid-template-columns: 252px minmax(0, 1fr);
+  gap: 40px;
+  align-items: start;
+}
+.sidebar {
+  position: sticky;
+  top: var(--mast);
+  height: calc(100dvh - var(--mast));
+  display: flex;
+  flex-direction: column;
+  padding: 26px 24px 0 0;
+  border-right: 1px solid #e5eaf3;
+  nav {
+    position: relative;
+    overflow: auto;
+    scrollbar-width: thin;
+    margin-top: 16px;
+    padding: 4px 4px 30px;
+    margin-inline: -4px;
+  }
+  h2 {
+    margin: 16px 0 2px;
+    font-size: var(--docs-subtitle-size);
+  }
+  nav a {
+    padding: 5px 12px;
+    border-radius: 6px;
+    color: var(--ink);
+    gap: 10px;
+    min-height: 35px;
+    font-weight: 550;
+    overflow-wrap: anywhere;
+  }
+  nav h2 a {
+    font-weight: 650;
+  }
+  section > a {
+    padding-left: 39px;
+    color: var(--muted);
+    font-weight: 400;
+  }
+  nav a:hover {
+    background: #f6f8fc;
+    color: var(--blue);
+  }
+  nav a[aria-current] {
+    color: var(--blue);
+    background: var(--tint);
+    font-weight: 600;
+  }
+  nav a:focus-visible {
+    outline-offset: -3px;
+  }
+  nav p {
+    font-size: 14px;
+    color: var(--muted);
+    padding: 5px 10px 10px;
+  }
+  nav .result {
+    display: block;
+    small {
+      display: block;
+      line-height: 1.5;
+      font-size: 12px;
+      color: var(--muted);
+    }
+  }
+}
+.search {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #f6f8fc;
+  padding: 0 12px;
+  color: var(--muted);
+  height: 41px;
+  flex: none;
+  font-size: 14px;
+  input {
+    min-width: 0;
+    flex: 1;
+    outline: none;
+    color: var(--ink);
+    background: transparent;
+    &::placeholder {
+      color: #63718a;
+    }
+  }
+  &:focus-within {
+    background: white;
+    border-color: var(--blue);
+    box-shadow: 0 0 0 3px var(--tint);
+  }
+  kbd {
+    padding: 0 6px;
+    background: white;
+    border: 1px solid var(--line);
+    border-radius: 4px;
+    font: 13px/19px var(--mono);
+  }
+}
+.js {
+  display: inline-flex;
+  justify-content: flex-end;
+  align-items: flex-end;
+  background: #f8da45;
+  color: #1a2336;
+  width: 18px;
+  height: 18px;
+  padding: 0 1px 1px 0;
+  border-radius: 3px;
+  font: 800 11px/1 Arial;
+}
+.react {
+  color: #0586b5;
+  width: 20px;
+  height: 20px;
+  stroke-width: 1.7;
+}
+.lead {
+  margin-top: 7px;
+  color: var(--muted);
+  // 接口页摘要有时只多出一两个字，平衡两行长度，避免句尾单独占行。
+  text-wrap: balance;
+}
+.tabs {
+  border-bottom: 1px solid var(--line);
+  margin-top: 12px;
+  gap: 32px;
+  a {
+    position: relative;
+    color: var(--muted);
+    height: 42px;
+    padding-inline: 3px;
+    font-weight: 550;
+  }
+  a:hover,
+  a[aria-current] {
+    color: var(--blue);
+  }
+  a[aria-current]::after {
+    content: "";
+    position: absolute;
+    bottom: -1px;
+    height: 3px;
+    left: 0;
+    right: 0;
+    background: var(--blue);
+    border-radius: 4px 4px 0 0;
+  }
+}
+.columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 320px;
+  gap: 32px;
+  align-items: start;
+  margin-top: 24px;
+  article {
+    min-width: 0;
+    counter-reset: step;
+  }
+  article a:hover,
+  .callout a:hover,
+  .rail > a:hover {
+    text-decoration: underline;
+    text-underline-offset: 4px;
+  }
+  article h2 {
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    font-size: var(--docs-section-size);
+    line-height: 1.45;
+    font-weight: 650;
+    letter-spacing: -0.015em;
+  }
+  article h2:not(:first-child) {
+    margin-top: 26px;
+  }
+  article h2::before {
+    counter-increment: step;
+    content: counter(step);
+    display: grid;
+    place-items: center;
+    width: 25px;
+    height: 25px;
+    border-radius: 50%;
+    background: var(--tint);
+    font:
+      600 15px/1 "Helvetica Neue",
+      sans-serif;
+    color: var(--blue);
+  }
+  article :is(p, ul, ol) {
+    margin-top: 8px;
+    color: #43516a;
+    text-wrap: pretty;
+  }
+  // 站点重置了列表样式。保留 Markdown 的步骤编号和项目符号，换行时与首行文字对齐。
+  article :is(ul, ol) {
+    padding-left: 1.5em;
+  }
+  article ul {
+    list-style: disc;
+  }
+  article ol {
+    list-style: decimal;
+  }
+  article li::marker {
+    color: var(--blue);
+    font-weight: 600;
+  }
+  article li {
+    margin-top: 6px;
+  }
+  article h3 {
+    font: 600 var(--docs-subtitle-size)/1.6 var(--mono);
+    color: #24418b;
+    overflow-wrap: anywhere;
+    border-top: 1px solid var(--line);
+    padding-top: 16px;
+    margin-top: 20px;
+  }
+  article figure {
+    margin-top: 12px;
+    border-radius: 11px;
+    background: #16233b;
+    color: #e7edfc;
+    overflow: hidden;
+    font-size: 14px;
+  }
+  article figure:has(+ blockquote) {
+    border-radius: 11px 11px 0 0;
+  }
+  article blockquote {
+    padding: 12px 20px;
+    border-top: 1px solid #31405a;
+    background: #16233b;
+    border-radius: 0 0 11px 11px;
+  }
+  article blockquote p {
+    margin: 0;
+    color: #c1cde2;
+    font-size: 13px;
+  }
+  article blockquote code {
+    color: #95e5c2;
+    background: none;
+    font-size: 13px;
+    padding-left: 12px;
+  }
+  article figcaption {
+    display: flex;
+    align-items: center;
+    padding: 0 16px 0 19px;
+    height: 43px;
+    font: 13px/1.5 var(--mono);
+    color: #c1cde2;
+    border-bottom: 1px solid #31405a;
+    justify-content: space-between;
+  }
+  article button {
+    display: flex;
+    align-items: center;
+    font:
+      13px/28px "Helvetica Neue",
+      "PingFang SC",
+      sans-serif;
+    gap: 6px;
+    padding: 0 6px;
+    border-radius: 5px;
+    color: inherit;
+    background: transparent;
+    border: none;
+  }
+  article button:hover {
+    color: white;
+    background: #ffffff16;
+  }
+  pre {
+    padding: 15px 20px 17px;
+    font: 13px/1.8 var(--mono);
+    tab-size: 2;
+    overflow: auto;
+    scrollbar-width: thin;
+  }
+  pre code {
+    background: transparent;
+    padding: 0;
+    color: inherit;
+    font: inherit;
+  }
+  pre:focus-visible {
+    outline: 2px solid #5082ff;
+    outline-offset: -3px;
+  }
+  [data-kind="keyword"] {
+    color: #c6a7ff;
+  }
+  [data-kind="string"] {
+    color: #95e5c2;
+  }
+  [data-kind="function"] {
+    color: #8bc9ff;
+  }
+  [data-kind="number"] {
+    color: #ffc88a;
+  }
+  [data-kind="comment"] {
+    color: #9faec6;
+  }
+  pre:has(:global(.language-text)) {
+    white-space: pre-wrap;
+    font:
+      14px/1.8 "PingFang SC",
+      sans-serif;
+  }
+  article [data-sample="terminal"] {
+    background: #f6f8fc;
+    color: var(--ink);
+    border: 1px solid var(--line);
+    position: relative;
+    figcaption {
+      border: 0;
+      background: #f6f8fc;
+      color: var(--muted);
+      height: auto;
+      padding: 0;
+      position: absolute;
+      right: 10px;
+      top: 10px;
+    }
+    button:hover {
+      color: var(--blue);
+      background: #e5ecfc;
+    }
+    pre {
+      padding: 14px 48px 14px 17px;
+      line-height: 1.9;
+      // 长仓库地址仅在显示时换行，不向复制到终端的命令插入空格或换行符。
+      white-space: pre-wrap;
+    }
+  }
+}
+.next {
+  justify-content: space-between;
+  margin-top: 24px;
+  border-top: 1px solid var(--line);
+  padding-top: 18px;
+}
+.next a,
+.rail > a,
+.callout a {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 500;
+}
+.rail {
+  position: sticky;
+  top: 106px;
+  display: grid;
+  gap: 20px;
+  min-width: 0;
+  font-size: 14px;
+}
+@media (max-height: 865px) {
+  .rail {
+    position: static;
+  }
+}
+.callout {
+  padding: 1px 4px 0;
+  h2 {
+    font-size: var(--docs-subtitle-size);
+    font-weight: 650;
+    line-height: 1.45;
+  }
+  &:first-of-type h2 svg {
+    color: var(--blue);
+  }
+  p {
+    color: var(--muted);
+    margin: 6px 0 8px;
+  }
+  & + & {
+    padding-top: 16px;
+    border-top: 1px solid var(--line);
+  }
+}
+.crumb {
+  font-size: 14px;
+  color: var(--muted);
+  margin: 0 0 8px;
+}
+.reference {
+  .columns {
+    // 接口签名比快速接入的普通链接长。把部分栏间留白分给目录，长参数仍允许折行。
+    grid-template-columns: minmax(0, 1fr) 280px;
+  }
+  article h2::before {
+    display: none;
+  }
+  .rail nav {
+    margin: 0;
+    overflow-wrap: anywhere;
+    a:not(:hover, [aria-current]) {
+      color: var(--muted);
+    }
+  }
+}

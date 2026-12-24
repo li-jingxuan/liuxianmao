@@ -39,9 +39,10 @@ export type {
 } from './editor-integration.js'
 
 // 桌面谱库沿用工作区文件预检与默认建谱规则，避免出现只在首页可导入的谱或不一致的初始小节。
-export { decodeScoreFile } from './EditorShell/output/score-file'
-export { downloadBlob } from './EditorShell/output/download'
-export { createBlankScore } from './EditorShell/output/new-score'
+// 文件操作与识谱结果下载都会出现在公开声明中，保留 NodeNext 可解析的 ESM 路径。
+export { decodeScoreFile } from './EditorShell/output/score-file.js'
+export { downloadBlob } from './EditorShell/output/download.js'
+export { createBlankScore } from './EditorShell/output/new-score.js'
 
 // 宿主可从同一个入口取得工作区、命令与 Core 类型，运行时继续使用同一份 Core 依赖。
 export * from '@liuxianmao/lxm-editor'

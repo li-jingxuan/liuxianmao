@@ -13,11 +13,11 @@ import {
 } from '../../../packages/lxm-editor-react/src/EditorShell/output/score-file'
 import { deriveEditorToolState } from '../../../packages/lxm-editor-react/src/EditorShell/tools/editor-tool-state'
 import { resolveTechniqueDraft } from '../../../packages/lxm-editor-react/src/EditorShell/tools/editor-technique-target'
-import historicalSource from '../../../packages/lxm-editor/example/default-score.lxm.json'
+import { createNumberedWithLyrics } from '../../../packages/lxm-editor/tests/fixtures/numbered-with-lyrics'
 
 describe('TAB 横线延音标记', () => {
   it('谱例末尾空拍写入横线、文件重开及图片图元保留标记，并可一次撤销', () => {
-    const loaded = loadDocument(JSON.stringify(historicalSource))
+    const loaded = loadDocument(JSON.stringify(createNumberedWithLyrics()))
     if (!loaded.ok) throw new Error(loaded.errors.join('；'))
     const session = createEditorSession(loaded.document)
     const before = session.getState().document!

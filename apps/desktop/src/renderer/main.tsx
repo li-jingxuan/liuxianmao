@@ -14,6 +14,7 @@ import type {
   IndexWarning,
   LibraryOutcome
 } from '../electron/library-types.cjs'
+import brandIcon from '../../../website/public/assets/brand/liuxianmao-128.png'
 import { LibraryScreen } from './LibraryScreen'
 import { summarizeScore } from './library-score'
 import './styles.css'
@@ -112,6 +113,7 @@ function DesktopApp({ bridge }: { bridge: DesktopBridge }) {
     }
   }
 
+  // 桌面和网站各自由宿主提供六线猫 Logo，外部嵌入组件默认使用中性标记。
   return (
     <>
       {session ? (
@@ -119,6 +121,7 @@ function DesktopApp({ bridge }: { bridge: DesktopBridge }) {
           fullPage
           session={session}
           host={host}
+          resources={{ brandIconUrl: brandIcon }}
           navigation={{
             homeHref: '#library',
             homeLabel: '返回谱库',

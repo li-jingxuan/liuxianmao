@@ -4,19 +4,7 @@
 
 ## 安装
 
-**从候选包安装**。将同版本的 Core 和 React tarball 放到示例目录，执行一次安装。
-
-```sh
-npm install ./liuxianmao-lxm-editor-1.0.0.tgz ./liuxianmao-lxm-editor-react-1.0.0.tgz
-```
-
-**从验收 registry 安装**。验收方提供了包含两个 `1.0.0` 候选包且能解析公共依赖的 registry 时，将其地址赋给 `LXM_CANDIDATE_REGISTRY`，然后执行。
-
-```sh
-npm install --registry="$LXM_CANDIDATE_REGISTRY"
-```
-
-**从公共 npm 安装**。两个 `1.0.0` 包正式发布后，在一份新的示例目录执行。
+示例将 `@liuxianmao/lxm-editor-react` 固定为 `1.0.1`，它会自动安装同版本 Core。从公共 npm 注册表安装示例的依赖。
 
 ```sh
 npm install --registry=https://registry.npmjs.org

@@ -1,0 +1,106 @@
+import type { Root } from 'hast'
+import type { ReactElement } from 'react'
+import type { ParsedMarkdown } from '../../lib/docs/markdown'
+import ReactMarkdown, { defaultUrlTransform } from 'react-markdown'
+import remarkGfm from 'remark-gfm'
+import { remarkSectionIds } from '../../lib/docs/markdown'
+import { DocsCodeBlock } from './docs-code-block'
+import { rehypeGuide } from './guide-markdown'
+import { GuideMap } from './guide-map'
+import { ApiSample } from './api-sample'
+
+function rehypeImageCaptions() {
+  return (tree: Root) => {
+    for (const [index, paragraph] of tree.children.entries()) {
+      if (paragraph.type !== 'element' || paragraph.tagName !== 'p') continue
+      if (paragraph.children.length !== 1) continue
+
+      const [image] = paragraph.children
+      if (image.type !== 'element' || image.tagName !== 'img') continue
+      const caption = image.properties.title
+      if (typeof caption !== 'string' || !caption) continue
+
+      // 独立图片用 Markdown 图片的 title 生成可见题注，保留原有 alt；行内图片仍使用 title 属性。
+      delete image.properties.title
+      tree.children[index] = {
+        type: 'element',
+        tagName: 'figure',
+        properties: {},
+        children: [
+          image,
+          {
+            type: 'element',
+            tagName: 'figcaption',
+            properties: {},
+            children: [{ type: 'text', value: caption }]
+          }
+        ]
+      }
+    }
+  }
+}
+
+function docsUrl(url: string): string | undefined {
+  // 官网从域名根路径提供文档和资源。仅过滤不安全协议，保留站内链接的原始路径。
+  // 外部链接、相对地址和章节片段保留原样；被拦截的 URL 不生成空的目标属性。
+  const safeUrl = defaultUrlTransform(url)
+  if (url && !safeUrl) return undefined
+  return safeUrl
+}
+
+export function DocsMarkdown({
+  markdown,
+  guide = false,
+  api
+}: {
+  markdown: ParsedMarkdown
+  guide?: boolean
+  api?: boolean
+}): ReactElement {
+  // 正文由 ReactMarkdown 输出标准 HTML。关闭原始 HTML，正文作者只能通过 Markdown 生成元素。
+  return (
+    <ReactMarkdown
+      components={{
+        pre: ({ children }) => <DocsCodeBlock>{children}</DocsCodeBlock>,
+        ...(api && {
+          pre: ({ node, children }) =>
+            node ? <ApiSample node={node} /> : <pre>{children}</pre>,
+          a: ({ href, children }) => {
+            // 只给原谱链接指定下载文件名，正文里的页面链接仍按普通导航处理。
+            if (href === '/docs/ideal.lxm')
+              return (
+                <a href={href} download='理想.lxm'>
+                  {children}
+                </a>
+              )
+            return <a href={href}>{children}</a>
+          }
+        }),
+        ...(guide && {
+          code: ({ children }) => <kbd>{children}</kbd>,
+          section: ({ id, children }) => (
+            <section id={id} tabIndex={-1}>
+              {id === 'workspace' ? (
+                <GuideMap
+                  pins={markdown.sections.filter(({ id }) =>
+                    id.startsWith('pin-')
+                  )}
+                >
+                  {children}
+                </GuideMap>
+              ) : (
+                children
+              )}
+            </section>
+          )
+        })
+      }}
+      remarkPlugins={[remarkGfm, [remarkSectionIds, markdown.headings]]}
+      rehypePlugins={[guide ? rehypeGuide : rehypeImageCaptions]}
+      urlTransform={docsUrl}
+      skipHtml
+    >
+      {markdown.source}
+    </ReactMarkdown>
+  )
+}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import HISTORICAL_SCORE from '../../example/default-score.lxm.json'
+import { createNumberedWithLyrics } from '../fixtures/numbered-with-lyrics'
 import DEFAULT_MOCK_DOCUMENT from '../../example/default-score'
 import {
   buildLayout,
@@ -29,8 +29,8 @@ import { layoutMeasure } from '../../src/layout/structure/measure-layout'
 import { layoutNumberedRhythm } from '../../src/layout/music-text/numbered-rhythm-layout'
 
 const document = () => {
-  const loaded = loadDocument(JSON.stringify(HISTORICAL_SCORE))
-  if (!loaded.ok) throw new Error('Historical score must load')
+  const loaded = loadDocument(JSON.stringify(createNumberedWithLyrics()))
+  if (!loaded.ok) throw new Error(loaded.errors.join('；'))
   return loaded.document
 }
 
@@ -128,7 +128,7 @@ const verifyHardClearance = (
   return spansMultipleColumns
 }
 
-describe('compact historical mock: five original measures', () => {
+describe('compact layout: five measures per system', () => {
   it.each(['editing', 'presentation'] as const)(
     '%s retains all default 理想 measures and visible numbered events within A4',
     (purpose) => {

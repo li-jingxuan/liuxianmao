@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>六线猫文档库</title>
+    <link rel="icon" href="../getting-started/images/liuxianmao-64.png" />
+    <link rel="stylesheet" href="handbook.css" />
+  </head>
+  <body>
+    <header class="bar">
+      <a class="brand" href="index.html"
+        ><img
+          src="../getting-started/images/liuxianmao-64.png"
+          alt=""
+          width="34"
+          height="34"
+        />六线猫<span>文档库</span></a
+      >
+      <button id="search" aria-haspopup="dialog" aria-controls="finder">
+        <svg viewBox="0 0 24 24">
+          <circle cx="10" cy="10" r="7" />
+          <path d="m15 15 6 6" />
+        </svg>
+        搜索文档<kbd>⌘ K</kbd>
+      </button>
+      <a
+        class="editor"
+        href="http://localhost:3000/editor"
+        target="_blank"
+        rel="noopener"
+        >打开编辑器<svg viewBox="0 0 24 24">
+          <path d="M5 19 19 5M6 5h13v13" /></svg
+      ></a>
+    </header>
+    <div class="layout">
+      <nav id="contents" aria-label="文档目录"></nav>
+      <main tabindex="-1"></main>
+    </div>
+    <dialog id="finder" aria-label="搜索文档">
+      <div class="query">
+        <svg viewBox="0 0 24 24">
+          <circle cx="10" cy="10" r="7" />
+          <path d="m15 15 6 6" />
+        </svg>
+        <input
+          type="search"
+          aria-label="搜索文档"
+          placeholder="搜索章节、操作或快捷键"
+          autofocus
+          autocomplete="off"
+        />
+        <button aria-label="关闭搜索">Esc</button>
+      </div>
+      <div id="results"></div>
+    </dialog>
+    <dialog id="viewer" aria-label="图片预览">
+      <div class="tools">
+        <span></span><button id="scale">放大</button
+        ><button aria-label="关闭预览">
+          <svg viewBox="0 0 24 24"><path d="M5 5l14 14M5 19 19 5" /></svg>
+        </button>
+      </div>
+      <div class="canvas"><img alt="" /></div>
+    </dialog>
+    <!-- 评审时可直接在本地打开，普通脚本依序提供练习、正文和交互，避免 file 协议下的跨域请求。 -->
+    <script src="tips.js"></script>
+    <script src="content.js"></script>
+    <script src="handbook.js"></script>
+  </body>
+</html>

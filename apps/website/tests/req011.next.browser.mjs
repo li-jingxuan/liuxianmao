@@ -18,7 +18,8 @@ const home = (process.env.REQ_NEXT_ORIGIN ?? 'http://127.0.0.1:3031').replace(
 )
 const editor = `${home}/editor`
 const viewport = { width: 1440, height: 900 }
-const editorLink = (page) => page.getByRole('link', { name: '查看在线示例' })
+const editorLink = (page) =>
+  page.locator('[data-cue-active]').getByRole('link', { name: '在线体验' })
 const songTitle = (page) => page.getByRole('textbox', { name: '歌曲名称' })
 
 async function openSongSettings(page) {
@@ -48,18 +49,20 @@ try {
   )
   const text = await reader.getByRole('main').innerText()
   for (const fact of [
-    '六线猫是一款可以在线使用的吉他曲谱编辑器',
+    '免费开源的吉他曲谱编辑器',
     '六线谱（TAB）',
     '简谱',
     '歌词',
     '和弦指法',
     '.lxm',
-    '文件 → 导入曲谱',
-    'A4 谱页导出为 PNG',
-    '浏览器打印窗口并另存为 PDF',
-    'React 19 和 React DOM 19',
+    '快速上手',
+    '边写边听',
+    'A4 导出效果',
+    '导出 PNG 图片',
+    '通过打印另存为 PDF',
+    'React 19',
     '播放计划',
-    '尚未发布到公共 npm 注册表'
+    '尚未发布至 npm'
   ]) {
     assert.ok(text.includes(fact), `首页可见正文缺少 ${fact}`)
   }
@@ -69,7 +72,7 @@ try {
     0
   )
   await reader
-    .getByRole('heading', { name: '在自己的应用里接入六线猫' })
+    .getByRole('heading', { name: '将六线猫集成到你的应用中' })
     .waitFor()
   for (const name of [
     '@liuxianmao/lxm-editor-react',
@@ -101,9 +104,11 @@ try {
     ],
     ['Windows', '版本 1.0.1 · x64', 'liuxianmao-1.0.1-win-x64.exe']
   ]) {
-    const card = reader.getByRole('article').filter({
-      has: reader.getByRole('heading', { name: platform, exact: true })
-    })
+    const card = reader
+      .getByRole('article')
+      .filter({
+        has: reader.getByRole('heading', { name: platform, exact: true })
+      })
     await card.getByText(details, { exact: true }).waitFor()
     const link = card.getByRole('link', {
       name: `下载 ${platform} 版`,
@@ -135,6 +140,8 @@ try {
 
   const reopened = await browser.newPage({ viewport })
   await reopened.goto(editor, { waitUntil: 'domcontentloaded' })
+  // 直达编辑页时，服务端先输出静态菜单。确认歌曲面板已能响应，避免水合前点击文件菜单。
+  await openSongSettings(reopened)
   await openScoreImport(reopened, {
     name,
     mimeType: 'application/json',

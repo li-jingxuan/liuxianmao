@@ -373,7 +373,7 @@ try {
   // 保留原来的站内跳转，再分别整页加载，避免共享导航未重新挂载导致误判。
   await page.reload()
   await checkGuest(beforeLogout, '确认退出后刷新首页')
-  await header.getByRole('link', { name: '编辑器下载' }).click()
+  await header.getByRole('link', { name: '下载桌面版' }).click()
   await page.waitForURL(origin.origin + '/download', { timeout: 60000 })
   await page.reload()
   await checkGuest(beforeLogout, '确认退出后刷新下载页')

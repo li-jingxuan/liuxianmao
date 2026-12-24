@@ -1,7 +1,17 @@
 {
   "name": "@liuxianmao/lxm-editor",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "六线猫曲谱文档、编辑命令、布局与播放计划的 JavaScript Core",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/li-jingxuan/liuxianmao.git",
+    "directory": "packages/lxm-editor"
+  },
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org"
+  },
   "type": "module",
   "exports": {
     ".": {

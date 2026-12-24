@@ -13,33 +13,53 @@ export function SiteNav({
   active,
   guitarAdvancedOpen = false
 }: {
-  active: 'home' | 'download'
+  active: 'home' | 'download' | 'docs'
   guitarAdvancedOpen?: boolean
 }) {
   return (
-    <header className={styles.mast}>
-      <div className={`${styles.wrap} ${styles.mastInner}`}>
-        <Link className={styles.brand} href='/' aria-label='六线猫首页'>
-          <BrandIcon size={42} />
-          六线猫
-        </Link>
-        <nav aria-label='主导航'>
-          <Link href='/' aria-current={active === 'home' ? 'page' : undefined}>
-            产品首页
+    <>
+      {/* 文档页的三种内容视图统一提供可聚焦的正文锚点，键盘用户无需逐项经过主导航。 */}
+      {active === 'docs' && (
+        <a className={styles.skip} href='#content'>
+          跳到正文
+        </a>
+      )}
+      <header className={styles.mast}>
+        <div className={`${styles.wrap} ${styles.mastInner}`}>
+          <Link className={styles.brand} href='/' aria-label='六线猫首页'>
+            <BrandIcon size={42} />
+            六线猫
           </Link>
-          <Link
-            href='/download'
-            aria-current={active === 'download' ? 'page' : undefined}
-          >
-            编辑器下载
-          </Link>
-          {showHomeGuitarAdvancedLink &&
-            active === 'home' &&
-            guitarAdvancedOpen && <Link href='/guitar-advanced'>吉他进阶</Link>}
-          <AccountEntry />
-        </nav>
-      </div>
-    </header>
+          <nav aria-label='主导航'>
+            <Link
+              href='/'
+              aria-current={active === 'home' ? 'page' : undefined}
+            >
+              首页
+            </Link>
+            <Link
+              href='/download'
+              aria-current={active === 'download' ? 'page' : undefined}
+            >
+              下载桌面版
+            </Link>
+            <Link
+              href='/docs'
+              aria-current={active === 'docs' ? 'location' : undefined}
+            >
+              使用文档
+            </Link>
+            {showHomeGuitarAdvancedLink &&
+              active === 'home' &&
+              guitarAdvancedOpen && (
+                <Link href='/guitar-advanced'>吉他进阶</Link>
+              )}
+            {/* 首页、下载页和文档页共用账号入口；访客可直接浏览文档和下载桌面版。 */}
+            <AccountEntry />
+          </nav>
+        </div>
+      </header>
+    </>
   )
 }
 
@@ -47,7 +67,7 @@ export function SiteFooter({ icpNumber }: { icpNumber?: string }) {
   return (
     <footer className={styles.footer}>
       <div className={`${styles.wrap} ${styles.footerInner}`}>
-        <span>六线猫吉他谱编辑器</span>
+        <span>六线猫 · 吉他曲谱编辑器</span>
         {/* 备案号为空时仅显示品牌文字。中点用于视觉分隔，读屏仍可直接读取备案链接。 */}
         {icpNumber && (
           <>

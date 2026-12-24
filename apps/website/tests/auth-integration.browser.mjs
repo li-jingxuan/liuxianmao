@@ -98,7 +98,6 @@ async function prepareWebsite(dir) {
   process.chdir(site)
   process.env.NODE_ENV = 'development'
   process.env.NEXT_TELEMETRY_DISABLED = '1'
-  process.env.LXM_WEBSITE_IDEAL_PREVIEW = '0'
   // Next 开发工具会尝试从 npm 查询版本。离线验收不允许它或站点代码访问外网。
   const localFetch = globalThis.fetch
   globalThis.fetch = (input, init) => {
@@ -298,7 +297,7 @@ async function openPage(browser, path, sharedContext) {
   assert.equal(response.status(), 200)
   if (path === '/editor')
     await page.locator('[data-recognition-panel]').waitFor()
-  else await header(page).getByRole('link', { name: '编辑器下载' }).waitFor()
+  else await header(page).getByRole('link', { name: '下载桌面版' }).waitFor()
   return page
 }
 
@@ -481,7 +480,7 @@ async function verify(browser) {
   console.log('官网首页、下载页均返回 200，访客首屏无 /me 请求')
   const phoneId = await register(main, phone, phoneMask, phoneName)
   await passwordForm(main, null, initial)
-  await header(main).getByRole('link', { name: '编辑器下载' }).click()
+  await header(main).getByRole('link', { name: '下载桌面版' }).click()
   await main.waitForURL(origin + '/download', { timeout: 60000 })
   await account(main, phoneName).waitFor()
   await refresh(main, phoneName)

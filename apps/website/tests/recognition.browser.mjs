@@ -196,7 +196,11 @@ try {
   })
   // 经官网 Link 进入编辑器，保留一条真实的 Next 站内历史，后退时不会触发 beforeunload。
   await page.goto(editor.origin + '/', { timeout: 60_000 })
-  await page.getByRole('link', { name: '查看在线示例' }).click()
+  // 首页首屏和页尾都有在线体验入口；只从首屏进入，避免重复匹配。
+  await page
+    .locator('[data-cue-active]')
+    .getByRole('link', { name: '在线体验' })
+    .click()
   await page.waitForURL(editor.href, { timeout: 60_000 })
   const panel = page.locator('[data-recognition-panel]')
   const rows = panel.locator('ol > li')

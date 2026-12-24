@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <title>六线猫 · 《理想》分镜审片</title>
+    <link rel="stylesheet" href="review.css" />
+    <script defer src="shots.js"></script>
+    <script defer src="review.js"></script>
+  </head>
+  <body>
+    <header>
+      <h1>六线猫 <span>/</span> 《理想》分镜审片</h1>
+      <small>REQ-010　·　04 版　/　实机截图 + 临时合成旁白</small>
+      <a href="narration.srt" download>旁白字幕 ↓</a>
+      <div class="switch">
+        <button id="wide" aria-pressed="true">B 站　16∶9</button>
+        <button id="tall" aria-pressed="false">抖音　9∶16</button>
+      </div>
+    </header>
+    <main>
+      <section class="viewer" aria-label="视频预览">
+        <div class="stage">
+          <video
+            id="landscape"
+            src="bilibili.mp4"
+            playsinline
+            preload="auto"
+            aria-label="横屏分镜"
+          ></video>
+          <video
+            id="portrait"
+            src="douyin.mp4"
+            playsinline
+            preload="auto"
+            aria-label="竖屏分镜"
+            hidden
+          ></video>
+          <p id="error" role="alert" hidden>
+            请确认两个 MP4 和本页在同一目录下，并用支持 H.264 的浏览器打开。
+          </p>
+        </div>
+        <div class="transport">
+          <button id="play">▶ 播放</button>
+          <button id="prev" title="左方向键">上一镜</button>
+          <button id="next" title="右方向键">下一镜</button>
+          <output id="clock"></output><small>/ 01:30:00</small>
+          <button id="seam" title="从入点前 1.5 秒播至入点后 1.5 秒">
+            回看接缝
+          </button>
+          <button id="mute">静音</button>
+          <button id="full">全屏</button>
+        </div>
+      </section>
+      <aside>
+        <div class="card">
+          <small id="meta"></small>
+          <h2 id="title"></h2>
+          <dl>
+            <dt>画面</dt>
+            <dd id="action"></dd>
+            <dt>接缝</dt>
+            <dd id="cut"></dd>
+            <dt>声音</dt>
+            <dd id="voice"></dd>
+          </dl>
+        </div>
+        <h3>逐镜清单 <small>点击定位　/　分 : 秒 : 帧</small></h3>
+        <nav id="list" aria-label="逐镜清单"></nav>
+      </aside>
+      <section class="timeline" aria-label="剪辑时间线">
+        <div id="chapters"></div>
+        <div class="track">
+          <div id="blocks"></div>
+          <input
+            type="range"
+            id="seek"
+            aria-label="拖动定位"
+            min="0"
+            max="2700"
+            step="1"
+            value="0"
+          />
+          <div id="head"></div>
+        </div>
+        <footer>
+          <span>空格 播放或暂停　　← → 切镜　　, . 逐帧</span
+          ><span
+            >30 FPS　/　48 kHz　·　<a href="bilibili.mp4">横屏 MP4</a>　<a
+              href="douyin.mp4"
+              >竖屏 MP4</a
+            ></span
+          >
+        </footer>
+      </section>
+    </main>
+  </body>
+</html>

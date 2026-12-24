@@ -5,7 +5,8 @@ const siteOrigin = 'https://www.liuxianmao.com'
 export const siteUrls = {
   home: `${siteOrigin}/`,
   download: `${siteOrigin}/download`,
-  editor: `${siteOrigin}/editor`
+  editor: `${siteOrigin}/editor`,
+  docs: `${siteOrigin}/docs`
 }
 
 export const schemaContext = 'https://schema.org'
