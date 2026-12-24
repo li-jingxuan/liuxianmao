@@ -10,16 +10,14 @@ import { correctionSchema, recognitionOutputSchema } from './schema.ts'
 /** SDK 可能在被截断的响应中解析出完整 JSON。显式区分协议错误与网络失败，日志不携带响应原文。 */
 export class ModelOutputError extends Error {}
 
-/** 两次请求共享模型、图片精度和隐私设置，使用不同的严格结构，禁止供应商 SDK 自动重试。 */
+/** 首轮和复核共用启动时配置的接口地址、模型、图片精度和隐私设置，使用不同的严格结构，禁止供应商 SDK 自动重试。 */
 export function createRecognitionModel(
   apiKey: string,
   modelId: string,
+  baseURL: string,
   logger?: LogWriter
 ): RecognitionModel {
-  const model = createOpenAI({
-    apiKey,
-    baseURL: 'https://api.kbsfdxc.com/codex/v1'
-  }).responses(modelId)
+  const model = createOpenAI({ apiKey, baseURL }).responses(modelId)
 
   async function request<T>(
     image: UploadedImage,

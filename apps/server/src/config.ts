@@ -10,6 +10,7 @@ import { fileURLToPath } from 'node:url'
 // src/ 和 dist/ 都在服务包根目录下。以文件位置为基准，从工作区或容器启动时都能找到同一个数据目录。
 const packageDirectory = fileURLToPath(new URL('../', import.meta.url))
 const defaultRecognitionModelId = 'gpt-6.3-astra'
+const defaultApiBaseUrl = 'https://api2.yoshub.com/v1'
 
 /** 从服务包目录读取 .env，已注入的环境变量优先。没有 .env 时仍可启动本地框架。 */
 export function loadLocalEnvironment(): void {
@@ -59,7 +60,11 @@ export async function loadDevFingerprintKey(
 export function readConfig(
   env: Partial<
     Record<
-      'PORT' | 'DATA_DIR' | 'MODEL' | 'RECOGNITION_FINGERPRINT_KEY',
+      | 'PORT'
+      | 'DATA_DIR'
+      | 'MODEL'
+      | 'API_BASE_URL'
+      | 'RECOGNITION_FINGERPRINT_KEY',
       string
     >
   >,
@@ -95,6 +100,9 @@ export function readConfig(
     dataDirectory: resolve(packageDirectory, dataDirectory ?? '.data'),
     // Compose 和本地配置都可以省略模型名或留空，统一使用服务的默认模型。
     modelId: env.MODEL?.trim() || defaultRecognitionModelId,
+    // 兼容尚未配置地址的本地和容器环境。保留网关路径前缀，由模型客户端追加 /responses。
+    apiBaseUrl:
+      env.API_BASE_URL?.trim().replace(/\/+$/, '') || defaultApiBaseUrl,
     // 显式配置始终优先。仅 --dev 可在数据库就绪后从本地数据目录补齐缺省值。
     recognitionFingerprintKey:
       env.RECOGNITION_FINGERPRINT_KEY?.trim() || undefined

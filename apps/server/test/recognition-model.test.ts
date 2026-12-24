@@ -22,11 +22,14 @@ function fixture(t: TestContext) {
   const requests = []
   const logs = []
   const queue: Response[] = []
-  t.mock.method(globalThis, 'fetch', async (_url, init) => {
+  const baseURL = 'https://example.test/gateway/v1'
+  t.mock.method(globalThis, 'fetch', async (url, init) => {
+    // 首轮和复核都应保留配置的网关前缀，且只追加一次接口路径。
+    assert.equal(String(url), `${baseURL}/responses`)
     requests.push(JSON.parse(init.body))
     return queue.shift() ?? new Response('unavailable', { status: 503 })
   })
-  const model = createRecognitionModel('test-key', 'gpt-6.3-astra', {
+  const model = createRecognitionModel('test-key', 'gpt-6.3-astra', baseURL, {
     write: (_level, _name, fields) => logs.push(fields)
   })
   function stream(delta: string, limited = false, reported = true) {

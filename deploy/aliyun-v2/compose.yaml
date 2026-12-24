@@ -41,6 +41,8 @@ services:
       PORT: '${PORT:-3100}'
       # 密钥仅注入 server 运行环境。由 server 启动时校验，避免未启用 profile 时插值失败。
       API_KEY: '${API_KEY:-}'
+      # 旧部署未设置地址时交由服务端使用默认线路，避免多处维护默认值。
+      API_BASE_URL: '${API_BASE_URL:-}'
       MODEL: '${MODEL:-}'
       # 仅供后端计算每日指纹摘要，重启保持不变。未配置时查额和提交不可用。
       RECOGNITION_FINGERPRINT_KEY: '${RECOGNITION_FINGERPRINT_KEY:-}'

@@ -163,7 +163,7 @@ BUG-104 合谱时如有局部补全，JSON 成功结果和 SSE `completed` 都�
 
 ## 运行配置与官网接入
 
-本地从 `apps/server/.env` 加载运行时配置。`PORT` 和 `DATA_DIR` 沿用 004，`API_KEY` 由服务端读取并传给 Krill 客户端。可通过 `MODEL` 指定支持图片输入和结构化输出的官渠模型，省略或留空时使用 `gpt-6.2-astra`，修改后重启服务生效。本地省略 `API_KEY` 时仍可检查基础服务，识谱请求返回 `503 MODEL_UNAVAILABLE`。容器启动须提供非空密钥，密钥只在运行时注入 `server`。测试使用模拟模型。 [004 配置与部署](../REQ-v2.0-004-轻量服务器基础框架/README.md#配置与本地启动)
+本地从 `apps/server/.env` 加载运行时配置。`PORT` 和 `DATA_DIR` 沿用 004。`API_BASE_URL` 指定模型基础地址，默认 `https://api2.yoshub.com/v1`；`API_KEY` 填写对应密钥。`MODEL` 指定支持图片输入和结构化输出的模型，默认 `gpt-6.3-astra`。地址和模型名省略或留空时使用默认值，修改后重启服务生效。本地省略 `API_KEY` 时仍可检查基础服务，识谱请求返回 `503 MODEL_UNAVAILABLE`。容器启动须提供非空密钥，密钥只在运行时注入 `server`。测试使用模拟模型。 [004 配置与部署](../REQ-v2.0-004-轻量服务器基础框架/README.md#配置与本地启动)
 
 官网的 Nginx 将 `/api/score-recognition` 和 `/api/score-recognition/files/` 转发到宿主机回环 `127.0.0.1:3100`。上传、SSE 和取件共用官网 HTTPS 地址。代理请求体上限为 52 MiB，识谱路径禁用上传与响应缓冲。[REQ-v2.0-012](../REQ-v2.0-012-AI图片识谱持久化任务队列与并发控制/technical-design.md#官网共享编辑器与代理)已将仓库内识谱上传路径的 `proxy_read_timeout` 设为 61 分钟，仅做静态检查，未部署。 [004 部署接点](../REQ-v2.0-004-轻量服务器基础框架/README.md#仓库部署接点)
 

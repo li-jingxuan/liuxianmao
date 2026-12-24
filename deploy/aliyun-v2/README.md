@@ -28,6 +28,8 @@ bash /opt/liuxianmao/deploy.sh v2.0 all
 
 ## AI 图片识谱配置
 
+识谱模型的基础地址默认是 `https://api2.yoshub.com/v1`。如需切换，在部署仓库根目录 `.env` 或进程环境中设置 `API_BASE_URL`（不含 `/responses`），确认 `API_KEY` 与地址匹配后重新部署 `server`。
+
 启用识谱时，除模型的 `API_KEY` 外，需在服务端环境设置独立的 `RECOGNITION_FINGERPRINT_KEY`。可用 `openssl rand -hex 32` 生成一次并跨重启复用，日内更换会改变当日浏览器指纹摘要。密钥缺失时已登录用户查额、上传返回 503，原有有效链接仍可下载。配置项见[服务端示例](../../apps/server/.env.example)。
 
 首次发布此版本时同步更新官网、服务端和宿主机 [Nginx 配置](./nginx.conf)，确认 `/api/score-recognition/quota` 转发到服务端，查询和上传均保留 Cookie 与 `X-Recognition-Fingerprint`。服务启动自动执行 `0002_recognition_requests` 迁移。验收步骤见 [REQ-v2.0-011](../../docs/v2/features/REQ-v2.0-011-AI图片识谱登录与每日额度/README.md)。

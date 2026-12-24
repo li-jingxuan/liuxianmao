@@ -80,8 +80,14 @@ async function startServer(): Promise<void> {
   const container = args.includes('--container')
   const development = args.includes('--dev')
   if (!container) loadLocalEnvironment()
-  const { host, port, dataDirectory, modelId, recognitionFingerprintKey } =
-    readConfig(process.env, args)
+  const {
+    host,
+    port,
+    dataDirectory,
+    modelId,
+    apiBaseUrl,
+    recognitionFingerprintKey
+  } = readConfig(process.env, args)
   const apiKey = process.env.API_KEY?.trim()
   if ((container || process.env.API_KEY !== undefined) && !apiKey) {
     throw new Error('API_KEY 不能为空。')
@@ -155,7 +161,7 @@ async function startServer(): Promise<void> {
         artifacts,
         quota,
         model: apiKey
-          ? createRecognitionModel(apiKey, modelId, logger)
+          ? createRecognitionModel(apiKey, modelId, apiBaseUrl, logger)
           : undefined,
         shutdownSignal: stopping.signal
       }

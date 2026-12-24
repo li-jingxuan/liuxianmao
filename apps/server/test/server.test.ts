@@ -39,6 +39,11 @@ test('开发和容器解析端口、数据目录、模型与指纹摘要配置',
   assert.equal(defaults.port, 3100)
   assert.equal(defaults.dataDirectory, join(serverDirectory, '.data'))
   assert.equal(defaults.modelId, 'gpt-6.3-astra')
+  assert.equal(defaults.apiBaseUrl, 'https://api2.yoshub.com/v1')
+  assert.equal(
+    readConfig({ API_BASE_URL: ' ' }, []).apiBaseUrl,
+    defaults.apiBaseUrl
+  )
   assert.equal(readConfig({ MODEL: ' ' }, []).modelId, defaults.modelId)
   assert.equal(defaults.recognitionFingerprintKey, undefined)
   assert.equal(
@@ -55,6 +60,7 @@ test('开发和容器解析端口、数据目录、模型与指纹摘要配置',
         PORT: '4200',
         DATA_DIR: dataDirectory,
         MODEL: ' custom-vision-model ',
+        API_BASE_URL: ' https://example.test/gateway/v1/ ',
         RECOGNITION_FINGERPRINT_KEY: '  test-key  '
       },
       ['--container']
@@ -64,6 +70,7 @@ test('开发和容器解析端口、数据目录、模型与指纹摘要配置',
       port: 4200,
       dataDirectory,
       modelId: 'custom-vision-model',
+      apiBaseUrl: 'https://example.test/gateway/v1',
       recognitionFingerprintKey: 'test-key'
     }
   )
