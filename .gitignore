@@ -17,6 +17,7 @@ build
 /.trae/skills/
 /artifacts/
 /output/
+/apps/server/.output/
 
 # env
 .env

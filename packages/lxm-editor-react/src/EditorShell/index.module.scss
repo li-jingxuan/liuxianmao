@@ -37,6 +37,18 @@
   > [data-recognition-panel] {
     grid-area: 1 / 2;
   }
+  // 预览借用两列；保持原稿 DOM 和滚动尺寸，隐藏后阻断焦点与指针，返回时不重建属性草稿。
+  &[data-audio-preview='true'] {
+    --sidebar-column-width: var(--sidebar-width);
+    > [data-score-viewport],
+    > .scoreScrollbars,
+    > .scoreZoom,
+    > [data-music-text-sidebar] {
+      visibility: hidden;
+      opacity: 0;
+      pointer-events: none;
+    }
+  }
   &[data-layout='compact'],
   &[data-layout='narrow'] {
     --sidebar-column-width: 0px;

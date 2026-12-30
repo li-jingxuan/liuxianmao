@@ -47,6 +47,7 @@ export interface ILXMSystemLayoutOptions {
   systemWidth: number
   systemGapY: number
   density: ILXMLayoutDensity
+  presentationMeasureLimit?: number
   /** 第一小节之前的领域边界；只会投影到第一条 system。 */
   startBarline: ILXMTrackStartBarlineType
   /** 技巧与拍点共享横向空间，在自动断行前参与最小列宽计算。 */
@@ -506,16 +507,26 @@ export const layoutSystems = (
     pendingWidth = 0
   }
 
+  // 只允许展示层提前换行，不能突破原有紧凑上限或最小列宽；非法配置回退原规则。
+  const limit = options.presentationMeasureLimit
+  const presentationLimit =
+    options.purpose === 'presentation' &&
+    limit &&
+    Number.isSafeInteger(limit) &&
+    limit > 0
+      ? limit
+      : Infinity
   measures.forEach((measure, index) => {
     const candidate = planPending([...pendingMeasures, { measure, index }])
     const widthLimit =
       index === measures.length - 1 ? finalStaffWidthLimit : staffWidthLimit
     if (
       pendingMeasures.length > 0 &&
-      (options.density === 'compact'
-        ? candidate.length > LXM_COMPACT_SYSTEM_MAX_MEASURES ||
-          pendingMinimum(candidate) > widthLimit
-        : pendingTotal(candidate) > widthLimit)
+      (candidate.length > presentationLimit ||
+        (options.density === 'compact'
+          ? candidate.length > LXM_COMPACT_SYSTEM_MAX_MEASURES ||
+            pendingMinimum(candidate) > widthLimit
+          : pendingTotal(candidate) > widthLimit))
     ) {
       flushSystem('wrapped')
       pendingMeasures = planPending([{ measure, index }])
@@ -525,8 +536,10 @@ export const layoutSystems = (
     pendingWidth = pendingTotal(pendingMeasures)
   })
 
-  // 只有遍历完成后仍待提交的这一行才是真正的末行。末行无论包含几个小节，都按
-  // 内容密度限制拉伸，避免两个短小节同样被过度铺满。
-  flushSystem('final')
+  // 定行展示恰好填满一行时与前行对齐。未指定上限的编辑器、导出及不足一行的尾奏
+  // 保留原来的稀疏排版，避免两个短小节被过度铺满。
+  flushSystem(
+    pendingMeasures.length === presentationLimit ? 'wrapped' : 'final'
+  )
   return systems
 }

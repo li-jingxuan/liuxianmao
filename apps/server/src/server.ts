@@ -4,6 +4,12 @@ import { createServer } from 'node:http'
 import { fileURLToPath } from 'node:url'
 import { sql } from 'drizzle-orm'
 import Koa from 'koa'
+import { audioChannel } from './audio-to-lxmscore/model.ts'
+import {
+  createAudioRuntime,
+  lockDirectory,
+  type AudioRuntime
+} from './audio-to-lxmscore/runner.ts'
 import { createAuth } from './auth/service.ts'
 import { aliyunChannels } from './auth/channels.ts'
 import { proxyAddress } from './auth/routes.ts'
@@ -86,6 +92,7 @@ async function startServer(): Promise<void> {
     dataDirectory,
     modelId,
     apiBaseUrl,
+    audioRecognition,
     recognitionFingerprintKey
   } = readConfig(process.env, args)
   const apiKey = process.env.API_KEY?.trim()
@@ -101,16 +108,27 @@ async function startServer(): Promise<void> {
   const stopping = new AbortController()
   // 路由通过闭包读取最新状态。启动完成后置为 true，收到停机信号时立即清零。
   let accepting = false
+  let owner: ReturnType<typeof lockDirectory> | undefined
+  let audio: AudioRuntime | undefined
 
   try {
     // 生产只安装运行依赖。等本地开发启动时再加载终端中间件。
     const devRequestLogger = development
       ? await createDevRequestLogger()
       : undefined
+    owner = lockDirectory(dataDirectory)
     database = openDatabase(dataDirectory)
     const { db } = database
     // 只有迁移成功后才开始监听，避免并发请求读到尚未就绪的 schema。
     runMigrations(database)
+    audio = await createAudioRuntime(
+      dataDirectory,
+      database.sqlite,
+      modelQueue,
+      logger,
+      stopping.signal,
+      audioChannel(apiKey, modelId, apiBaseUrl, audioRecognition)
+    )
     const channels = aliyunChannels(process.env)
     // 开发时一次性提示通道配置。只列出缺失的变量名，不打印密钥、签名或 SDK 对象。
     // 初始化成功仅表示配置齐全，启动时不向阿里云发码或验证权限。
@@ -147,6 +165,7 @@ async function startServer(): Promise<void> {
     // 额度和成品使用同一个连接，发布时才能在同一事务中完成登记和结算。
     if (quotaKey) quota = createRecognitionQuota(database.sqlite, quotaKey)
     const app = createApp({
+      audio,
       auth,
       localAuth: development,
       trustedProxy: container ? proxyAddress() : '127.0.0.1',
@@ -172,7 +191,10 @@ async function startServer(): Promise<void> {
     server.listen(port, host)
     await listening
   } catch (error) {
+    stopping.abort()
+    await audio?.close()
     database?.sqlite.close()
+    owner?.close()
     // 端口冲突可安全记录监听地址，方便定位残留进程。其余异常沿用固定文案，避免泄露运行数据。
     const code =
       error instanceof Error && 'code' in error && error.code === 'EADDRINUSE'
@@ -193,6 +215,7 @@ async function startServer(): Promise<void> {
   let cleanup: Promise<void> | undefined
   function cleanupExpired(): void {
     if (cleanup) return
+    audio?.scan()
     try {
       auth.cleanup()
     } catch {
@@ -242,11 +265,13 @@ async function startServer(): Promise<void> {
     async function finishShutdown(error?: Error): Promise<void> {
       // 回收任务可能在等磁盘操作。让它结束后再关库，否则文件已删时来不及删除对应记录。
       await cleanup
+      await audio?.close()
       clearTimeout(forceClose)
       process.off('SIGINT', onInterrupt)
       process.off('SIGTERM', onTerminate)
       try {
         database?.sqlite.close()
+        owner?.close()
         if (error) throw error
         logger.write('info', 'server.stopped')
       } catch {

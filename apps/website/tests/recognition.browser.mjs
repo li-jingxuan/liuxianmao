@@ -284,7 +284,7 @@ try {
   await panel.getByRole('button', { name: /额度说明|次数说明/ }).hover()
   await page.getByRole('tooltip').filter({ hasText: '北京时间' }).waitFor()
   const launcher = page.getByRole('button', {
-    name: 'AI 图片识谱',
+    name: 'AI 识谱',
     exact: true
   })
   assert.equal((await panel.boundingBox()).width, 272)
@@ -300,7 +300,7 @@ try {
   await launcher.and(page.locator(':focus')).waitFor()
   // 面板收起后，键盘回焦和鼠标悬停都能看到图标的用途，移出时提示消失。
   const tip = (text) => page.getByRole('tooltip').filter({ hasText: text })
-  const imageTip = tip('AI 图片识谱')
+  const imageTip = tip('AI 识谱')
   await imageTip.waitFor()
   await launcher.blur()
   const historyButton = page.getByRole('button', {
@@ -380,7 +380,7 @@ try {
   await tip('操作历史').waitFor({ state: 'hidden' })
   await capture('history')
   assert.ok(await panel.isHidden())
-  await page.getByRole('button', { name: 'AI 图片识谱', exact: true }).click()
+  await page.getByRole('button', { name: 'AI 识谱', exact: true }).click()
   await button('取消转换').click()
   const cancelDialog = page.getByRole('dialog', { name: '取消本次转换？' })
   await cancelDialog.getByRole('button', { name: '继续转换' }).click()

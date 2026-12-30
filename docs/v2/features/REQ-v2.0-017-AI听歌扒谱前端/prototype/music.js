@@ -1,6 +1,6 @@
 // 原创的 16 小节示例。每节 4 拍，120 BPM。用同一组音符绘制、试听、生成样件。
 // 保留原曲小节索引作时间锚点，截取后只重排显示序号。
-const song = [
+const melody = [
   '135653',
   '235432',
   '613532',
@@ -18,7 +18,26 @@ const song = [
   '235423',
   '321231'
 ]
+// 长曲沿用原示例的四小节乐句，扩展为十段；前四段与原稿一致，短曲保留原尾奏。
+// 试听、谱面和下载按同一绝对小节取材，不能只延长波形而让后面的音符或和弦为空。
+const phrases = [0, 1, 2, 3, 1, 2, 0, 1, 2, 3]
+const expand = (items) => phrases.flatMap((i) => items.slice(i * 4, i * 4 + 4))
+const song = expand(melody)
 const sections = ['前奏', '主歌', '副歌', '尾奏']
+const extendedSections = [
+  '前奏',
+  '主歌 A',
+  '副歌 A',
+  '间奏 A',
+  '主歌 B',
+  '副歌 B',
+  '间奏 B',
+  '主歌 C',
+  '副歌 C',
+  '尾奏'
+]
+const sectionNames = (end) =>
+  end > melody.length ? extendedSections : sections
 const starts = [0, 480, 960, 1920, 2400, 2880]
 const pitches = [0, 2, 4, 5, 7, 9, 11]
 const tuning = [64, 59, 55, 50, 45, 40]
@@ -33,7 +52,7 @@ const diagrams = {
   Em: '022000',
   B: 'x24442'
 }
-const harmony = [0, 1, 2, 3, 0, 1, 2, 3, 0, 2, 3, 1, 2, 3, 1, 0]
+const harmony = expand([0, 1, 2, 3, 0, 1, 2, 3, 0, 2, 3, 1, 2, 3, 1, 0])
 const shapes = {
   C: ['C', 'G', 'Am', 'F'],
   D: ['D', 'A', 'Bm', 'G'],
@@ -43,7 +62,10 @@ const questions = [
   { bar: 5, index: 3, guess: 5, reason: '尾音被和声盖住' },
   { bar: 10, index: 2, guess: 6, reason: '人声和伴奏重叠' }
 ]
-const time = (seconds) => `00:${String(seconds).padStart(2, '0')}`
+const time = (seconds) =>
+  [Math.floor(seconds / 60), seconds % 60]
+    .map((n) => String(n).padStart(2, '0'))
+    .join(':')
 const seq = (count, fn) =>
   Array.from({ length: count }, (_, i) => fn(i)).join('')
 function instrument(settings) {
@@ -172,7 +194,7 @@ function scoreFile(start, end, settings) {
       timeSignature: { numerator: 4, denominator: 4 },
       barline: 'single',
       ...(m === 0 || bar % 4 === 0
-        ? { sectionLabel: sections[Math.floor(bar / 4)] }
+        ? { sectionLabel: sectionNames(end)[Math.floor(bar / 4)] }
         : {}),
       tuplets: [],
       lyrics: [],
@@ -215,19 +237,41 @@ function scoreFile(start, end, settings) {
 }
 
 // 合成对听。用持续音模拟旋律参考，用基频和衰减泛音模拟拨弦。每次只响一份。
-let audio, voice, stopTimer
+let audio, voice
+const scheduled = new Set()
 function silence() {
-  clearTimeout(stopTimer)
+  // 切场景、跳转、单节和全谱互切时连尚未起音的振荡器一起撤销。
+  // 先解除结束回调，防止旧任务的结束事件重开循环或中止新一轮播放。
+  for (const osc of scheduled) {
+    osc.onended = null
+    osc.stop()
+    osc.disconnect()
+  }
+  scheduled.clear()
   voice?.disconnect()
   voice = null
 }
-function listen(bar, settings, source, finish) {
+function listen(start, end, settings, source, finish) {
   silence()
   audio ??= new AudioContext()
   audio.resume()
   voice = audio.createGain()
   voice.connect(audio.destination)
-  const origin = audio.currentTime + 0.02
+  // 离线样曲最多 40 小节，整段一次性排入同一个音频时钟。只在开头预留准备时间，
+  // 后续小节使用相同起点算绝对时间，页面绘制和定时器延迟都不插入节间静音。
+  const origin = audio.currentTime + 0.04
+  let last
+  for (let bar = start; bar < end; bar++) {
+    last = scheduleBar(bar, settings, source, origin + (bar - start) * 2)
+  }
+  const output = voice
+  last.onended = () => {
+    if (voice === output) finish()
+  }
+  return origin
+}
+function scheduleBar(bar, settings, source, origin) {
+  let last
   for (const { tick, rhythm, midi } of measure(bar, settings, source).notes) {
     const at = origin + tick / 1920,
       length = rhythm.base === 'quarter' ? 0.5 : 0.25
@@ -244,9 +288,12 @@ function listen(bar, settings, source, finish) {
       if (source) env.gain.setValueAtTime(volume * 0.85, at + length - 0.045)
       env.gain.exponentialRampToValueAtTime(0.0001, at + length)
       osc.connect(env).connect(voice)
+      scheduled.add(osc)
+      osc.onended = () => scheduled.delete(osc)
+      last = osc
       osc.start(at)
       osc.stop(at + length)
     }
   }
-  stopTimer = setTimeout(finish, 2000)
+  return last
 }

@@ -50,6 +50,7 @@ export const reconcileExpandedHistoryIds = (
 
 export interface EditorHistoryRailProps {
   recognition?: {
+    label?: string
     open: boolean
     panelId: string
     onToggle: () => void
@@ -86,10 +87,10 @@ export const EditorHistoryRail = ({
         trigger={['hover', 'focus']}
         title={
           disabled
-            ? '试听期间无法打开 AI 图片识谱'
+            ? `试听期间无法打开 ${recognition.label ?? 'AI 图片识谱'}`
             : recognition.open
               ? null
-              : 'AI 图片识谱'
+              : (recognition.label ?? 'AI 图片识谱')
         }
       >
         <span className={styles.railTrigger}>
@@ -97,7 +98,7 @@ export const EditorHistoryRail = ({
             ref={recognitionRef}
             type='button'
             className={styles.railButton}
-            aria-label='AI 图片识谱'
+            aria-label={recognition.label ?? 'AI 图片识谱'}
             disabled={disabled}
             aria-expanded={recognition.open}
             aria-controls={recognition.panelId}

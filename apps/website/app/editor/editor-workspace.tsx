@@ -10,6 +10,7 @@ import {
   useAccountEntry
 } from '../../components/marketing/account/account-entry'
 import { websiteEditorResources } from '../../lib/editor/resources'
+import { request } from '../../lib/http/client'
 import { createWorkspaceRecognition } from '../../lib/score-recognition/workspace'
 import {
   resetWebsiteEditorSession,
@@ -52,6 +53,8 @@ export function EditorWorkspace({ learningOpen }: { learningOpen: boolean }) {
       session={websiteEditorSession}
       resources={websiteEditorResources}
       scoreRecognition={recognition.host}
+      // 音频按有效账号隔离。图片允许同账号重新登录后继续取件，音频失效则立即清除本地原音和手改。
+      audioRecognition={{ userId: user?.id, login, expire, request }}
       navigation={{
         homeHref: '/',
         headerExtra: <AccountControls compact account={account} />,

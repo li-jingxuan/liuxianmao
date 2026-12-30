@@ -1,6 +1,7 @@
 import type { RecognitionDependencies } from '../image-to-lxmscore/types.ts'
 import type { LogRequestError } from '../logger-types.ts'
 import type { createAuth } from '../auth/service.ts'
+import type { AudioRuntime } from '../audio-to-lxmscore/runner.ts'
 
 /** 只在 requireAuth 之后使用。原始 Cookie 仅由请求读取，不能放到可序列化的状态里。 */
 export interface AuthenticatedState {
@@ -16,5 +17,6 @@ export interface RouteDependencies {
   checkDatabase: () => void
   isAccepting: () => boolean
   recognition?: RecognitionDependencies
+  audio?: AudioRuntime
   logRequestError?: LogRequestError
 }

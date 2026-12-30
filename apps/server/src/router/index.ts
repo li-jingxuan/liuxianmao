@@ -1,4 +1,5 @@
 import Router from '@koa/router'
+import { audioRouter } from '../audio-to-lxmscore/routes.ts'
 import { registerAuthRoutes } from '../auth/routes.ts'
 import { createRecognitionRouter } from '../image-to-lxmscore/routes.ts'
 import {
@@ -49,5 +50,6 @@ export function createRouter(options: RouteDependencies): Router {
   registerAuthRoutes(router, options)
   // 挂载已带前缀的识谱路由，继续由主路由的 allowedMethods 处理 OPTIONS 和 405。
   router.use(createRecognitionRouter(options).routes())
+  if (options.audio) router.use(audioRouter(options, options.audio).routes())
   return router
 }

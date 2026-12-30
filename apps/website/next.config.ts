@@ -23,9 +23,18 @@ if (process.env.NODE_ENV === 'development') {
   const server = `http://127.0.0.1:${port}`
   const auth = '/api/auth/:path*'
   const recognition = '/api/score-recognition'
+  const audio = '/api/audio-recognition/jobs'
+  // 仅转发约定的三条路径；任务按 Cookie 归属，单条读取和删除由服务端再次鉴权。
+  const audioId = `${audio}/:id([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})`
   const target = `${server}${recognition}`
   nextConfig.rewrites = async () => [
     { source: auth, destination: `${server}${auth}` },
+    { source: audio, destination: `${server}${audio}` },
+    { source: audioId, destination: `${server}${audio}/:id` },
+    {
+      source: `${audioId}/events`,
+      destination: `${server}${audio}/:id/events`
+    },
     { source: recognition, destination: target },
     { source: `${recognition}/quota`, destination: `${target}/quota` },
     {
@@ -41,7 +50,12 @@ if (process.env.NODE_ENV === 'development') {
   }
   // 地址中的随机编号就是取件凭证，开发访问日志也跳过该路径。
   nextConfig.logging = {
-    incomingRequests: { ignore: [/^\/api\/score-recognition\/files\//] }
+    incomingRequests: {
+      ignore: [
+        /^\/api\/score-recognition\/files\//,
+        /^\/api\/audio-recognition\//
+      ]
+    }
   }
 }
 

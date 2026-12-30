@@ -90,6 +90,7 @@ export const buildLayout = (
     systemWidth,
     systemGapY,
     density: options.density ?? LXM_LAYOUT_DEFAULT_DENSITY,
+    presentationMeasureLimit: options.presentationMeasureLimit,
     startBarline: track.startBarline,
     musicTextMetrics: options.musicTextMetrics,
     techniqueInsets: buildTechniqueInsets(track),
@@ -167,6 +168,8 @@ export * from './music-text/music-text-layout'
 export * from './music-text/chord-display'
 
 export * from './music-text/numbered-notation-layout'
+export { translateNumberedMark } from './music-text/numbered-mark-layout'
+export { getMeasureContentBottom } from './rhythm/rhythm-bounds'
 export * from './structure/page-layout'
 export * from './music-text/numbered-input-layout'
 export * from './music-text/lyric-placeholder-layout'

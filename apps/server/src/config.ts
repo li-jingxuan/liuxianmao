@@ -12,6 +12,8 @@ const packageDirectory = fileURLToPath(new URL('../', import.meta.url))
 const defaultRecognitionModelId = 'gpt-6.3-astra'
 const defaultApiBaseUrl = 'https://api2.yoshub.com/v1'
 
+export type AudioRecognitionMode = 'off' | 'verified' | 'local-test'
+
 /** 从服务包目录读取 .env，已注入的环境变量优先。没有 .env 时仍可启动本地框架。 */
 export function loadLocalEnvironment(): void {
   try {
@@ -38,9 +40,11 @@ export async function loadDevFingerprintKey(
         mode: 0o600
       })
     } catch (error) {
-      if (
-        !(error instanceof Error && 'code' in error && error.code === 'EEXIST')
-      )
+      if (!(
+        error instanceof Error &&
+        'code' in error &&
+        error.code === 'EEXIST'
+      ))
         throw error
     }
   }
@@ -64,6 +68,8 @@ export function readConfig(
       | 'DATA_DIR'
       | 'MODEL'
       | 'API_BASE_URL'
+      | 'AUDIO_RECOGNITION_ENABLED'
+      | 'NODE_ENV'
       | 'RECOGNITION_FINGERPRINT_KEY',
       string
     >
@@ -93,10 +99,24 @@ export function readConfig(
     throw new Error('容器启动须显式指定绝对 DATA_DIR 路径。')
   }
 
+  // 只接受显式 true；缺省、空值或拼写错误都不授权发送音频，也不阻断图片服务。
+  // 常规启动也会读本机 .env 并监听回环，因此必须同时核对 --dev 和实际监听地址。
+  const host = isContainer ? '0.0.0.0' : '127.0.0.1'
+  let audioRecognition: AudioRecognitionMode = 'off'
+  if (env.AUDIO_RECOGNITION_ENABLED?.trim() === 'true') {
+    audioRecognition =
+      isDevelopment &&
+      host === '127.0.0.1' &&
+      env.NODE_ENV?.trim().toLowerCase() !== 'production'
+        ? 'local-test'
+        : 'verified'
+  }
+
   // 本地相对路径按包根解析，容器传入的绝对挂载路径仍指向原目录。
   return {
     port,
-    host: isContainer ? '0.0.0.0' : '127.0.0.1',
+    host,
+    audioRecognition,
     dataDirectory: resolve(packageDirectory, dataDirectory ?? '.data'),
     // Compose 和本地配置都可以省略模型名或留空，统一使用服务的默认模型。
     modelId: env.MODEL?.trim() || defaultRecognitionModelId,

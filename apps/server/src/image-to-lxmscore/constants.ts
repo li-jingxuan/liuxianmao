@@ -16,9 +16,6 @@ export const recognitionHeartbeatMs = 15_000
 export const recognitionSilenceTimeoutMs = 60_000
 export const recognitionProxyTimeoutMs = recognitionTimeoutMs + 60_000
 
-// 单进程内首轮每页和定向复核共用同一组模型名额，与上传方式、用户和批次数无关。
-export const maxModelConcurrency = 30
-
 // 全批最多复核一次。排队与调用共用复核预算，剩余不足一次短补丁时跳过，留出发布时间。
 export const reviewTimeoutMs = 90_000
 export const reviewMinimumMs = 15_000

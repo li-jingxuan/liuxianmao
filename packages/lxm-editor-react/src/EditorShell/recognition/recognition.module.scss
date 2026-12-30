@@ -98,6 +98,10 @@
       ),
       var(--brand);
     background-size: 100% calc(56px + var(--art-height) + 38px);
+    // 双入口多出页签高度，渐变仍应完整覆盖原图片插图；未启用音频的宿主维持旧尺寸。
+    &[data-dual='true'] {
+      background-size: 100% calc(56px + var(--art-height) + 104px);
+    }
     background-repeat: no-repeat;
     header {
       border: 0;

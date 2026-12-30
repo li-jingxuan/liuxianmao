@@ -2,6 +2,7 @@ import { sql } from 'drizzle-orm'
 import {
   check,
   index,
+  uniqueIndex,
   integer,
   sqliteTable,
   text
@@ -23,6 +24,70 @@ export const users = sqliteTable(
   },
   (t) => [
     check('auth_contact', sql`${t.phone} IS NOT NULL OR ${t.email} IS NOT NULL`)
+  ]
+)
+
+/** 一行同时决定取件权和额度。隐藏历史不能删除成功计量，重启也不能重置截止时间。 */
+export const audioJobs = sqliteTable(
+  'audio_jobs',
+  {
+    id: text('id').primaryKey(),
+    user_id: text('user_id')
+      .notNull()
+      .references(() => users.id),
+    job_id: text('job_id').notNull(),
+    sample_rate: integer('sample_rate').notNull(),
+    valid_frames: integer('valid_frames').notNull(),
+    start_frame: integer('start_frame').notNull(),
+    end_frame: integer('end_frame').notNull(),
+    seconds: integer('seconds').notNull(),
+    status: text('status', {
+      enum: [
+        'queued',
+        'running',
+        'succeeded',
+        'failed',
+        'timed_out',
+        'cancelled'
+      ]
+    }).notNull(),
+    stage: text('stage', {
+      enum: ['analyzing', 'recognizing', 'building', 'validating']
+    }),
+    run_version: integer('run_version').notNull().default(0),
+    error_code: text('error_code'),
+    created_at: integer('created_at').notNull(),
+    deadline_at: integer('deadline_at').notNull(),
+    finished_at: integer('finished_at'),
+    expires_at: integer('expires_at'),
+    deleted_at: integer('deleted_at'),
+    result_bytes: integer('result_bytes')
+  },
+  (t) => [
+    uniqueIndex('audio_owner_job').on(t.user_id, t.job_id),
+    uniqueIndex('audio_owner_active')
+      .on(t.user_id)
+      .where(sql`status IN ('queued','running')`),
+    index('audio_history').on(t.user_id, t.created_at, t.id),
+    index('audio_queue').on(t.status, t.created_at, t.id),
+    index('audio_expiration').on(t.expires_at),
+    index('audio_retention').on(t.finished_at),
+    check(
+      'audio_frames',
+      sql`sample_rate>0 AND valid_frames BETWEEN 1 AND 600*sample_rate AND start_frame>=0 AND end_frame>start_frame AND end_frame<=valid_frames AND seconds=(end_frame-start_frame+sample_rate-1)/sample_rate`
+    ),
+    check(
+      'audio_state',
+      sql`status IN ('queued','running','succeeded','failed','timed_out','cancelled') AND (stage IS NOT NULL)=(status='running') AND (stage IS NULL OR stage IN ('analyzing','recognizing','building','validating')) AND run_version>=0 AND (error_code IS NOT NULL)=(status IN ('failed','timed_out'))`
+    ),
+    check(
+      'audio_lifetime',
+      sql`deadline_at=created_at+3600000 AND (finished_at IS NULL)=(status IN ('queued','running')) AND (finished_at IS NULL OR finished_at>=created_at) AND (deleted_at IS NULL OR finished_at IS NOT NULL) AND (expires_at IS NOT NULL)=(status='succeeded') AND (expires_at IS NULL OR expires_at=finished_at+86400000)`
+    ),
+    check(
+      'audio_result',
+      sql`result_bytes IS NULL OR (status='succeeded' AND result_bytes BETWEEN 1 AND 16777216)`
+    )
   ]
 )
 

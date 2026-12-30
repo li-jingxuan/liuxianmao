@@ -37,17 +37,26 @@ const targets = [
     pattern:
       /^(\s*location = \/api\/score-recognition \{[^{}]*?^\s*proxy_read_timeout )\d+s(?=;)/gm,
     value: `${recognitionProxyTimeoutMs / 1000}s`
+  },
+  {
+    path: 'deploy/aliyun-v2/nginx.conf',
+    pattern:
+      /^(\s*location \^~ \/api\/audio-recognition\/jobs \{[^{}]*?^\s*proxy_read_timeout )\d+s(?=;)/gm,
+    value: `${recognitionProxyTimeoutMs / 1000}s`
   }
 ]
 
 const changes = []
 for (const { path, pattern, value } of targets) {
   const url = new URL(`../${path}`, import.meta.url)
-  const source = await readFile(url, 'utf8')
+  // 图片与音频位于同一配置文件。叠加两处更新，避免后一次写入覆盖前一次。
+  const pending = changes.find((change) => change.path === path)
+  const source = pending?.updated ?? (await readFile(url, 'utf8'))
   if (Array.from(source.matchAll(pattern)).length !== 1)
     throw new Error(`无法唯一定位识谱超时配置：${path}`)
   const updated = source.replace(pattern, (_, prefix) => prefix + value)
-  if (updated !== source) changes.push({ path, url, updated, value })
+  if (pending) pending.updated = updated
+  else if (updated !== source) changes.push({ path, url, updated, value })
 }
 for (const { path, url, updated, value } of changes) {
   if (check) {

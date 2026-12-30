@@ -19,6 +19,7 @@ import type {
 } from './editor-integration.js'
 import type { EditorHost } from './editor-host.js'
 import type { ScoreRecognition } from './score-recognition.js'
+import type { AudioTransport } from './EditorShell/audio/use-audio-session.js'
 import page from './editor-page.module.scss'
 
 // 保留工作区既有色彩和 Ant Design 控件密度。配置仅作用于编辑器子树和它打开的 Portal。
@@ -64,6 +65,13 @@ export interface LxmEditorProps {
   host?: EditorHost
   /** 提供完整的识谱和成品保存能力后才显示入口，默认保持离线工作台。 */
   scoreRecognition?: ScoreRecognition
+  /** 官网在图片识谱旁启用音频任务；离线宿主不传，不读取账号或请求音频接口。 */
+  audioRecognition?: {
+    userId?: string
+    login: () => void
+    expire: () => void
+    request: AudioTransport
+  }
   toolbar?: LxmEditorToolbar
   navigation?: LxmEditorNavigation
   resources?: LxmEditorResources

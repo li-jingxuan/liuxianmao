@@ -198,6 +198,7 @@ function CancelConversion({ batch }: { batch: RecognitionBatch }) {
 }
 
 interface PanelProps {
+  modes?: React.ReactNode
   id: string
   open: boolean
   batch: RecognitionBatch
@@ -206,6 +207,7 @@ interface PanelProps {
 }
 
 export function RecognitionPanel({
+  modes,
   id,
   open,
   batch,
@@ -441,6 +443,7 @@ export function RecognitionPanel({
     <aside
       data-recognition-panel
       data-intro={showGate && (gate === 'guest' || gate === 'first')}
+      data-dual={!!modes}
       id={id}
       className={styles.panel}
       hidden={!open}
@@ -459,12 +462,13 @@ export function RecognitionPanel({
       <header>
         <h2 id={`${id}-title`} tabIndex={-1}>
           <RecognitionIcon size={21} />
-          AI 图片识谱
+          {modes ? 'AI 识谱' : 'AI 图片识谱'}
         </h2>
         <button type='button' aria-label='收起图片识谱' onClick={onClose}>
           <ChevronLeft size={18} />
         </button>
       </header>
+      {modes}
       {showGate && gate && access ? (
         <AccessGate
           phase={gate}

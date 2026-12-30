@@ -77,6 +77,8 @@ export interface ILXMLayoutOptions {
   systemGapY?: number
   /** 小节与 beat column 的横向排版密度；省略时使用 comfortable。 */
   density?: ILXMLayoutDensity
+  /** 只读展示可进一步限制每行小节数；编辑、导出等未指定的调用维持原有断行。 */
+  presentationMeasureLimit?: number
   // TODO 下面是和弦符号、歌词和简谱预留的 BeatId 对应的宽度，当前版本不靠谱
   // widthContributors?: ILXMColumnWidthContributors;
 }
@@ -161,10 +163,7 @@ export interface ILXMRepeatEndingSegmentLayout {
 }
 
 export type ILXMTechniqueContinuation =
-  | 'none'
-  | 'fromPrevious'
-  | 'toNext'
-  | 'both'
+  'none' | 'fromPrevious' | 'toNext' | 'both'
 
 /** 页面直接消费 SVG path；任何弧线、波浪或箭头计算都留在核心 layout。 */
 export interface ILXMTechniquePathLayout {
@@ -434,8 +433,7 @@ export interface ILXMBarlineLayout {
 }
 
 export type ILXMBarlinePartLayout =
-  | ILXMBarlineLinePartLayout
-  | ILXMBarlineDotPartLayout
+  ILXMBarlineLinePartLayout | ILXMBarlineDotPartLayout
 export interface ILXMBarlineLinePartLayout {
   kind: 'line'
   x: number
@@ -474,8 +472,7 @@ export interface ILXMPartialBeamSegmentLayout extends ILXMBeamSegmentBase {
 
 /** 连梁布局 */
 export type ILXMBeamSegmentLayout =
-  | ILXMSharedBeamSegmentLayout
-  | ILXMPartialBeamSegmentLayout
+  ILXMSharedBeamSegmentLayout | ILXMPartialBeamSegmentLayout
 
 /** 单个附点的中心坐标；渲染器据此绘制圆点或对应字形。 */
 export interface ILXMDurationDotAnchor {

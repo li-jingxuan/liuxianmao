@@ -88,6 +88,7 @@ label {
 }
 #content {
   padding: 0 16px 16px;
+  scroll-padding-block: 6px;
 }
 #content > section,
 #inspector > section {
@@ -107,6 +108,23 @@ label {
   display: grid;
   gap: 8px;
 }
+/* 交付操作始终并排，预览入口或保护提示独占上一行，不压缩按钮的可点击高度。 */
+#actions:has(.delivery) {
+  padding: 9px 14px 10px;
+  gap: 6px;
+}
+.delivery {
+  display: grid;
+  grid-template-columns: 1fr 103px;
+  gap: 8px;
+}
+.delivery button,
+#actions [data-do='review'] {
+  min-height: 36px;
+  font-size: 13px;
+  padding-inline: 8px;
+  white-space: nowrap;
+}
 .track {
   margin: 12px 0;
   gap: 12px;
@@ -125,12 +143,20 @@ label {
   width: 31px;
   height: 31px;
 }
-.track div:last-child {
+.track div:nth-child(2) {
   flex: 1;
 }
 .track small {
   display: block;
   margin-top: 2px;
+}
+/* 结果卡片直接接在页签下，完成与额度共用一行；只有截取的片段补充原曲起止时间。 */
+.complete .track {
+  margin-block: 0 10px;
+}
+.complete .clipRange {
+  display: block;
+  margin-top: 4px;
 }
 .playlist {
   display: grid;
@@ -168,6 +194,31 @@ label {
   border-radius: 10px;
   background: #d98412;
 }
+/* 长曲只滚动段落列表，避免跳到尾奏时连同任务摘要和下载操作一起移走。 */
+#content.longTrack {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.longTrack .segments {
+  display: flex;
+  flex-direction: column;
+  min-height: 108px;
+}
+.longTrack .playlist {
+  min-height: 0;
+  overflow: auto;
+  scrollbar-width: thin;
+  overscroll-behavior: contain;
+  scroll-snap-type: y proximity;
+}
+.longTrack .playlist button {
+  padding-inline: 7px;
+  scroll-snap-align: start;
+}
+.longTrack .playlist button:focus-visible {
+  outline-offset: -2px;
+}
 .welcome {
   text-align: center;
   margin: clamp(8px, 5vh, 76px) 2px 34px;
@@ -193,6 +244,45 @@ label {
   width: 210px;
   height: 96px;
 }
+.notice svg {
+  width: 184px;
+  height: 114px;
+  margin: 0 auto 14px;
+  color: var(--blue);
+}
+.notice p {
+  max-width: 218px;
+  text-wrap: balance;
+}
+.setup .track {
+  gap: 8px;
+  margin: 0 0 8px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--line);
+}
+.setup > .row {
+  border-top: 1px solid var(--line);
+  padding-top: 10px;
+}
+.setup .setting {
+  min-height: 42px;
+}
+.generation {
+  margin-block: 10px;
+  padding-block: 10px 0;
+  border-top: 1px solid var(--line);
+}
+.generation [aria-disabled='true'] {
+  color: var(--sub);
+  cursor: default;
+  background: none;
+}
+.quota .row + .row {
+  margin-top: 3px;
+}
+.quota .link {
+  font-weight: 600;
+}
 .setting {
   display: flex;
   justify-content: space-between;
@@ -207,8 +297,16 @@ label {
 }
 .options {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 2px 8px;
+  grid-template-columns: 1.12fr 1fr;
+  gap: 0 8px;
+}
+.options label {
+  min-height: 32px;
+  gap: 6px;
+}
+.options label:has(:disabled),
+.options :disabled {
+  cursor: default;
 }
 .inset {
   padding: 12px;
@@ -220,15 +318,88 @@ label {
   color: var(--amber);
   background: #fff6e6;
 }
+.recognitionArt {
+  width: 100%;
+  height: auto;
+  border-radius: 9px;
+  background: #edf3ff;
+  stroke: none;
+}
+.recognitionArt .sweep {
+  transform: translateX(120px);
+}
+.spectrum path {
+  transform-origin: center;
+}
+/* 一次来回只描述取音过程，与真实节点的时间无关。完成反馈仅在刚切换的节点播放一次。 */
+@media (prefers-reduced-motion: no-preference) {
+  .recognitionArt .sweep {
+    animation: scanNotes 2.4s ease-in-out -1.2s infinite alternate;
+  }
+  .spectrum path {
+    animation: listening 1.2s ease-in-out infinite alternate;
+  }
+  .spectrum path:nth-child(3n) {
+    animation-delay: -0.4s;
+  }
+  .spectrum path:nth-child(3n + 1) {
+    animation-delay: -1.2s;
+  }
+  .spectrum path:nth-child(5n) {
+    animation-delay: -1.7s;
+  }
+  .steps .now i {
+    animation: working 2.4s ease-out infinite;
+  }
+  .steps .justDone svg {
+    animation: checked 320ms ease-out;
+  }
+}
+@keyframes scanNotes {
+  from {
+    transform: translateX(28px);
+  }
+  to {
+    transform: translateX(212px);
+  }
+}
+@keyframes listening {
+  from {
+    transform: scaleY(0.45);
+    opacity: 0.6;
+  }
+  to {
+    transform: scaleY(1.32);
+  }
+}
+@keyframes working {
+  0% {
+    box-shadow: 0 0 0 0 #2970ff55;
+  }
+  75%,
+  100% {
+    box-shadow: 0 0 0 8px #2970ff00;
+  }
+}
+@keyframes checked {
+  from {
+    opacity: 0;
+    transform: scale(0.65);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
 .steps {
-  margin: 24px 0 16px;
+  margin: 0;
   list-style: none;
 }
 .steps li {
   display: flex;
   align-items: center;
   gap: 10px;
-  min-height: 52px;
+  min-height: 45px;
   color: var(--sub);
   position: relative;
 }
@@ -236,8 +407,8 @@ label {
   content: '';
   position: absolute;
   left: 11px;
-  top: 37px;
-  height: 30px;
+  top: calc(50% + 12px);
+  height: calc(100% - 24px);
   border-left: 1px solid var(--line);
 }
 .steps i {
@@ -258,17 +429,145 @@ label {
   background: var(--blue);
   color: white;
 }
-.record {
+.progressActions {
   display: grid;
-  grid-template-columns: 1fr auto;
-  padding: 14px 0;
-  border-bottom: 1px solid var(--line);
+  grid-template-columns: 1.2fr 1fr;
   gap: 8px;
 }
+.progressActions .link {
+  font-size: 13px;
+}
+.sending {
+  text-align: center;
+}
+.uploadArt {
+  width: 100%;
+  height: auto;
+  margin: 14px 0 22px;
+  color: var(--blue);
+}
+.sending p {
+  margin-top: 6px;
+}
+.pulse path {
+  transform-origin: center;
+  animation: amplitude 1.25s ease-in-out infinite alternate;
+}
+.pulse path:nth-child(3n) {
+  animation-delay: -0.45s;
+}
+.pulse path:nth-child(3n + 1) {
+  animation-delay: -0.9s;
+}
+.pulse path:nth-child(5n) {
+  animation-delay: -1.6s;
+}
+.rise {
+  animation: upload 1.6s ease-in-out infinite;
+}
+@keyframes amplitude {
+  from {
+    transform: scaleY(0.45);
+    opacity: 0.45;
+  }
+  to {
+    transform: scaleY(1.35);
+  }
+}
+@keyframes upload {
+  0% {
+    transform: translateY(0);
+  }
+  55% {
+    transform: translateY(-6px);
+    opacity: 0.7;
+  }
+  100% {
+    transform: translateY(0);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pulse path,
+  .rise {
+    animation: none;
+  }
+}
+#tools {
+  width: 436px;
+}
+#tools[data-kind='jobs'] {
+  width: 536px;
+}
+#tools > .row {
+  margin-bottom: 8px;
+}
+#tools label {
+  margin: 0;
+  gap: 14px;
+}
+#tools .bounds {
+  margin: 4px 0;
+}
+#tools .bounds select {
+  min-width: 120px;
+}
+#tools .row.inset {
+  display: flex;
+  margin: 12px 0 0;
+}
+#tools .records {
+  margin: 16px 0;
+  max-height: 50vh;
+  overflow: auto;
+  scrollbar-width: thin;
+  scroll-padding: 6px;
+  border-block: 1px solid var(--line);
+}
+.record,
 .record button:first-child {
   display: grid;
+  grid-template-columns: 1fr 1.3fr 76px;
+  align-items: center;
+  gap: 6px;
   text-align: left;
-  justify-content: start;
+}
+.record {
+  grid-template-columns: 1fr 42px;
+  padding: 4px;
+}
+.record:not(:last-child) {
+  border-bottom: 1px solid var(--line);
+}
+.record button:first-child {
+  padding: 12px 8px;
+}
+.record span {
+  color: var(--sub);
+}
+.record button span:last-child {
+  color: var(--blue);
+  text-align: center;
+}
+.record > .link {
+  color: var(--sub);
+}
+.record > .link:hover {
+  color: #b32e32;
+  background: #fff1f1;
+}
+.record.current {
+  grid-template-columns: 1fr 1.3fr 124px;
+  padding: 12px;
+  background: #f4f7ff;
+}
+.record.current .link {
+  color: var(--blue);
+  background: none;
+}
+#recordHint {
+  margin: 8px 0 0;
+  font-size: 13px;
+  color: var(--amber);
 }
 #preview {
   flex: 1;
@@ -381,25 +680,63 @@ label {
 #player {
   background: white;
   border-top: 1px solid var(--line);
-  padding: 13px 22px 15px;
+  padding: 8px 16px;
+  display: grid;
+  gap: 6px;
+  flex: none;
+}
+/* 两排独立靠右：上排仅预留逐节导航宽度，波形从摘要后开始均分余下空间。
+   下排按实际范围数量排布，不让分组数量或选段长度改变上排的布局。 */
+.timelineRow,
+.controls {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) max-content;
+  width: 100%;
+  white-space: nowrap;
+  gap: 12px;
+}
+.timelineRow {
+  grid-template-columns: max-content minmax(0, 1fr) max-content;
+  align-items: center;
+}
+.position {
+  display: grid;
+  min-width: 120px;
+  font-size: 12px;
+  line-height: 17px;
+}
+.position b {
+  /* 单、双位节号共用一列，让字间空隙吸收一位数字的宽差，播放到第 10 节时波形不右移。 */
+  word-spacing: -0.1em;
+  text-align-last: justify;
+}
+.position small {
+  line-height: inherit;
 }
 .wave {
   position: relative;
   display: flex;
   width: 100%;
+  container-type: inline-size;
   gap: 0;
-  margin: 6px 0 10px;
 }
 .wave button {
+  position: relative;
   flex: 1;
   min-width: 0;
+  /* 末组不补空格；短片段和超宽窗口保留左对齐，避免一两节占满整条音轨。 */
+  max-width: 90px;
   border-radius: 0;
 }
 .wave svg {
   width: 100%;
-  height: 50px;
-  stroke: #96aaca;
-  stroke-width: 2;
+  height: 32px;
+  stroke: #8199bc;
+}
+/* 只缩放音轨坐标，不让横向拉伸改变每根竖线的粗细；选中仅变色。 */
+.wave path {
+  vector-effect: non-scaling-stroke;
+  stroke-width: 1.25px;
 }
 .wave [aria-pressed='true'] {
   background: #e6eeff;
@@ -409,31 +746,117 @@ label {
   stroke: var(--blue);
 }
 .wave progress {
-  pointer-events: none;
+  display: none;
   position: absolute;
-  height: 3px;
-  width: 100%;
+  left: 0;
   bottom: 0;
+  width: 100%;
+  height: 3px;
+  pointer-events: none;
   accent-color: var(--blue);
 }
-.controls button {
-  min-height: 33px;
-  padding: 4px 12px;
-  border: 1px solid var(--line);
-  font-weight: 550;
+.following .wave [aria-pressed='true'] progress {
+  display: block;
 }
-.controls button[aria-pressed='true'] {
+/* 编号与波形共用点击区，预留双位数空间，同组内各节等宽。 */
+.detailed {
+  gap: 4px;
+}
+.detailed button {
+  background: #f6f8fc;
+  padding-inline: 3px 5px;
+  gap: 3px;
+  border-radius: 4px;
+  color: var(--sub);
+  font-size: 12px;
+}
+.detailed span {
+  width: 2ch;
+  flex: none;
+}
+.detailed button[aria-pressed='true'] {
+  color: var(--blue);
+}
+.detailed svg {
+  min-width: 0;
+  flex: 1;
+}
+/* 窄桌面排满十节时隔根显示，避免细线粘连；较短的末组仍使用完整波形。 */
+@container (max-width: 520px) {
+  .detailed:has(> :nth-child(9)) button {
+    padding-inline: 2px 3px;
+    gap: 2px;
+  }
+  .detailed:has(> :nth-child(9)) path:nth-child(even) {
+    display: none;
+  }
+}
+#player button:focus-visible {
+  outline: 2px solid #1f61ed;
+  outline-offset: 1px;
+  z-index: 1;
+}
+.transport,
+.audition {
+  gap: 8px;
+}
+/* 四个入口尺寸一致，原音缺失时替换为同尺寸的重选入口。 */
+.transport button {
+  width: clamp(96px, 5vw + 24px, 108px);
+  height: 31px;
+  gap: 6px;
+  border: 1px solid var(--line);
+  font-weight: 500;
+}
+.transport button[aria-pressed='true'] {
   color: var(--blue);
   background: #edf3ff;
-  border-color: #b3caff;
+  border-color: #87a9ff;
 }
-.controls button[data-do='tabSound'] {
+.controls button[data-do='full'] {
   color: white;
   background: var(--blue);
   border-color: var(--blue);
 }
-.controls svg {
-  width: 15px;
+.controls [data-do='full']:hover:enabled {
+  background: #1939c7;
+}
+.controls [data-do='full'] svg {
+  stroke-width: 3px;
+  fill: currentColor;
+}
+.transport svg,
+.edges svg {
+  width: 16px;
+  height: 16px;
+}
+/* 范围与逐节导航都用常规字重，靠底色和下划线区分当前组，避免选中后文字挤动。 */
+.edges,
+.overview {
+  display: grid;
+  gap: 4px;
+}
+.edges button,
+.overview button {
+  height: 31px;
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--sub);
+}
+.edges {
+  grid-template-columns: 44px 32px 32px 44px;
+}
+.navigation {
+  justify-content: flex-end;
+}
+.overview {
+  grid-auto-flow: column;
+  grid-auto-columns: clamp(54px, 4vw, 64px);
+}
+.overview button[aria-pressed='true'] {
+  background: #eaf0ff;
+  color: var(--blue);
+  box-shadow: inset 0 -2px var(--blue);
 }
 #inspector {
   width: clamp(352px, 24vw, 384px);
@@ -441,6 +864,7 @@ label {
   padding: 0 20px 16px;
   overflow-y: auto;
   scrollbar-width: thin;
+  scroll-padding-block: 62px 8px;
 }
 #inspector header {
   display: flex;
@@ -465,6 +889,12 @@ label {
 }
 #inspector > section:first-of-type {
   border-top: 0;
+}
+#inspector .options {
+  grid-template-columns: 1.25fr 1fr 1fr;
+}
+#inspector .setting {
+  min-height: 40px;
 }
 .stats {
   display: grid;
@@ -566,7 +996,61 @@ output {
   border-radius: 6px;
   box-shadow: 0 3px 10px #142b621a;
 }
-@media (max-height: 810px) {
+@media (max-height: 950px) {
+  /* 结果页需同时为预览、添加和下载留足空间，避免底部只露出半行说明。 */
+  #content:has(.complete) {
+    padding-bottom: 5px;
+  }
+  #content:has(.complete) > section {
+    padding-block: 6px;
+  }
+  .playlist {
+    margin-top: 4px;
+  }
+  .playlist button {
+    min-height: 36px;
+    padding: 6px 10px;
+  }
+}
+@media (max-height: 850px) {
+  #content:has(.recognition) {
+    padding-bottom: 5px;
+  }
+  #content > .recognition {
+    padding-block: 8px 0;
+    gap: 6px;
+  }
+  #content:has(.recognition) .track {
+    margin-block: 0 8px;
+  }
+  .steps li {
+    min-height: 39px;
+  }
+  /* 在 768 高度给用量和快速选段留出独立行，七项偏好及设置仍在首屏内。 */
+  .switcher {
+    margin-block: 10px;
+  }
+  .setup .track {
+    padding-bottom: 8px;
+    margin-bottom: 4px;
+  }
+  .setup .setting,
+  #inspector .setting {
+    min-height: 36px;
+  }
+  .setup > .row,
+  .generation {
+    padding-top: 4px;
+  }
+  .generation {
+    margin-block: 5px;
+  }
+  .options label {
+    min-height: 28px;
+  }
+  #content:has(.setup) {
+    padding-bottom: 4px;
+  }
   #inspector > section,
   #content > section {
     padding-block: 11px;
@@ -574,23 +1058,43 @@ output {
   .stack {
     gap: 7px;
   }
+  #inspector {
+    padding-bottom: 6px;
+  }
+  #inspector .stats {
+    margin-top: 0;
+  }
+  #content:has(.complete) > section {
+    padding-block: 4px;
+  }
   .playlist button {
-    min-height: 36px;
-    padding: 6px 10px;
+    min-height: 30px;
+    padding-block: 4px;
+  }
+  .longTrack .playlist {
+    /* 五行完整段落加四道 3px 间隔，避免 768px 高度下在标题边缘露出半行。 */
+    max-height: 162px;
+  }
+  .complete ~ .stack {
+    gap: 3px;
   }
   #paperView {
     padding-block: 12px;
+    scroll-padding: 4px;
   }
   #paper {
     padding-block: 15px;
   }
+  #paper .row {
+    margin-block: 4px;
+  }
+  .staff button {
+    scroll-margin-block: 4px;
+  }
   .staff {
     margin-bottom: 12px;
   }
-  .wave svg {
-    height: 36px;
-  }
   #player {
-    padding-block: 8px;
+    padding-block: 6px;
   }
 }

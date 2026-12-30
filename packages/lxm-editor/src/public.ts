@@ -1,4 +1,7 @@
 export * from './layout'
+export type * from './audio-contract'
+export * from './audio-arrangement'
+export { readSse } from './read-sse'
 export { getArpeggioWavePath } from './layout/techniques/technique-layout'
 export { buildScoreScene, textPrimitive } from './presentation/score-scene'
 export { repeatEndingPrimitives } from './presentation/repeat-ending-scene'

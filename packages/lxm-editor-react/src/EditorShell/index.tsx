@@ -12,6 +12,7 @@ import {
 import { EditorFeedback } from './workspace/EditorFeedback'
 import type { RecognitionBatch } from './recognition/batch'
 import { RecognitionPanel } from './recognition/recognition-panel'
+import { AudioWorkspace, Modes, type AudioHost } from './audio/AudioWorkspace'
 
 import {
   buildLayout,
@@ -320,12 +321,13 @@ function isScoreScrollbarPointerDown(
 }
 
 export const EditorShell: React.FC<{
+  audio?: AudioHost
   recognition?: RecognitionBatch
   navigation?: LxmEditorNavigation
   toolbar?: LxmEditorToolbar
   host?: EditorHost
   boundFileRef?: React.RefObject<BoundScoreFile | undefined>
-}> = ({ navigation, toolbar, host, boundFileRef, recognition }) => {
+}> = ({ navigation, toolbar, host, boundFileRef, recognition, audio }) => {
   const session = useEditorSessionStore()
   const { token } = theme.useToken()
   const [messages, messageHolder] = message.useMessage()
@@ -578,6 +580,13 @@ export const EditorShell: React.FC<{
   const narrowPanels = layoutMode === 'compact' || layoutMode === 'narrow'
   const [editHistoryOpen, setHistoryOpen] = useState(false)
   const [showRecognition, setShowRecognition] = useState(true)
+  const [audioTab, setAudioTab] = useState(false)
+  // 取件成功只更新左栏。显式打开才覆盖画布；账号或任务切换后不能让旧预览意图生效。
+  const [previewId, setPreviewId] = useState<string>()
+  const audioPreview =
+    !!previewId &&
+    audio?.state.status === 'ready' &&
+    audio.state.job?.jobId === previewId
   const recognitionTrigger = useRef<HTMLButtonElement>(null)
   const recognitionOpen =
     !!recognition && showRecognition && !editHistoryOpen && !scoreReadOnly
@@ -2411,6 +2420,9 @@ export const EditorShell: React.FC<{
     HTMLDivElement
   > = (event) => {
     if (
+      audioPreview ||
+      (event.target instanceof Element &&
+        event.target.closest('[data-audio]')) ||
       scoreReadOnly ||
       event.defaultPrevented ||
       !event.altKey ||
@@ -2476,6 +2488,11 @@ export const EditorShell: React.FC<{
   const handleEditorKeyDown: React.KeyboardEventHandler<HTMLDivElement> = (
     event
   ) => {
+    if (
+      audioPreview ||
+      (event.target instanceof Element && event.target.closest('[data-audio]'))
+    )
+      return
     if (isTextEditingTarget(event.target)) return
     if (
       event.target instanceof Element &&
@@ -4099,72 +4116,76 @@ export const EditorShell: React.FC<{
           session={session}
           document={document}
         />
-        <EditorToolbar
-          ref={toolbarController}
-          continuousRange={continuousRange}
-          measureSelection={wholeMeasureSelection}
-          onRhythmPatternScopeChange={setRhythmPatternScope}
-          sidebarCollapsed={sidebarCollapsed}
-          sidebarToggleRef={sidebarToggleRef}
-          onToggleSidebar={toggleSidebar}
-          playback={{ ...playback, setEnabled: setPlaybackEnabled }}
-          onRepairJumpMark={repairJumpMark}
-          onRepairRepeatEnding={repairRepeatEnding}
-          onOpenJumpMarks={openJumpMarks}
-          onOpenRepeatEnding={openRepeatEndingTool}
-          onOpenMeasureRepeat={openMeasureRepeat}
-          onPlaceJumpMark={placeJumpMark}
-          isPlaybackEntryBlocked={() =>
-            musicTextController.current?.isTransitionBlocked() ?? false
-          }
-          activeTarget={activeMusicTextTarget}
-          blocked={musicTextEditing}
-          numberedBlocked={numberedActionBlocked}
-          chordEntryBlocked={chordEntryBlocked}
-          contextChordOpen={scoreMenuPanel === 'chord'}
-          onOpenChord={(target) => musicTextController.current?.open(target)}
-          onAction={handleToolbarAction}
-          beforeAction={endFretInput}
-          beforeRhythmPatternAction={() => {
-            musicTextController.current?.dismissCleanPopover()
-          }}
-          execute={executeTool}
-          onNavigate={(destination) =>
-            musicTextController.current?.navigateTool(destination) ?? 'blocked'
-          }
-          customToolbar={
-            toolbar && (
-              <CustomToolbar
-                render={toolbar}
-                activeTarget={activeMusicTextTarget}
-                state={{
-                  document,
-                  selection,
-                  readOnly: scoreReadOnly,
-                  blocked: scoreReadOnly || musicTextEditing || !!activeModal,
-                  canUndo: !scoreReadOnly && !activeModal && canUndo,
-                  canRedo: !scoreReadOnly && !activeModal && canRedo,
-                  sidebarCollapsed,
-                  toggleSidebar,
-                  execute: async (command) => {
-                    if (scoreReadOnlyRef.current) return false
-                    const result = await executeTool(command)
-                    if ('message' in result) setErrorMessage(result.message)
-                    return (
-                      result.status === 'applied' || result.status === 'noop'
-                    )
-                  },
-                  undo: () =>
-                    session.getState().canUndo && runHistoryAction('undo'),
-                  redo: () =>
-                    session.getState().canRedo && runHistoryAction('redo')
-                }}
-              />
-            )
-          }
-        />
+        <div style={{ display: 'contents' }} inert={audioPreview}>
+          <EditorToolbar
+            ref={toolbarController}
+            continuousRange={continuousRange}
+            measureSelection={wholeMeasureSelection}
+            onRhythmPatternScopeChange={setRhythmPatternScope}
+            sidebarCollapsed={sidebarCollapsed}
+            sidebarToggleRef={sidebarToggleRef}
+            onToggleSidebar={toggleSidebar}
+            playback={{ ...playback, setEnabled: setPlaybackEnabled }}
+            onRepairJumpMark={repairJumpMark}
+            onRepairRepeatEnding={repairRepeatEnding}
+            onOpenJumpMarks={openJumpMarks}
+            onOpenRepeatEnding={openRepeatEndingTool}
+            onOpenMeasureRepeat={openMeasureRepeat}
+            onPlaceJumpMark={placeJumpMark}
+            isPlaybackEntryBlocked={() =>
+              musicTextController.current?.isTransitionBlocked() ?? false
+            }
+            activeTarget={activeMusicTextTarget}
+            blocked={musicTextEditing}
+            numberedBlocked={numberedActionBlocked}
+            chordEntryBlocked={chordEntryBlocked}
+            contextChordOpen={scoreMenuPanel === 'chord'}
+            onOpenChord={(target) => musicTextController.current?.open(target)}
+            onAction={handleToolbarAction}
+            beforeAction={endFretInput}
+            beforeRhythmPatternAction={() => {
+              musicTextController.current?.dismissCleanPopover()
+            }}
+            execute={executeTool}
+            onNavigate={(destination) =>
+              musicTextController.current?.navigateTool(destination) ??
+              'blocked'
+            }
+            customToolbar={
+              toolbar && (
+                <CustomToolbar
+                  render={toolbar}
+                  activeTarget={activeMusicTextTarget}
+                  state={{
+                    document,
+                    selection,
+                    readOnly: scoreReadOnly,
+                    blocked: scoreReadOnly || musicTextEditing || !!activeModal,
+                    canUndo: !scoreReadOnly && !activeModal && canUndo,
+                    canRedo: !scoreReadOnly && !activeModal && canRedo,
+                    sidebarCollapsed,
+                    toggleSidebar,
+                    execute: async (command) => {
+                      if (scoreReadOnlyRef.current) return false
+                      const result = await executeTool(command)
+                      if ('message' in result) setErrorMessage(result.message)
+                      return (
+                        result.status === 'applied' || result.status === 'noop'
+                      )
+                    },
+                    undo: () =>
+                      session.getState().canUndo && runHistoryAction('undo'),
+                    redo: () =>
+                      session.getState().canRedo && runHistoryAction('redo')
+                  }}
+                />
+              )
+            }
+          />
+        </div>
         <div
           ref={workspaceRef}
+          data-audio-preview={audioPreview || undefined}
           className={styles.editorWorkspace}
           data-layout={layoutMode}
           data-history-open={historyOpen}
@@ -4176,8 +4197,11 @@ export const EditorShell: React.FC<{
             recognitionRef={recognitionTrigger}
             recognition={
               recognition && {
+                label: audio ? 'AI 识谱' : undefined,
                 open: recognitionOpen,
-                panelId: recognitionPanelId,
+                panelId: audioTab
+                  ? recognitionPanelId + '-audio'
+                  : recognitionPanelId,
                 onToggle: () => {
                   if (recognitionOpen) return closeRecognition()
                   pendingPanel.current = null
@@ -4186,7 +4210,7 @@ export const EditorShell: React.FC<{
                   requestAnimationFrame(() =>
                     workspaceRef.current
                       ?.querySelector<HTMLElement>(
-                        '[data-recognition-panel] h2'
+                        '[data-recognition-panel]:not([hidden]) header h2, [data-audio-panel]:not([hidden]) header h2'
                       )
                       ?.focus()
                   )
@@ -4203,9 +4227,36 @@ export const EditorShell: React.FC<{
             <RecognitionPanel
               id={recognitionPanelId}
               batch={recognition}
-              open={recognitionOpen}
+              open={recognitionOpen && !audioTab}
+              modes={audio && <Modes audio={false} change={setAudioTab} />}
               onClose={closeRecognition}
               onPreview={fileFlow.openRecognizedScore}
+            />
+          )}
+          {audio && (
+            <AudioWorkspace
+              key={audio.userId}
+              host={audio}
+              id={audioTab ? recognitionPanelId + '-audio' : undefined}
+              visible={recognitionOpen && audioTab}
+              change={setAudioTab}
+              close={closeRecognition}
+              preview={audioPreview}
+              setPreview={(open) =>
+                setPreviewId(open ? audio.state.job?.jobId : undefined)
+              }
+              add={(file, trigger) => {
+                // 交付使用已验证的独立文档。原稿草稿与未导出内容分别通过既有保护，取消不会清空本页结果。
+                const version = captureEditorVersion(session.getState())
+                const replace = () =>
+                  fileFlow.requestReplacement(
+                    file.document,
+                    'recognized',
+                    version,
+                    file.name
+                  )
+                if (fileFlow.checkDrafts(trigger, replace)) replace()
+              }}
             />
           )}
           <EditorHistoryPanel

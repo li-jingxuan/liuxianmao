@@ -67,6 +67,7 @@ test('开发和容器解析端口、数据目录、模型与指纹摘要配置',
     ),
     {
       host: '0.0.0.0',
+      audioRecognition: 'off',
       port: 4200,
       dataDirectory,
       modelId: 'custom-vision-model',

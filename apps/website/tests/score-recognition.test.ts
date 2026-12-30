@@ -603,7 +603,7 @@ describe('官网开发代理', () => {
       proxyClientMaxBodySize: 52 * 1024 * 1024
     })
     const rules = await nextConfig.rewrites?.()
-    expect(rules).toHaveLength(4)
+    expect(rules).toHaveLength(7)
     if (!Array.isArray(rules)) throw new Error('缺少开发代理规则')
     for (const rule of rules) {
       expect(new URL(rule.destination).origin).toBe('http://127.0.0.1:3100')
@@ -627,7 +627,12 @@ describe('官网开发代理', () => {
       'change-password',
       'logout'
     ].map((action) => `/api/auth/${action}`)
+    const jobs = '/api/audio-recognition/jobs'
+    const job = `${jobs}/ab147231-d27d-4dd2-8991-3fd8a74162ba`
     for (const path of [
+      jobs,
+      job,
+      `${job}/events`,
       endpoint,
       `${endpoint}/quota`,
       result.downloadUrl,
@@ -636,6 +641,8 @@ describe('官网开发代理', () => {
       expect(new URL((await rewrite(path))!).pathname).toBe(path)
     }
     expect(await rewrite('/api/other')).toBeNull()
+    expect(await rewrite(`${jobs}/invalid`)).toBeNull()
+    expect(await rewrite(`${job}/source`)).toBeNull()
     expect(await rewrite(`${endpoint}/other`)).toBeNull()
     expect(await rewrite(`${endpoint}/files/invalid.lxm`)).toBeNull()
   })

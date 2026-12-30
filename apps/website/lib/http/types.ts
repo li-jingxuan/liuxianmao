@@ -1,6 +1,6 @@
-/** 官网 API 只需要读取和提交。请求域名、凭据、重定向和缓存策略由公共请求入口统一指定。 */
+/** 音频用带状态条件的 DELETE 取消或删除；域名、凭据、重定向与缓存仍由公共入口指定。 */
 export interface RequestOptions {
-  method?: 'GET' | 'POST'
+  method?: 'GET' | 'POST' | 'DELETE'
   body?: BodyInit
   headers?: HeadersInit
   signal?: AbortSignal

@@ -64,6 +64,23 @@ const regularScore = (
 const options = { systemWidth: 733.228, density: 'compact' as const }
 
 describe('REQ-001 紧凑正文', () => {
+  it('听歌展示可限制为四节并对齐满行，编辑与普通展示仍按默认规则断行', () => {
+    const doc = regularScore('quarter', true)
+    const rows = (
+      purpose: 'editing' | 'presentation',
+      presentationMeasureLimit?: number
+    ) =>
+      buildLayout(doc, { ...options, purpose, presentationMeasureLimit })
+        .systems
+    const preview = rows('presentation', 4)
+    expect(preview.map((row) => row.measures.length)).toEqual([4, 4, 4])
+    for (const row of preview)
+      expect(row.width).toBeCloseTo(options.systemWidth)
+    expect(rows('editing', 4).map((row) => row.measures.length)).toEqual(
+      rows('editing').map((row) => row.measures.length)
+    )
+    expect(rows('presentation')[0]!.measures).toHaveLength(5)
+  })
   it.each(['quarter', 'eighth'] as const)(
     '普通 %s 纯 TAB 和双谱的非末行自然容纳 4–6 小节',
     (base) => {

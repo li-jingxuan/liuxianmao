@@ -48,7 +48,7 @@ export function checkAuthRequest(
   const checkOrigin =
     ctx.get('Origin') ||
     site === 'cross-site' ||
-    (ctx.method === 'POST' && (site || ctx.get('Referer')))
+    (['POST', 'DELETE'].includes(ctx.method) && (site || ctx.get('Referer')))
   if (
     !(localAuth ? isLocalRequest(ctx) : ctx.secure) ||
     !isIP(ctx.ip) ||
